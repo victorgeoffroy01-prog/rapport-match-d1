@@ -603,7 +603,10 @@ def compute(raw_path=RAW_PATH, compo_path=COMPO_PATH):
             stats["relance_diff_ok"] = get_val(row_index, "Relance Difficile Réussi", team, idx)
             stats["relance_diff_ko"] = get_val(row_index, "Relance Difficile Loupée", team, idx)
 
-        player_stats[nom] = stats
+        # clé (équipe, nom) : deux joueurs du même nom dans les deux équipes (MARTINEZ au Sporting
+        # et à Toulon) ne s'écrasent plus
+        stats["nom"] = nom
+        player_stats[(team, nom)] = stats
 
     # stats équipe (volume only + somme des indiv)
     team_stats = {}
@@ -664,13 +667,13 @@ if __name__ == "__main__":
             "duel_def_gagne", "duel_def_perdu", "perte_balle", "recuperation", "interception",
             "faute_subie", "faute_commise"]
     print("JOUEUR".ljust(16) + "".join(c[:10].rjust(9) for c in cols))
-    for nom, s in player_stats.items():
+    for (_, nom), s in player_stats.items():
         if s["gardien"]:
             continue
         print(nom.ljust(16) + "".join(str(s.get(c, 0)).rjust(9) for c in cols))
 
     print("\n=== GARDIENS ===")
-    for nom, s in player_stats.items():
+    for (_, nom), s in player_stats.items():
         if s["gardien"]:
             print(f"{nom} ({s['equipe']}): {s['arrets']} arrêts / {s['tirs_cadres_subis']} tirs cadrés subis, "
                   f"{s['buts_subis']} buts subis, relances {s['relance_facile']}F/{s['relance_diff_ok']}D+/{s['relance_diff_ko']}D-")

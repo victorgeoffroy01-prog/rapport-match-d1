@@ -47,7 +47,8 @@ def build_duel_pct(gagne, perdu):
 
 def build_player_rows(player_stats, team):
     rows = []
-    for nom, s in sorted(player_stats.items(), key=lambda kv: kv[0]):
+    for s in sorted(player_stats.values(), key=lambda s: s["nom"]):
+        nom = s["nom"]
         if s["gardien"] or s["equipe"] != team:
             continue
         pct, total = build_duel_pct(s["duel_off_gagne"], s["duel_off_perdu"])
@@ -66,7 +67,8 @@ def build_player_rows(player_stats, team):
 
 def build_gk_rows(player_stats, team):
     rows = []
-    for nom, s in player_stats.items():
+    for s in player_stats.values():
+        nom = s["nom"]
         if not s["gardien"] or s["equipe"] != team:
             continue
         pct = round(s["arrets"] / s["tirs_cadres_subis"] * 100) if s["tirs_cadres_subis"] else 0
@@ -206,7 +208,7 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
             if tj["equipe"] not in (team_a, team_b):
                 raise temps_jeu.TempsJeuError(f"équipe « {tj['equipe']} » du fichier absente du match "
                                               f"({team_a} - {team_b})")
-            joueurs_eq = {n_ for n_, s in player_stats.items() if s["equipe"] == tj["equipe"]}
+            joueurs_eq = {s["nom"] for s in player_stats.values() if s["equipe"] == tj["equipe"]}
             # orthographe différente (GUEDDOURA / GUEDDOURRA) : on rattache par le numéro de la compo
             par_num = {str(p["numero"]): p["nom"] for p in load_compo(compo_path).get(tj["equipe"], [])
                        if p["nom"] in joueurs_eq}
@@ -238,7 +240,7 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
             pdf_cartes = os.path.join(tempfile.mkdtemp(), "cartes.pdf")
             infos_cartes.update(cartes.generer(xml_path, [team_a, team_b], pdf_cartes,
                                                num_depart=avant_cartes + 1, team_stats=team_stats,
-                                               joueurs_equipe={n: s["equipe"] for n, s in player_stats.items()},
+                                               joueurs_equipe={s["nom"]: s["equipe"] for s in player_stats.values()},
                                                dossier_png=dossier_png))
         except XmlError as e:
             infos_cartes["erreur_xml"] = str(e)
