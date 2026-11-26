@@ -64,11 +64,11 @@ def verifier(pdf_path, ctx, nb_pages_attendu, buts_chrono=None):
         erreurs.append(f"équipes lues {r['equipes']} au lieu de {[ctx['team_a'], ctx['team_b']]}")
 
     attendu = {}
-    cles = {"BUTS": "buts", "TIRS TOTAUX": "tirs", "TIRS CADRES": "cadres", "TIRS HORS CADRE": "hors_cadre",
-            "TIRS CONTRES": "contres", "DUELS": "duels", "PERTES DE BALLE": "pertes", "RECUPERATIONS": "recup",
-            "PASSES LOUPES": "passes_loupees", "INTERCEPTIONS": "inter", "FAUTE SUBIE / COMMISE": "fautes",
-            "COUP FRANC": "coups_francs", "POSSESSIONS": "attaques", "TRANSITION OFF": "transitions",
-            "CORNER": "corners"}
+    cles = {"BUTS": "buts", "TIRS TOTAUX": "tirs", "TIRS CADRÉS": "cadres", "TIRS HORS CADRE": "hors_cadre",
+            "TIRS CONTRÉS": "contres", "DUELS": "duels", "PERTES DE BALLE": "pertes", "RÉCUPÉRATIONS": "recup",
+            "PASSES LOUPÉES": "passes_loupees", "INTERCEPTIONS": "inter", "FAUTES SUBIES / COMMISES": "fautes",
+            "COUPS FRANCS": "coups_francs", "POSSESSIONS": "attaques", "TRANSITIONS OFF": "transitions",
+            "CORNERS": "corners"}
     for g in ctx["stat_groups"]:
         for row in g["rows"]:
             k = cles.get(row["label"])

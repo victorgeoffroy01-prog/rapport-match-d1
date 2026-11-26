@@ -110,20 +110,20 @@ def build_stat_groups(team_stats, team_a, team_b):
 
     return [
         {"label": "Tirs", "rows": [
-            row("BUTS", "buts"), row("TIRS TOTAUX", "tirs"), row("TIRS CADRES", "tirs_cadres"),
-            row("TIRS HORS CADRE", "tirs_hc"), row("TIRS CONTRES", "tirs_contres"),
+            row("BUTS", "buts"), row("TIRS TOTAUX", "tirs"), row("TIRS CADRÉS", "tirs_cadres"),
+            row("TIRS HORS CADRE", "tirs_hc"), row("TIRS CONTRÉS", "tirs_contres"),
         ]},
         {"label": "Duels / pertes", "rows": [
             {"label": "DUELS", "a": duels_combines(a), "b": duels_combines(b)},
-            row("PERTES DE BALLE", "perte_balle"), row("RECUPERATIONS", "recuperation"),
-            row("PASSES LOUPES", "passe_loupee"), row("INTERCEPTIONS", "interception"),
+            row("PERTES DE BALLE", "perte_balle"), row("RÉCUPÉRATIONS", "recuperation"),
+            row("PASSES LOUPÉES", "passe_loupee"), row("INTERCEPTIONS", "interception"),
         ]},
         {"label": "Discipline / phase", "rows": [
-            pair("FAUTE SUBIE / COMMISE", "faute_subie", "faute_commise", "faute_subie", "faute_commise"),
-            row("COUP FRANC", "coup_franc"),
+            pair("FAUTES SUBIES / COMMISES", "faute_subie", "faute_commise", "faute_subie", "faute_commise"),
+            row("COUPS FRANCS", "coup_franc"),
             {"label": "POSSESSIONS", "a": attaque(a), "b": attaque(b)},
-            row("TRANSITION OFF", "transition_off"),
-            row("CORNER", "corner"),
+            row("TRANSITIONS OFF", "transition_off"),
+            row("CORNERS", "corner"),
         ]},
     ]
 
