@@ -1,6 +1,6 @@
 """
 Rapport pour Instagram, une image par page dans un .zip (01.png, 02.png...) + legende.txt :
-  - post (carrousel) : 1080 x 1080, pages du PDF carré
+  - post (carrousel) : 1080 x 1350 (4:5), pages du PDF post
   - story : 1080 x 1920, pages du PDF story
 Le PDF story est généré par render(..., story=True) : pages 9:16 mises en page pour ce format.
 """
@@ -31,15 +31,15 @@ def zip_story(pdf_story, legende=None):
 
 
 def images_post(pdf_carre):
-    """Post Instagram (carrousel) : chaque page du PDF carré en image 1080 x 1080."""
+    """Post Instagram (carrousel) : chaque page du PDF post (4:5) en image 1080 x 1350."""
     doc = pymupdf.open(stream=pdf_carre, filetype="pdf") if isinstance(pdf_carre, bytes) else pymupdf.open(pdf_carre)
     out = []
     for page in doc:
         zoom = LARGEUR / page.rect.width
         pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
         im = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
-        if im.size != (LARGEUR, LARGEUR):
-            im = im.resize((LARGEUR, LARGEUR), Image.LANCZOS)
+        if im.width != LARGEUR:
+            im = im.resize((LARGEUR, round(im.height * LARGEUR / im.width)), Image.LANCZOS)
         out.append(im)
     return out
 

@@ -103,8 +103,19 @@ if generer:
                     story_zip = story.zip_story(story_pdf, ic.get("legende"))
             except Exception as e:
                 erreur_story = str(e)
+            # Post Instagram 4:5 (1080 x 1350) : même rapport, pages allongées et textes agrandis
+            post_zip, erreur_post = None, None
+            try:
+                with st.spinner("Format post en cours..."):
+                    post_pdf = os.path.join(tmp, "rapport_post.pdf")
+                    render(raw_path, compo_path, dict(match_info), post_pdf, goals_db_path=goals_path,
+                           journee_num=journee_in, xml_path=xml_path, tj_path=tj_path, post=True)
+                    post_zip = story.zip_post(post_pdf, ic.get("legende"))
+            except Exception as e:
+                erreur_post = str(e)
             # Gardé en mémoire : les boutons de téléchargement restent après un clic
             st.session_state["resultat"] = dict(story=story_zip, erreur_story=erreur_story,
+                post=post_zip, erreur_post=erreur_post,
                 pdf=pdf_bytes, nom=nom_fichier(match_info), zip=zip_bytes, alertes=alertes, cartes=ic,
                 json=ic.get("json_site"),
                 avec_xml=bool(xml_file))
@@ -158,15 +169,11 @@ if res:
     # Nom : J01_LAVAL-NICE (domicile-extérieur)
     st.download_button("Télécharger le PDF", data=res["pdf"], file_name=res["nom"], mime="application/pdf")
     # même rapport en images 1080 x 1920 pour les stories Instagram (une image par page)
-    # post Instagram (carrousel 1080 x 1080) + légende prête à coller
-    if "post" not in res:
-        try:
-            res["post"] = story.zip_post(res["pdf"], (res.get("cartes") or {}).get("legende"))
-        except Exception as e:
-            res["post"] = None
-            st.error(f"Format post non créé : {e}")
+    # post Instagram (carrousel 4:5, 1080 x 1350) + légende prête à coller
+    if res.get("erreur_post"):
+        st.error(f"Format post non créé : {res['erreur_post']}")
     if res.get("post"):
-        st.download_button("Télécharger le post Insta (carrousel 1080 x 1080)", data=res["post"],
+        st.download_button("Télécharger le post Insta (carrousel 4:5, 1080 x 1350)", data=res["post"],
                            file_name=res["nom"].replace(".pdf", "_post.zip"), mime="application/zip")
     if (res.get("cartes") or {}).get("legende"):
         st.caption("Légende du post (bouton copier en haut à droite du cadre)")

@@ -151,7 +151,7 @@ NOM_AFFICHE = {"MTP": "MONTPELLIER", "NMF": "NANTES", "UJS": "TOULOUSE", "SCP": 
 
 
 def render(raw_path, compo_path, match_info, output_pdf, goals_db_path=None, journee_num=None,
-           xml_path=None, dossier_png=None, tj_path=None, story=False):
+           xml_path=None, dossier_png=None, tj_path=None, story=False, post=False):
     """
     match_info attend les clés éditoriales manuelles :
     saison, journee (texte affiché), hook_text, verdict_html, factor_1 {titre, texte},
@@ -160,16 +160,17 @@ def render(raw_path, compo_path, match_info, output_pdf, goals_db_path=None, jou
     sont chargés depuis la base ; sinon match_info doit fournir buteurs_a/buteurs_b à la main.
     """
     # story=True : même rapport au format story Instagram 9:16 (pas de json ni de vérification site)
-    cartes.STORY = story
+    # post=True : post Instagram 4:5 (1080 x 1350), mise en page du carré allongée et agrandie
+    cartes.STORY, cartes.POST = story, post and not story
     try:
         return _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee_num,
-                       xml_path, None if story else dossier_png, tj_path, story)
+                       xml_path, None if (story or post) else dossier_png, tj_path, story, post and not story)
     finally:
-        cartes.STORY = False
+        cartes.STORY = cartes.POST = False
 
 
 def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee_num,
-            xml_path, dossier_png, tj_path, story):
+            xml_path, dossier_png, tj_path, story, post=False):
     player_stats, team_stats, gv, pp = compute(raw_path, compo_path)
     teams = list(team_stats.keys())
     team_a, team_b = teams[0], teams[1]
@@ -197,7 +198,7 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     context = {
         "team_a": team_a, "team_b": team_b,
         "affiche_a": NOM_AFFICHE.get(team_a.upper(), team_a), "affiche_b": NOM_AFFICHE.get(team_b.upper(), team_b),
-        "story": story,
+        "story": story, "post": post,
         "score_a": team_stats[team_a]["buts"], "score_b": team_stats[team_b]["buts"],
         "saison": match_info["saison"], "journee": match_info["journee"],
         "competition": match_info.get("competition", "D1 FUTSAL"),
@@ -278,7 +279,10 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     # hauteur de ligne des feuilles joueurs en story : plus il y a de joueurs, plus c'est serré
     nj = max(len(context.get("joueurs_a", [])), len(context.get("joueurs_b", [])), 1)
     context["pad_story"] = max(8, min(24, int((1000 - 30 * nj) / nj / 2)))
+    context["pad_post"] = max(5, min(16, int((560 - 24 * nj) / nj / 2)))
     context["ng_story"] = max(len(buteurs_a), len(buteurs_b))
+    context["title_post"] = 36 if max(len(team_a), len(team_b)) <= 8 else 32
+    context["tsize_post"] = 56 if lg <= 6 else (48 if lg <= 8 else (40 if lg <= 10 else (35 if lg <= 12 else 29)))
     with open(TEMPLATE_PATH, encoding="utf-8") as f:
         template = jinja2.Template(f.read())
     html_out = template.render(**context)
@@ -300,7 +304,7 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
         print("⚠", a)
     infos_cartes["legende"] = legende_insta(context, buteurs_a, buteurs_b,
                                             5 + decal + infos_cartes["pages"] + infos_cartes["pages_extras"])
-    if story:
+    if story or post:
         return output_pdf, alertes, infos_cartes
 
     # Données pour le site (cartes, +/-, couloirs, temps forts, temps de jeu) : fichier .json à côté du PDF,

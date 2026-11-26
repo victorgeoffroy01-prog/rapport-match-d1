@@ -30,14 +30,16 @@ import logos
 # --- Charte ---
 CREME, ENCRE, GRIS = "#F3F1EA", "#111111", "#8A8885"
 ROUGE_KICKER = "#EF3B30"
-# Format des pages : carré (PDF) ou story Instagram 1080 x 1920 (STORY = True, réglé par render_report)
+# Format des pages (réglé par render_report) : carré (PDF), post Instagram 4:5 1080 x 1350 (POST = True,
+# mise en page du carré étirée en hauteur) ou story 1080 x 1920 (STORY = True, mise en page dédiée)
 STORY = False
+POST = False
 LARG_IN = 7.874
 
 
 def haut_in():
     """Hauteur de la page en pouces : 7,874 (carré 20 cm) ou 14 (story 9:16)."""
-    return LARG_IN * 16 / 9 if STORY else LARG_IN
+    return LARG_IN * 16 / 9 if STORY else (LARG_IN * 5 / 4 if POST else LARG_IN)
 
 
 def yt(pouces):
@@ -289,13 +291,16 @@ def cadre_page(fig, kicker, titre, num):
         fig.add_artist(Line2D([0.07, 0.93], [yb(0.62), yb(0.62)], transform=fig.transFigure, c="#E2DECF", lw=1.2))
         fig.text(0.93, yb(0.36), f"{num:02d}", fontproperties=POPB, fontsize=13, ha="right", color=ENCRE)
         return
-    fig.add_artist(FancyBboxPatch((0.025, 0.025), 0.95, 0.95, boxstyle="round,pad=0,rounding_size=0.025",
-                                  transform=fig.transFigure, fc=CREME, ec=ENCRE, lw=2.2, zorder=-10))
-    fig.text(0.07, 0.915, kicker.upper(), fontproperties=POPB, fontsize=9, color=ROUGE_KICKER)
-    fig.add_artist(Line2D([0.07, 0.93], [0.905, 0.905], transform=fig.transFigure, c=ENCRE, lw=1.2))
-    fig.text(0.07, 0.86, titre, fontproperties=PLAY, fontsize=21, color=ENCRE)
-    fig.add_artist(Line2D([0.07, 0.93], [0.07, 0.07], transform=fig.transFigure, c="#E2DECF", lw=1))
-    fig.text(0.93, 0.045, f"{num:02d}", fontproperties=POPB, fontsize=9, ha="right", color=ENCRE)
+    # positions en pouces depuis le haut / le bas : identiques en carré, justes aussi en 4:5
+    m = 0.025 * LARG_IN / haut_in()
+    fig.add_artist(FancyBboxPatch((0.025, m), 0.95, 1 - 2 * m, boxstyle="round,pad=0,rounding_size=0.025",
+                                  mutation_aspect=LARG_IN / haut_in(), transform=fig.transFigure, fc=CREME,
+                                  ec=ENCRE, lw=2.2, zorder=-10))
+    fig.text(0.07, yt(0.085 * LARG_IN), kicker.upper(), fontproperties=POPB, fontsize=9, color=ROUGE_KICKER)
+    fig.add_artist(Line2D([0.07, 0.93], [yt(0.095 * LARG_IN)] * 2, transform=fig.transFigure, c=ENCRE, lw=1.2))
+    fig.text(0.07, yt(0.14 * LARG_IN), titre, fontproperties=PLAY, fontsize=21, color=ENCRE)
+    fig.add_artist(Line2D([0.07, 0.93], [yb(0.07 * LARG_IN)] * 2, transform=fig.transFigure, c="#E2DECF", lw=1))
+    fig.text(0.93, yb(0.045 * LARG_IN), f"{num:02d}", fontproperties=POPB, fontsize=9, ha="right", color=ENCRE)
 
 
 def legende(fig, fam, x, y, col=ENCRE, largeur=0.86, fs=9):
@@ -364,7 +369,7 @@ def page_rapport_story(pdf, num, fam, df, equipes):
 def page_rapport(pdf, num, fam, df, equipes, png=None):
     if STORY:
         return page_rapport_story(pdf, num, fam, df, equipes)
-    fig = plt.figure(figsize=(7.874, 7.874), dpi=200)
+    fig = nouvelle_fig()
     cadre_page(fig, fam["kicker"], fam["titre"], num)
     legende(fig, fam, 0.07, 0.83)
     cle = fam["cle"]

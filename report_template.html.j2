@@ -149,6 +149,59 @@
     .card:last-child{ page-break-after:auto; }
   }
   @page{ size:200mm 200mm; margin:0; }
+{% if post %}
+  /* ===== FORMAT POST INSTAGRAM 4:5 (1080 x 1350) : même largeur, page plus haute, textes agrandis ===== */
+  @page{ size:200mm 250mm; margin:0; }
+  .card{ height:250mm; padding:13mm 13mm 10.85mm; }
+  .kicker{ font-size:18px; margin-bottom:8px; }
+  .rule{ margin-bottom:20px; }
+  .title{ font-size:{{ title_post }}px !important; margin-bottom:12px !important; }
+  .footer .cap{ font-size:15px; } .footer .pg{ font-size:18px; }
+  /* couverture */
+  .hero{ margin:44px 0 0; }
+  .logo-slot{ width:216px; height:144px; margin-bottom:22px; }
+  .logo-slot img{ width:216px; height:144px; }
+  .hero .tname{ font-size:{{ tsize_post }}px !important; }
+  .score-hero{ margin:26px 0 34px; }
+  .score-hero .digits{ font-size:150px; }
+  .score-hero .sep{ width:64px; margin-left:-32px; height:14px; margin-top:-7px; }
+  .scorers{ font-size:{{ 25 if ng_story <= 4 else (20 if ng_story <= 7 else 16) }}px !important; }
+  .scorers .col h6{ font-size:21px; margin-bottom:14px; white-space:nowrap; }
+  .scorers .goal{ gap:16px; padding:5px 0; }
+  .scorers .goal .min{ flex:0 0 54px; }
+  .byline{ font-size:16px; bottom:24mm; }
+  /* stats collectives */
+  .stat-table{ margin-top:14px; }
+  .stat-table td{ padding:5px 2px; }
+  .stat-table td.va, .stat-table td.vb{ font-size:24px; width:190px; }
+  .stat-table td.lb{ font-size:15.5px; }
+  .stat-table tr.grp td{ font-size:13.5px; padding-top:11px; padding-bottom:1px; }
+  .stat-table tr.eq img{ height:36px; width:54px; }
+  .stat-table tr.eq span{ font-size:18px; }
+  .title-logo{ height:46px; width:69px; vertical-align:-11px; }
+  /* feuilles joueurs */
+  table.pl2{ font-size:16px; }
+  table.pl2 th{ font-size:12.5px; padding:5px 2px; }
+  table.pl2 td{ padding:{{ pad_post }}px 2px; }
+  table.pl2 td:first-child{ font-size:16px; }
+  /* gardiens */
+  .gk-split{ margin-top:16px !important; }
+  .gk-side h6{ font-size:30px; margin-bottom:12px; padding-bottom:10px; }
+  .h6-logo{ height:32px; width:32px; vertical-align:-6px; }
+  .gk-box2{ padding:12px 16px; margin-bottom:12px; }
+  .gk-box2 .nm{ font-size:22px; margin-bottom:7px; }
+  .gk-box2 .grid2{ gap:7px 12px; }
+  .gk-box2 .grid2 div{ font-size:15px; } .gk-box2 .grid2 b{ font-size:18px; }
+  .gk-box2 .relances{ font-size:14px; margin-top:9px; padding-top:9px; line-height:1.35; }
+  .gk-box2 .hc-grid{ gap:4px 12px; margin-top:9px; padding-top:9px; }
+  .gk-box2 .hc-grid .hc-lab{ font-size:14px; }
+  .gk-box2 .hc-grid div:not(.hc-lab){ font-size:13.5px; } .gk-box2 .hc-grid b{ font-size:14.5px; }
+  .gk-compact .gk-box2{ padding:8px 14px; margin-bottom:8px; }
+  .gk-compact .gk-box2 .nm{ font-size:18px; }
+  .gk-compact .gk-box2 .grid2 div{ font-size:13px; } .gk-compact .gk-box2 .grid2 b{ font-size:15px; }
+  .gk-compact .gk-box2 .relances, .gk-compact .gk-box2 .hc-grid div:not(.hc-lab),
+  .gk-compact .gk-box2 .hc-grid .hc-lab{ font-size:12px; }
+{% endif %}
 {% if story %}
   /* ===== FORMAT STORY INSTAGRAM 1080 x 1920 (9:16) : même largeur, page plus haute, tout agrandi ===== */
   @page{ size:200mm 355.56mm; margin:0; }
