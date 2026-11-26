@@ -7,8 +7,14 @@ import io
 import zipfile
 import tempfile
 import os
+import importlib
 import streamlit as st
-import story
+# Recharge les modules du générateur à chaque exécution : après un push, Streamlit peut garder
+# l'ancienne version en mémoire (erreur « unexpected keyword argument ») tant qu'on ne fait pas Reboot.
+import nacsport_xml, logos, cartes, temps_jeu, pages_match, lecture_site, verification, parse_match, export_site, render_report, story
+for _m in (nacsport_xml, logos, cartes, temps_jeu, pages_match, lecture_site, verification, parse_match, export_site,
+           render_report, story):
+    importlib.reload(_m)
 from parse_match import CompoError
 from render_report import render, GoalsDbError, nom_fichier
 
