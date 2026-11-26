@@ -100,7 +100,7 @@ if generer:
                     story_pdf = os.path.join(tmp, "rapport_story.pdf")
                     render(raw_path, compo_path, dict(match_info), story_pdf, goals_db_path=goals_path,
                            journee_num=journee_in, xml_path=xml_path, tj_path=tj_path, story=True)
-                    story_zip = story.zip_story(story_pdf)
+                    story_zip = story.zip_story(story_pdf, ic.get("legende"))
             except Exception as e:
                 erreur_story = str(e)
             # Gardé en mémoire : les boutons de téléchargement restent après un clic
@@ -158,6 +158,19 @@ if res:
     # Nom : J01_LAVAL-NICE (domicile-extérieur)
     st.download_button("Télécharger le PDF", data=res["pdf"], file_name=res["nom"], mime="application/pdf")
     # même rapport en images 1080 x 1920 pour les stories Instagram (une image par page)
+    # post Instagram (carrousel 1080 x 1080) + légende prête à coller
+    if "post" not in res:
+        try:
+            res["post"] = story.zip_post(res["pdf"], (res.get("cartes") or {}).get("legende"))
+        except Exception as e:
+            res["post"] = None
+            st.error(f"Format post non créé : {e}")
+    if res.get("post"):
+        st.download_button("Télécharger le post Insta (carrousel 1080 x 1080)", data=res["post"],
+                           file_name=res["nom"].replace(".pdf", "_post.zip"), mime="application/zip")
+    if (res.get("cartes") or {}).get("legende"):
+        st.caption("Légende du post (bouton copier en haut à droite du cadre)")
+        st.code(res["cartes"]["legende"], language=None, wrap_lines=True)
     if res.get("erreur_story"):
         st.error(f"Format story non créé : {res['erreur_story']}")
     if res.get("story"):

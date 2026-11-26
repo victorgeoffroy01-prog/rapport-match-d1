@@ -128,6 +128,23 @@ def build_stat_groups(team_stats, team_a, team_b):
     ]
 
 
+def legende_insta(ctx, buteurs_a, buteurs_b, nb_pages):
+    """Texte prêt à coller sous le post Instagram : score, buteurs, contenu, hashtags."""
+    a, b = ctx["affiche_a"], ctx["affiche_b"]
+    edf = "FRANCE" in (a.upper(), b.upper())
+    lignes = [f"{a} {ctx['score_a']} - {ctx['score_b']} {b}",
+              f"{ctx.get('journee', '')} · {ctx.get('competition', '')}".strip(" ·"), ""]
+    for eq, bb in ((a, buteurs_a), (b, buteurs_b)):
+        if bb:
+            lignes.append(f"Buteurs {eq} : " + ", ".join(f"{g['minute']} {g['joueur']}" for g in bb))
+    lignes += ["", f"Le match raconté par la donnée, en {nb_pages} slides : stats collectives, feuilles "
+               "individuelles, gardiens, tirs, récupérations, pertes, duels.",
+               "Analyse et tagging : Victor Geoffroy", "",
+               " ".join(["#futsal", "#futsalfrance", "#equipedefrance" if edf else "#D1futsal",
+                         "#analysevideo", "#dataanalyse", "#sportsdata", "#futsalstats"])]
+    return "\n".join(lignes)
+
+
 # Couverture seulement : nom complet à la place de l'abréviation. Les autres pages gardent le nom court,
 # que le site D1 lit pour reconnaître les équipes.
 NOM_AFFICHE = {"MTP": "MONTPELLIER", "NMF": "NANTES", "UJS": "TOULOUSE", "SCP": "SPORTING", "EDF": "FRANCE"}
@@ -281,6 +298,8 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     alertes = controler(context)
     for a in alertes:
         print("⚠", a)
+    infos_cartes["legende"] = legende_insta(context, buteurs_a, buteurs_b,
+                                            5 + decal + infos_cartes["pages"] + infos_cartes["pages_extras"])
     if story:
         return output_pdf, alertes, infos_cartes
 
