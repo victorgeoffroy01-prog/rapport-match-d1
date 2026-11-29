@@ -189,6 +189,8 @@ def _carte_gardien(nom, carte):
             g["hc_inter"] = _entier(_a_droite(carte, x, y, ent) or "")
         elif s.startswith("P.LOUPE"):
             g["hc_passes_loupees"] = _entier(_a_droite(carte, x, y, ent) or "")
+            # nouveau modèle : « P.Loupé jeu » = passes loupées hors relances loupées
+            g["pl_jeu"] = _voisin(carte, m, "JEU")
         elif s == "S/C":
             f = _fraction(_a_droite(carte, x, y, frac) or "")
             g["hc_fautes_subies"], g["hc_fautes_commises"] = f if f else (None, None)
@@ -201,6 +203,12 @@ def _carte_gardien(nom, carte):
                 g["rel_diff_ok"] = _a_gauche(carte, x, y)
             elif apres.startswith("LOUPE"):
                 g["rel_diff_ko"] = _a_gauche(carte, x, y)
+            else:
+                # nouveau modèle : « 6/8 difficiles » (réussies / tentées)
+                c = [o for o in carte if 0 < x - o[0] <= 70 and abs(o[1] - y) <= TOL and re.fullmatch(frac, o[2])]
+                f = _fraction(min(c, key=lambda o: x - o[0])[2]) if c else None
+                if f:
+                    g["rel_diff_ok"], g["rel_diff_ko"] = f[0], f[1] - f[0]
     return g
 
 
@@ -274,6 +282,8 @@ def controler(r: dict, buts_fichier: tuple[int, int]) -> tuple[list[str], list[s
             if any(hc not in g for g in r["gardiens"][k]):
                 continue                  # ancien modèle de rapport : cette ligne « hors cage » n'existe pas
             somme = sum(j[cle] or 0 for j in r["joueurs"][k]) + sum(g.get(hc) or 0 for g in r["gardiens"][k])
+            if cle == "passes_loupees":   # « P.Loupé jeu » des gardiens : on rajoute leurs relances loupées
+                somme += sum(g.get("rel_diff_ko") or 0 for g in r["gardiens"][k] if g.get("pl_jeu"))
             if somme != c[cle][k]:
                 alertes.append(f"{eq} : {lib}, somme des joueurs {somme}, total collectif {c[cle][k]}")
         adverse = sum(g.get("tirs_subis") or 0 for g in r["gardiens"][1 - k])

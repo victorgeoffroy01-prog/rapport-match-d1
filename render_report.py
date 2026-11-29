@@ -84,7 +84,15 @@ def build_gk_rows(player_stats, team):
             "faute_subie": s["faute_subie"], "faute_commise": s["faute_commise"],
             "perte_balle": s["perte_balle"], "recuperation": s["recuperation"],
             "interception": s["interception"], "passe_loupee": s["passe_loupee"],
+            # relances à la main : réussies / total, et passes loupées dans le jeu (relances loupées enlevées,
+            # car chaque relance loupée est aussi taguée Passe Loupée OU Interception adverse)
+            "relance_total": s["relance_facile"] + s["relance_diff_ok"] + s["relance_diff_ko"],
+            "relance_ok": s["relance_facile"] + s["relance_diff_ok"],
+            "relance_diff_total": s["relance_diff_ok"] + s["relance_diff_ko"],
+            "passe_loupee_jeu": max(0, s["passe_loupee"] - s["relance_diff_ko"]),
         })
+        r = rows[-1]
+        r["pct_relances"] = round(r["relance_ok"] / r["relance_total"] * 100) if r["relance_total"] else 0
     return rows
 
 

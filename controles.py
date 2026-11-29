@@ -21,6 +21,13 @@ def controler(ctx):
         gardiens_moi = ctx[f"gardiens_{moi}"]
         gardiens_adv = ctx[f"gardiens_{adv}"]
 
+        # 0. Chaque relance loupée doit être taguée aussi Passe Loupée OU Interception adverse
+        for g in gardiens_moi:
+            if int(g.get("relance_diff_ko", 0)) > int(g.get("passe_loupee", 0)):
+                alertes.append(f"{nom} / {g['nom']} : {g['relance_diff_ko']} relance(s) loupée(s) mais seulement "
+                               f"{g['passe_loupee']} passe(s) loupée(s) ou interception(s) adverse(s) : il manque "
+                               "un tag Passe Loupée ou Interception sur une relance loupée")
+
         # 1. Un but est un tir cadré : cadrés >= buts pour chaque joueur
         for p in joueurs:
             if int(p["tirs_cadres"]) < int(p["buts"]):
