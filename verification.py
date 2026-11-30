@@ -115,6 +115,14 @@ def verifier(pdf_path, ctx, nb_pages_attendu, buts_chrono=None):
     erreurs += [f"contrôle du site : {b}" for b in bloquant]
     erreurs += [f"contrôle du site : {a}" for a in al]
 
+    # 4 bis. duels : chaque duel compte pour les deux équipes, les totaux doivent être égaux
+    da, db = attendu.get("duels", (None, None))
+    if isinstance(da, tuple) and isinstance(db, tuple) and da[1] != db[1]:
+        erreurs.append(f"page 02, duels : {ctx['team_a']} {da[1]} duels, {ctx['team_b']} {db[1]} duels, "
+                       "les deux totaux doivent être égaux. " + " ; ".join(ctx.get("ecarts_duels") or []))
+    elif isinstance(da, tuple) and isinstance(db, tuple) and da[0] + db[0] != da[1]:
+        erreurs.append(f"page 02, duels : {da[0]} + {db[0]} duels gagnés pour {da[1]} duels joués")
+
     # 5. buteurs et minutes
     for cote, nom_eq in (("a", ctx["team_a"]), ("b", ctx["team_b"])):
         but = ctx.get(f"buteurs_{cote}") or []

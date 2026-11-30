@@ -136,6 +136,27 @@ def build_stat_groups(team_stats, team_a, team_b):
     ]
 
 
+def ecarts_duels(player_stats, team_a, team_b):
+    """Un duel oppose toujours un joueur de chaque équipe : le tag « Duel Gagné/Perdu OFF X » doit avoir
+    un joueur de X ET un défenseur adverse cochés. Sinon le duel ne compte que pour une équipe et les
+    totaux de duels des deux équipes ne sont plus égaux. Renvoie la liste des écarts, ligne par ligne."""
+    tot = {t: {k: 0 for k in ("og", "op", "dg", "dp")} for t in (team_a, team_b)}
+    for s in player_stats.values():
+        t = tot[s["equipe"]]
+        t["og"] += s["duel_off_gagne"]; t["op"] += s["duel_off_perdu"]
+        t["dg"] += s["duel_def_gagne"]; t["dp"] += s["duel_def_perdu"]
+    out = []
+    for att, dfd in ((team_a, team_b), (team_b, team_a)):
+        for k_att, k_def, ligne in (("og", "dp", "Duel Gagné OFF"), ("op", "dg", "Duel Perdu OFF")):
+            a, d = tot[att][k_att], tot[dfd][k_def]
+            if a != d:
+                manque = f"{a - d} tag(s) sans défenseur {dfd} coché" if a > d else \
+                    f"{d - a} tag(s) avec un défenseur {dfd} mais sans joueur {att} coché"
+                out.append(f"Duels : ligne « {ligne} {att} », {a} joueur(s) {att} cochés pour {d} joueur(s) {dfd} : "
+                           f"{manque} (un duel doit avoir un joueur de chaque équipe)")
+    return out
+
+
 def legende_insta(ctx, buteurs_a, buteurs_b, nb_pages):
     """Texte prêt à coller sous le post Instagram : score, buteurs, contenu, hashtags."""
     a, b = ctx["affiche_a"], ctx["affiche_b"]
@@ -308,6 +329,8 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
         inserer_pages(output_pdf, infos_cartes["pdf_extras"], apres=avant_cartes + infos_cartes["pages"])
 
     alertes = controler(context)
+    context["ecarts_duels"] = ecarts_duels(player_stats, team_a, team_b)
+    alertes += context["ecarts_duels"]
     for a in alertes:
         print("⚠", a)
     infos_cartes["legende"] = legende_insta(context, buteurs_a, buteurs_b,
