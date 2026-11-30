@@ -212,13 +212,14 @@ def _carte_gardien(nom, carte):
     return g
 
 
-def _gardiens(mots, equipes):
-    """{0: [gardiens équipe de gauche], 1: [gardiens équipe de droite]}"""
+def _gardiens(mots, equipes, seul=None):
+    """{0: [gardiens équipe de gauche], 1: [gardiens équipe de droite]}.
+    seul = 0 ou 1 : rapport « une équipe », un seul bloc gardien centré, rangé de ce côté."""
     interdits = {"STATISTIQUES", "INDIVIDUELLES", "TOULOUSE"} | {w for e in equipes for w in _sa(e).split()}
     y_min = min((m[1] for m in mots if _sa(m[2]) == "ARRETS"), default=0) - 80
     out = {0: [], 1: []}
-    for cote in (0, 1):
-        zone = [m for m in mots if (m[0] >= 500) == bool(cote) and y_min <= m[1] < BAS]
+    for cote in ((seul,) if seul is not None else (0, 1)):
+        zone = [m for m in mots if (seul is not None or (m[0] >= 500) == bool(cote)) and y_min <= m[1] < BAS]
         noms = [m for m in zone if re.fullmatch(r"[A-ZÀ-Ý][A-ZÀ-Ý.'\-]{1,}", m[2]) and _sa(m[2]) not in interdits]
         lignes_noms = _lignes(noms, 8)
         for i, lg in enumerate(lignes_noms):
@@ -267,7 +268,8 @@ def lire(chemin: str) -> dict:
     if manquantes:
         raise ValueError("lignes collectives non lues : " + ", ".join(manquantes))
     equipes = [feuilles[0][0], feuilles[1][0]]
-    gk = _gardiens(mots_gk, equipes) if mots_gk else {0: [], 1: []}
+    seul = None if (feuilles[0][1] and feuilles[1][1]) else (0 if feuilles[0][1] else 1)
+    gk = _gardiens(mots_gk, equipes, seul) if mots_gk else {0: [], 1: []}
     out = {"equipes": equipes, "collectif": {}, "joueurs": [feuilles[0][1], feuilles[1][1]], "gardiens": [gk[0], gk[1]]}
     for cle, _, _ in LIGNES:
         g, d = collectif[cle]

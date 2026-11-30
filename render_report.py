@@ -263,7 +263,7 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     context = {
         "team_a": team_a, "team_b": team_b,
         "affiche_a": NOM_AFFICHE.get(team_a.upper(), team_a), "affiche_b": NOM_AFFICHE.get(team_b.upper(), team_b),
-        "story": story, "post": post, "seule": seule,
+        "story": story, "post": post, "seule": seule, "gk_k": 1.75 if story else (1.35 if post else 1.1),
         "tot_cadres_a": team_stats[team_a]["tirs_cadres"], "tot_cadres_b": team_stats[team_b]["tirs_cadres"],
         "score_a": team_stats[team_a]["buts"], "score_b": team_stats[team_b]["buts"],
         "saison": match_info["saison"], "journee": match_info["journee"],

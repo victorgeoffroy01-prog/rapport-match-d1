@@ -19,6 +19,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import FancyArrow, FancyBboxPatch
 
 import cartes as C
+import possession
 from nacsport_xml import lire_xml, norm, TIRS
 
 ENTREES = {"entree_gauche": "Gauche", "entree_axe": "Axe", "entree_droite": "Droite", "sans_entree": "Sans entrée"}
@@ -481,6 +482,50 @@ def page_momentum(pdf, num, val, buts, equipes):
 
 
 # ------------------------------------------------------------------ point d'entrée
+def page_possession(pdf, num, res, equipes):
+    """Temps passé avec le ballon (temps de jeu effectif, arrêts retirés) : barre du match, chiffres
+    de chaque équipe, puis une barre par mi-temps."""
+    S, P_ = C.STORY, C.POST
+    k = 1.3 if S else (1.12 if P_ else 1)                       # taille des textes
+    H = C.haut_in()
+    titre = 1.9 if S else 1.45
+    f = (H - titre - 0.9) / (7.874 - 1.45 - 0.9)                 # étirement vertical selon le format
+    Y = lambda pouces: C.yt(titre + pouces * f)                  # position sous le titre
+    fig = _fig(num, "Possession", "Qui a eu le ballon")
+    r = res["equipes"]
+    a, b = equipes
+    cols = {a: C.COUL_EQ[0], b: C.COUL_EQ[1]}
+
+    def barre(y, pa, h):
+        hh = h / H
+        fig.add_artist(matplotlib.patches.Rectangle((0.07, y - hh), 0.86 * pa, hh, transform=fig.transFigure,
+                                                    fc=cols[a], ec="none"))
+        fig.add_artist(matplotlib.patches.Rectangle((0.07 + 0.86 * pa, y - hh), 0.86 * (1 - pa), hh,
+                                                    transform=fig.transFigure, fc=cols[b], ec="none"))
+
+    for e, x in ((a, 0.07), (b, 0.55)):
+        C.nom_equipe(fig, x, Y(0.45), e, cols[e], fontsize=17 * k)
+    barre(Y(0.75), r[a]["pct"] / 100, 0.45 * k)
+    for e, x in ((a, 0.07), (b, 0.55)):
+        d = r[e]
+        fig.text(x, Y(1.95), f"{d['pct']} %", fontproperties=C.PLAY, fontsize=40 * k, color=cols[e])
+        fig.text(x, Y(2.35), f"{d['mmss']} avec le ballon", fontproperties=C.POPB, fontsize=11 * k, color=C.ENCRE)
+        fig.text(x, Y(2.65), f"{d['n']} possessions", fontproperties=C.POPS, fontsize=10 * k, color=C.ENCRE)
+        fig.text(x, Y(2.92), f"{d['moy']} s en moyenne", fontproperties=C.POPS, fontsize=10 * k, color=C.ENCRE)
+    for j, (lab, cle) in enumerate((("1re mi-temps", "pct_mt1"), ("2e mi-temps", "pct_mt2"))):
+        y0 = 3.55 + j * 0.85
+        fig.text(0.07, Y(y0), lab.upper(), fontproperties=C.POPB, fontsize=8.5 * k, color=C.GRIS)
+        barre(Y(y0 + 0.12), r[a][cle] / 100, 0.28 * k)
+        fig.text(0.07, Y(y0 + 0.62), f"{r[a][cle]} %", fontproperties=C.POPB, fontsize=10 * k, color=cols[a])
+        fig.text(0.93, Y(y0 + 0.62), f"{r[b][cle]} %", fontproperties=C.POPB, fontsize=10 * k, color=cols[b],
+                 ha="right")
+    fig.text(0.07, C.yb(0.85 if S else 0.8), f"Temps de jeu effectif : {res['effectif'] / 60:.0f} min. Le temps où "
+             "le chrono est arrêté\n(ballon sorti) n'est pas compté.", fontproperties=C.POP, fontsize=7.5 * k,
+             color=C.GRIS, linespacing=1.4)
+    pdf.savefig(fig, facecolor=C.CREME)
+    plt.close(fig)
+
+
 def generer(xml_path, equipes, pdf, num_depart, roster, minutes_base=None):
     """Ajoute à `pdf` (PdfPages ouvert) les pages disponibles. Renvoie (nb pages, alertes, infos, plusminus, buts_chrono)."""
     equipes = sorted(equipes, key=lambda e: e.upper() != "FRANCE")
@@ -508,6 +553,13 @@ def generer(xml_path, equipes, pdf, num_depart, roster, minutes_base=None):
         val, buts = momentum(df, equipes, reperes, inst)
         page_momentum(pdf, num_depart + n, val, buts, equipes)
         n += 1
+    pos = possession.calculer(xml_path, equipes)
+    if pos:
+        page_possession(pdf, num_depart + n, pos, equipes)
+        n += 1
+        alertes += pos["alertes"]
+    else:
+        infos.append("Possession : pas de tags « Sortie de Jeu » ou de possession dans le XML, page non ajoutée.")
     # +/- par joueur, réutilisé par la page temps de jeu : {(équipe, NOM): (pour, contre, contre_connu)}
     plusminus = {(s["equipe"], s["nom"]): (s["pour"], s["contre"], s["contre_connu"])
                  for s in (terrain["stats"] if terrain else [])}

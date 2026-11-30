@@ -11,8 +11,8 @@ import importlib
 import streamlit as st
 # Recharge les modules du générateur à chaque exécution : après un push, Streamlit peut garder
 # l'ancienne version en mémoire (erreur « unexpected keyword argument ») tant qu'on ne fait pas Reboot.
-import nacsport_xml, logos, cartes, temps_jeu, pages_match, lecture_site, verification, parse_match, export_site, render_report, story, rapport_club
-for _m in (nacsport_xml, logos, cartes, temps_jeu, pages_match, lecture_site, verification, parse_match, export_site,
+import nacsport_xml, logos, cartes, temps_jeu, possession, pages_match, lecture_site, verification, parse_match, export_site, render_report, story, rapport_club
+for _m in (nacsport_xml, logos, cartes, temps_jeu, possession, pages_match, lecture_site, verification, parse_match, export_site,
            render_report, story, rapport_club):
     importlib.reload(_m)
 from parse_match import CompoError
@@ -148,7 +148,8 @@ if generer:
                         chemin_club = os.path.join(tmp, "rapport_club.pdf")
                         rapport_club.generer(raw_path, compo_path, equipe_analysee, chemin_club,
                                              saison=saison.replace("Saison ", ""), goals_db_path=goals_path,
-                                             journee_num=journee_in, competition=competition.title())
+                                             journee_num=journee_in, competition=competition.title(),
+                                             xml_path=xml_path)
                         with open(chemin_club, "rb") as f:
                             club_pdf = f.read()
                 except Exception as e:

@@ -255,6 +255,21 @@
   .gk-box2 .hc-grid div:not(.hc-lab), .gk-compact .gk-box2 .hc-grid div:not(.hc-lab){ font-size:15.5px; }
   .gk-box2 .hc-grid b, .gk-compact .gk-box2 .hc-grid b{ font-size:17px; }
 {% endif %}
+  /* une seule équipe analysée : son gardien seul, centré et plus gros */
+  .gk-seul{ width:74%; margin:{{ 30 * gk_k }}px auto 0; }
+  .gk-seul h6{ font-family:'Playfair Display','Lora',serif; font-size:{{ 30 * gk_k }}px; font-weight:800; margin:0 0 10px;
+    padding-bottom:10px; border-bottom:2px solid var(--ink); text-align:center; }
+  .gk-seul .h6-logo{ height:{{ 34 * gk_k }}px; width:{{ 34 * gk_k }}px; vertical-align:-6px; margin-right:8px; }
+  .gk-seul .gk-box2{ padding:{{ 14 * gk_k }}px {{ 22 * gk_k }}px; margin-bottom:12px; border-radius:18px; }
+  .gk-seul .gk-box2 .nm{ font-size:{{ 28 * gk_k }}px; margin-bottom:8px; text-align:center; }
+  .gk-seul .gk-box2 .grid2{ gap:{{ 8 * gk_k }}px 18px; }
+  .gk-seul .gk-box2 .grid2 div{ font-size:{{ 16 * gk_k }}px; }
+  .gk-seul .gk-box2 .grid2 b{ font-size:{{ 20 * gk_k }}px; }
+  .gk-seul .gk-box2 .relances{ font-size:{{ 15 * gk_k }}px; margin-top:12px; padding-top:12px; line-height:1.4; }
+  .gk-seul .gk-box2 .hc-grid{ gap:{{ 5 * gk_k }}px 18px; margin-top:12px; padding-top:12px; }
+  .gk-seul .gk-box2 .hc-grid .hc-lab{ font-size:{{ 15 * gk_k }}px; }
+  .gk-seul .gk-box2 .hc-grid div:not(.hc-lab){ font-size:{{ 14.5 * gk_k }}px; }
+  .gk-seul .gk-box2 .hc-grid b{ font-size:{{ 16 * gk_k }}px; }
 </style>
 </head>
 <body>
@@ -370,8 +385,30 @@
   <div class="kicker">STATISTIQUES INDIVIDUELLES</div>
   <hr class="rule">
   <h1 class="title" style="font-size:30px;">Les gardiens au révélateur</h1>
+  {% if seule %}{% set gks = gardiens_a if seule == 'a' else gardiens_b %}
+  <div class="gk-seul">
+    <h6>{% if seule == 'a' %}{% if logo_a %}<img class="h6-logo" src="{{ logo_a }}">{% endif %}{{ team_a }}{% else %}{% if logo_b %}<img class="h6-logo" src="{{ logo_b }}">{% endif %}{{ team_b }}{% endif %}</h6>
+      {% for gk in gks %}
+      <div class="gk-box2">
+        <div class="nm">{{ gk.nom }}</div>
+        <div class="grid2">
+          <div>Arrêts <b>{{ gk.arrets }}</b></div><div>Tirs subis <b>{{ gk.tirs_cadres_subis }}</b></div>
+          <div>Buts subis <b>{{ gk.buts_subis }}</b></div><div>% Arrêts <b>{{ gk.pct_arrets }}%</b></div>
+        </div>
+        <div class="relances"><span class="lab">Relances à la main</span>{% if gk.relance_total %}<b>{{ gk.relance_ok }}/{{ gk.relance_total }}</b> réussies ({{ gk.pct_relances }} %)<br>{{ pl(gk.relance_facile, 'facile', 'faciles') }}{% if gk.relance_diff_total %} · {{ gk.relance_diff_ok }}/{{ gk.relance_diff_total }} difficiles{% endif %}{% else %}aucune relance{% endif %}</div>
+        <div class="hc-grid">
+          <div class="hc-lab">Hors cage</div>
+          <div>Tirs <b>{{ gk.tirs }}</b></div><div>Duels <b>{{ gk.duel_gagne }}/{{ gk.duel_total }}</b></div>
+          <div>Perte <b>{{ gk.perte_balle }}</b></div><div>Récup <b>{{ gk.recuperation }}</b></div>
+          <div>Inter <b>{{ gk.interception }}</b></div><div>P.Loupé jeu <b>{{ gk.passe_loupee_jeu }}</b></div>
+          <div>Faute S/C <b>{{ gk.faute_subie }}/{{ gk.faute_commise }}</b></div>
+        </div>
+      </div>
+      {% endfor %}
+  </div>
+  {% else %}
   <div class="gk-split" style="margin-top:10px;">
-    {% if seule == 'b' %}<div class="gk-side a"></div>{% else %}<div class="gk-side a">
+    <div class="gk-side a">
       <h6>{% if logo_a %}<img class="h6-logo" src="{{ logo_a }}">{% endif %}{{ team_a }}</h6>
       {% for gk in gardiens_a %}
       <div class="gk-box2">
@@ -391,7 +428,7 @@
       </div>
       {% endfor %}
     </div>
-    {% endif %}{% if seule == 'a' %}<div class="gk-side b"></div>{% else %}<div class="gk-side b">
+    <div class="gk-side b">
       <h6>{% if logo_b %}<img class="h6-logo" src="{{ logo_b }}">{% endif %}{{ team_b }}</h6>
       {% for gk in gardiens_b %}
       <div class="gk-box2">
@@ -410,8 +447,9 @@
         </div>
       </div>
       {% endfor %}
-    </div>{% endif %}
+    </div>
   </div>
+  {% endif %}
   <div class="footer"><span class="cap">Les gardiens</span><span class="pg">{{ num_gk }}</span></div>
 </div>
 

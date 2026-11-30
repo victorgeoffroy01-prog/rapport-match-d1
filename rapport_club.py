@@ -58,7 +58,7 @@ def stats_equipe(ri, eq, adv):
 
 
 def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 Futsal", saison="2026-2027",
-            date="", goals_db_path=None, journee_num=None):
+            date="", goals_db_path=None, journee_num=None, xml_path=None):
     header, rows = PM.load_raw(raw_path)
     ps, ts, _, _ = PM.compute(raw_path, compo_path)
     equipes = list(ts)
@@ -120,13 +120,22 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
     for b in buts_adv:
         origines_adv[b["origine"]] = origines_adv.get(b["origine"], 0) + 1
 
+    # temps passé avec le ballon (XML : tags de possession et « Sortie de Jeu »)
+    poss = None
+    if xml_path:
+        import possession
+        p_ = possession.calculer(xml_path, [club, adv])
+        if p_:
+            poss = dict(A=p_["equipes"][club], B=p_["equipes"][adv], effectif=round(p_["effectif"] / 60),
+                        alertes=p_["alertes"])
+
     res = "VICTOIRE" if A["buts"] > B["buts"] else ("DÉFAITE" if A["buts"] < B["buts"] else "MATCH NUL")
     c1, c2 = COULEURS.get(club, ("#2F5FD0", "#111111"))
     ctx = dict(club=club, adv=adv, club_long=NOMS_LONGS.get(club, club.title()), adv_long=NOMS_LONGS.get(adv, adv.title()),
                A=A, B=B, joueurs=joueurs, gardiens=gardiens, top=top, resultat=res, c1=c1, c2=c2,
                logo_club=logos.uri(club), logo_adv=logos.uri(adv), journee=journee, competition=competition,
                saison=saison, date=date, buts_club=buts_club, buts_adv=buts_adv, origines=origines,
-               origines_adv=origines_adv)
+               origines_adv=origines_adv, poss=poss)
     with open(GABARIT, encoding="utf-8") as f:
         html = jinja2.Template(f.read()).render(**ctx)
     HTML(string=html, base_url=ICI).write_pdf(sortie_pdf)

@@ -104,6 +104,12 @@
   .gk .v{ font-size:30px; font-weight:700; color:var(--c1); } .gk .v small{ font-size:13px; color:var(--ink); }
   .gk .d{ font-size:9px; color:var(--mute); }
   .gk .rel{ padding:12px 16px 14px; border-top:1px solid var(--line); }
+  .gks2{ display:flex; gap:12px; } .gks2 .gk{ flex:1; margin-bottom:0; }
+  .gks2 .gk .corps{ grid-template-columns:repeat(2,1fr); }
+  .gks2 .gk .corps > div{ padding:9px 12px; border-bottom:1px solid var(--line); }
+  .gks2 .gk .corps > div:nth-child(2n){ border-right:none; }
+  .gks2 .gk .v{ font-size:24px; } .gks2 .gk .tete{ padding:9px 12px; } .gks2 .gk .tete b{ font-size:16px; }
+  .gks2 .gk .rel{ padding:9px 12px 11px; border-top:none; }
   .gk .jauge{ height:9px; background:var(--soft); margin:6px 0 4px; } .gk .jauge i{ display:block; height:9px; background:var(--c1); }
   /* buts */
   .buts{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
@@ -151,7 +157,8 @@
     <div class="tile"><div class="lab">Récupérations</div><div class="v">{{ A.recup }}</div><div class="vs">{{ B.recup }} pour {{ adv }}</div></div>
     <div class="tile"><div class="lab">Interceptions</div><div class="v">{{ A.inter }}</div><div class="vs">{{ B.inter }} pour {{ adv }}</div></div>
     <div class="tile"><div class="lab">Ballons perdus</div><div class="v">{{ A.pertes + A.passes_loupees }}</div><div class="vs">{{ B.pertes + B.passes_loupees }} pour {{ adv }}</div></div>
-    <div class="tile"><div class="lab">Fautes commises</div><div class="v">{{ A.fautes_commises }}</div><div class="vs">{{ B.fautes_commises }} pour {{ adv }}</div></div>
+    {% if poss %}<div class="tile"><div class="lab">Possession</div><div class="v">{{ poss.A.pct }} <small>%</small></div><div class="vs">{{ poss.A.mmss }} avec le ballon</div></div>
+    {% else %}    <div class="tile"><div class="lab">Fautes commises</div><div class="v">{{ A.fautes_commises }}</div><div class="vs">{{ B.fautes_commises }} pour {{ adv }}</div></div>{% endif %}
   </div>
 
   <div class="h2">Face-à-face</div>
@@ -229,6 +236,12 @@
     </div>
   </div>
 
+  {% if poss %}
+  <div class="h2">Temps avec le ballon</div>
+  <div class="lig"><span style="color:var(--c1)">{{ club }} · {{ poss.A.pct }} % · {{ poss.A.mmss }}</span><span>{{ poss.B.mmss }} · {{ poss.B.pct }} % · {{ adv }}</span></div>
+  <div class="stack"><div style="width:{{ poss.A.pct }}%; background:var(--c1)">{{ poss.A.pct }} %</div><div style="width:{{ poss.B.pct }}%; background:#8C8C8C">{{ poss.B.pct }} %</div></div>
+  <div class="leg"><span>1re MT : {{ poss.A.pct_mt1 }} % / {{ poss.B.pct_mt1 }} %</span><span>2e MT : {{ poss.A.pct_mt2 }} % / {{ poss.B.pct_mt2 }} %</span><span>Possession moyenne : {{ poss.A.moy }} s / {{ poss.B.moy }} s</span><span>Temps de jeu effectif : {{ poss.effectif }} min</span></div>
+  {% endif %}
   <div class="h2">Possessions par type</div>
   {% set m = [A.att_121, B.att_121, A.trans, B.trans, A.touche_off, B.touche_off, A.touche_def, B.touche_def, A.att_40, B.att_40, 1]|max %}
   <table class="poss">
@@ -267,7 +280,8 @@
   </table>
   <div class="note">Cadrés : buts compris. Pertes : pertes de balle, ballons rendus et ballons récupérés par l'adversaire.
     P. loupées : passes loupées et passes interceptées. Duels : gagnés / joués. Fautes : subies / commises.</div>
-  <div class="h2">Le gardien</div>
+  <div class="h2">{{ "Les gardiens" if gardiens|length > 1 else "Le gardien" }}</div>
+  <div class="{{ 'gks2' if gardiens|length > 1 }}">
   {% for g in gardiens %}
   <div class="gk">
     <div class="tete"><b>{{ g.nom }}</b><span>Gardien · {{ club_long }}</span></div>
@@ -284,6 +298,7 @@
     </div>
   </div>
   {% endfor %}
+  </div>
   {{ pied(4 + dec) }}
 </div>
 
