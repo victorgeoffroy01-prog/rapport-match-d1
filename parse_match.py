@@ -361,7 +361,7 @@ def get_home_away(goals_db_path, team_a, team_b, journee):
     return team_a, team_b
 
 
-def load_goals_for_match(goals_db_path, team_a, team_b, journee, compo):
+def load_goals_for_match(goals_db_path, team_a, team_b, journee, compo, souples=()):
     """Filtre l'onglet maître 'BUT D1' par journée + les 2 équipes (noms courts de la compo),
     rattache chaque buteur à un nom de la compo, et retourne (buteurs_a, buteurs_b) triés par minute."""
     off_a, off_b = official(team_a), official(team_b)
@@ -409,13 +409,17 @@ def load_goals_for_match(goals_db_path, team_a, team_b, journee, compo):
             origine = _origine_from_team_sheet(wb, team_short, journee, minute, scorer_full) or ""
         candidates = players_a if team_short == team_a else players_b
         # équipe sans compo (adversaire) : on garde le nom complet de la base tel quel
-        matched = match_scorer_name(scorer_full, candidates) if candidates else scorer_full.upper()
+        matched = match_scorer_name(scorer_full, candidates) if candidates else \
+            (None if team_short in souples else scorer_full.upper())
         if matched is None:
             # nom introuvable dans l'équipe indiquée : on regarde dans l'autre compo (equipe_marque mal lue)
             autre = players_b if team_short == team_a else players_a
             m2 = match_scorer_name(scorer_full, autre) if autre else None
             if m2:
                 matched, team_short = m2, (team_b if team_short == team_a else team_a)
+        if matched is None and team_short in souples:
+            # adversaire non tagué : on n'empêche pas le rapport, on garde le nom de famille de la base
+            matched = str(scorer_full).strip().upper().split()[-1]
         entry = {"minute": f"{minute}'", "joueur": matched or f"?? ({scorer_full})", "origine": origine}
         if matched is None:
             unmatched.append(scorer_full)

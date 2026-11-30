@@ -11,9 +11,9 @@ import importlib
 import streamlit as st
 # Recharge les modules du générateur à chaque exécution : après un push, Streamlit peut garder
 # l'ancienne version en mémoire (erreur « unexpected keyword argument ») tant qu'on ne fait pas Reboot.
-import nacsport_xml, logos, cartes, temps_jeu, pages_match, lecture_site, verification, parse_match, export_site, render_report, story
+import nacsport_xml, logos, cartes, temps_jeu, pages_match, lecture_site, verification, parse_match, export_site, render_report, story, rapport_club
 for _m in (nacsport_xml, logos, cartes, temps_jeu, pages_match, lecture_site, verification, parse_match, export_site,
-           render_report, story):
+           render_report, story, rapport_club):
     importlib.reload(_m)
 from parse_match import CompoError
 from render_report import render, GoalsDbError, nom_fichier
@@ -52,6 +52,24 @@ else:
     journee_label = ""  # repris de la base (ex. "J2 – Qualif Mondial")
     competition = "ÉQUIPE DE FRANCE"
 
+# Analyse des 2 équipes (rapport D1 classique) ou d'1 seule équipe (club suivi) : stats collectives des 2,
+# feuille individuelle et gardien de l'équipe analysée seulement, + rapport club PDF
+analyse = st.radio("Analyse", ["Les 2 équipes", "1 équipe"], horizontal=True)
+equipe_analysee = None
+if analyse == "1 équipe":
+    equipes_compo = []
+    if compo_file:
+        try:
+            with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as f_:
+                f_.write(compo_file.getbuffer())
+            equipes_compo = list(parse_match.load_compo(f_.name).keys())
+        except Exception:
+            equipes_compo = []
+    if equipes_compo:
+        equipe_analysee = st.selectbox("Équipe analysée", equipes_compo)
+    else:
+        equipe_analysee = st.text_input("Équipe analysée (nom écrit dans la feuille brute)", value="").strip().upper() or None
+
 generer = st.button("Générer le rapport", type="primary", disabled=not (raw_file and compo_file and goals_file))
 
 if not (raw_file and compo_file and goals_file):
@@ -89,7 +107,8 @@ if generer:
             with st.spinner("Génération en cours..."):
                 _, alertes, ic = render(raw_path, compo_path, match_info, output_pdf,
                                         goals_db_path=goals_path, journee_num=journee_in,
-                                        xml_path=xml_path, dossier_png=dossier_png, tj_path=tj_path)
+                                        xml_path=xml_path, dossier_png=dossier_png, tj_path=tj_path,
+                                        equipe_analysee=equipe_analysee)
             with open(output_pdf, "rb") as f:
                 pdf_bytes = f.read()
             zip_bytes = None
@@ -105,7 +124,8 @@ if generer:
                 with st.spinner("Format story en cours..."):
                     story_pdf = os.path.join(tmp, "rapport_story.pdf")
                     render(raw_path, compo_path, dict(match_info), story_pdf, goals_db_path=goals_path,
-                           journee_num=journee_in, xml_path=xml_path, tj_path=tj_path, story=True)
+                           journee_num=journee_in, xml_path=xml_path, tj_path=tj_path, story=True,
+                           equipe_analysee=equipe_analysee)
                     story_zip = story.zip_story(story_pdf, ic.get("legende"))
             except Exception as e:
                 erreur_story = str(e)
@@ -115,12 +135,27 @@ if generer:
                 with st.spinner("Format post en cours..."):
                     post_pdf = os.path.join(tmp, "rapport_post.pdf")
                     render(raw_path, compo_path, dict(match_info), post_pdf, goals_db_path=goals_path,
-                           journee_num=journee_in, xml_path=xml_path, tj_path=tj_path, post=True)
+                           journee_num=journee_in, xml_path=xml_path, tj_path=tj_path, post=True,
+                           equipe_analysee=equipe_analysee)
                     post_zip = story.zip_post(post_pdf, ic.get("legende"))
             except Exception as e:
                 erreur_post = str(e)
+            # Rapport club (A4, aux couleurs du club) : seulement en analyse d'une équipe
+            club_pdf, erreur_club = None, None
+            if equipe_analysee:
+                try:
+                    with st.spinner("Rapport club en cours..."):
+                        chemin_club = os.path.join(tmp, "rapport_club.pdf")
+                        rapport_club.generer(raw_path, compo_path, equipe_analysee, chemin_club,
+                                             saison=saison.replace("Saison ", ""), goals_db_path=goals_path,
+                                             journee_num=journee_in, competition=competition.title())
+                        with open(chemin_club, "rb") as f:
+                            club_pdf = f.read()
+                except Exception as e:
+                    erreur_club = str(e)
             # Gardé en mémoire : les boutons de téléchargement restent après un clic
             st.session_state["resultat"] = dict(story=story_zip, erreur_story=erreur_story,
+                club=club_pdf, erreur_club=erreur_club, club_nom=f"Rapport_club_{equipe_analysee}.pdf",
                 post=post_zip, erreur_post=erreur_post,
                 pdf=pdf_bytes, nom=nom_fichier(match_info), zip=zip_bytes, alertes=alertes, cartes=ic,
                 json=ic.get("json_site"),
@@ -174,6 +209,11 @@ if res:
         st.warning("À vérifier :\n\n" + "\n".join(f"- {e}" for e in ic["verif_alertes"]))
     # Nom : J01_LAVAL-NICE (domicile-extérieur)
     st.download_button("Télécharger le PDF", data=res["pdf"], file_name=res["nom"], mime="application/pdf")
+    if res.get("erreur_club"):
+        st.error(f"Rapport club non créé : {res['erreur_club']}")
+    if res.get("club"):
+        st.download_button("Télécharger le rapport club (PDF A4)", data=res["club"],
+                           file_name=res.get("club_nom") or "rapport_club.pdf", mime="application/pdf")
     # même rapport en images 1080 x 1920 pour les stories Instagram (une image par page)
     # post Instagram (carrousel 4:5, 1080 x 1350) + légende prête à coller
     if res.get("erreur_post"):

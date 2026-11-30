@@ -321,6 +321,7 @@
 </div>
 
 <!-- PAGE 3 : JOUEURS ÉQUIPE A -->
+{% if seule != 'b' %}
 <div class="card">
   <div class="kicker">STATISTIQUES INDIVIDUELLES</div>
   <hr class="rule">
@@ -338,10 +339,12 @@
       {% endfor %}
     </tbody>
   </table>
-  <div class="footer"><span class="cap">{{ pl(joueurs_a|length, 'joueur de champ', 'joueurs de champ') }} + {{ pl(gardiens_a|length, 'gardien', 'gardiens') }} (voir page gardiens)</span><span class="pg">03</span></div>
+  <div class="footer"><span class="cap">{{ pl(joueurs_a|length, 'joueur de champ', 'joueurs de champ') }} + {{ pl(gardiens_a|length, 'gardien', 'gardiens') }} (voir page gardiens)</span><span class="pg">{{ num_a }}</span></div>
 </div>
 
+{% endif %}
 <!-- PAGE 4 : JOUEURS ÉQUIPE B -->
+{% if seule != 'a' %}
 <div class="card">
   <div class="kicker">STATISTIQUES INDIVIDUELLES</div>
   <hr class="rule">
@@ -361,13 +364,14 @@
   </table>
   <div class="footer"><span class="cap">{{ pl(joueurs_b|length, 'joueur de champ', 'joueurs de champ') }} + {{ pl(gardiens_b|length, 'gardien', 'gardiens') }} (voir page gardiens)</span><span class="pg">{{ num_b }}</span></div>
 </div>
+{% endif %}
 <!-- PAGE 5 : GARDIENS -->
 <div class="card{% if gardiens_a|length > 1 or gardiens_b|length > 1 %} gk-compact{% endif %}">
   <div class="kicker">STATISTIQUES INDIVIDUELLES</div>
   <hr class="rule">
   <h1 class="title" style="font-size:30px;">Les gardiens au révélateur</h1>
   <div class="gk-split" style="margin-top:10px;">
-    <div class="gk-side a">
+    {% if seule == 'b' %}<div class="gk-side a"></div>{% else %}<div class="gk-side a">
       <h6>{% if logo_a %}<img class="h6-logo" src="{{ logo_a }}">{% endif %}{{ team_a }}</h6>
       {% for gk in gardiens_a %}
       <div class="gk-box2">
@@ -387,7 +391,7 @@
       </div>
       {% endfor %}
     </div>
-    <div class="gk-side b">
+    {% endif %}{% if seule == 'a' %}<div class="gk-side b"></div>{% else %}<div class="gk-side b">
       <h6>{% if logo_b %}<img class="h6-logo" src="{{ logo_b }}">{% endif %}{{ team_b }}</h6>
       {% for gk in gardiens_b %}
       <div class="gk-box2">
@@ -406,7 +410,7 @@
         </div>
       </div>
       {% endfor %}
-    </div>
+    </div>{% endif %}
   </div>
   <div class="footer"><span class="cap">Les gardiens</span><span class="pg">{{ num_gk }}</span></div>
 </div>

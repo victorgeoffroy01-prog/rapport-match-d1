@@ -136,6 +136,28 @@ def build_stat_groups(team_stats, team_a, team_b):
     ]
 
 
+def stats_totaux(raw_path, eq, adv, teams):
+    """Stats collectives d'une équipe sans colonnes joueurs, lues dans la colonne Total (mêmes règles
+    que la somme des joueurs : buts dans les cadrés, poteau hors cadre, pertes = solo + rendu + récup adverse...)."""
+    from parse_match import load_raw, build_row_index, get_total
+    _, rows = load_raw(raw_path)
+    ri = build_row_index(rows, teams)
+    t = lambda cat, e: get_total(ri, cat, e)
+    buts = t("But", eq)
+    cadres = t("Tir Cadré", eq) + buts
+    hc = t("Tir HC", eq) + t("Poteau", eq)
+    contres = t("Tir Contré", eq)
+    return dict(
+        tirs=cadres + hc + contres, tirs_cadres=cadres, tirs_hc=hc, tirs_contres=contres, buts=buts,
+        duel_off_gagne=t("Duel Gagné OFF", eq), duel_off_perdu=t("Duel Perdu OFF", eq),
+        duel_def_gagne=t("Duel Perdu OFF", adv), duel_def_perdu=t("Duel Gagné OFF", adv),
+        perte_balle=t("Perte de balle", eq) + t("Ballon Rendu", eq) + t("Récupération", adv),
+        recuperation=t("Récupération", eq), interception=t("Interception", eq),
+        passe_loupee=t("Passe Loupée", eq) + t("Interception", adv),
+        passe_decisive=t("Passe Désicive", eq), poteau=t("Poteau", eq),
+        faute_subie=t("Faute Subie", eq), faute_commise=t("Faute Subie", adv))
+
+
 def ecarts_duels(player_stats, team_a, team_b):
     """Un duel oppose toujours un joueur de chaque équipe : le tag « Duel Gagné/Perdu OFF X » doit avoir
     un joueur de X ET un défenseur adverse cochés. Sinon le duel ne compte que pour une équipe et les
@@ -180,7 +202,7 @@ NOM_AFFICHE = {"MTP": "MONTPELLIER", "NMF": "NANTES", "UJS": "TOULOUSE", "SCP": 
 
 
 def render(raw_path, compo_path, match_info, output_pdf, goals_db_path=None, journee_num=None,
-           xml_path=None, dossier_png=None, tj_path=None, story=False, post=False):
+           xml_path=None, dossier_png=None, tj_path=None, story=False, post=False, equipe_analysee=None):
     """
     match_info attend les clés éditoriales manuelles :
     saison, journee (texte affiché), hook_text, verdict_html, factor_1 {titre, texte},
@@ -193,15 +215,25 @@ def render(raw_path, compo_path, match_info, output_pdf, goals_db_path=None, jou
     cartes.STORY, cartes.POST = story, post and not story
     try:
         return _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee_num,
-                       xml_path, None if (story or post) else dossier_png, tj_path, story, post and not story)
+                       xml_path, None if (story or post) else dossier_png, tj_path, story, post and not story,
+                       equipe_analysee)
     finally:
         cartes.STORY = cartes.POST = False
 
 
 def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee_num,
-            xml_path, dossier_png, tj_path, story, post=False):
+            xml_path, dossier_png, tj_path, story, post=False, equipe_analysee=None):
     player_stats, team_stats, gv, pp = compute(raw_path, compo_path)
     teams = list(team_stats.keys())
+    # Analyse d'une seule équipe : l'adversaire n'a pas de colonnes joueurs, ses stats collectives
+    # sont lues dans la colonne Total de la feuille brute ; pas de feuille ni de gardien pour lui.
+    seule = None
+    if equipe_analysee:
+        if equipe_analysee not in teams:
+            raise ValueError(f"Équipe analysée « {equipe_analysee} » absente de la feuille brute ({', '.join(teams)})")
+        adv = next(t for t in teams if t != equipe_analysee)
+        team_stats[adv].update(stats_totaux(raw_path, adv, equipe_analysee, teams))
+        player_stats = {k: v for k, v in player_stats.items() if v["equipe"] == equipe_analysee}
     team_a, team_b = teams[0], teams[1]
     if goals_db_path:
         # journee_num : entier D1, texte exact de la base (ex. "J2 – Qualif Mondial"), ou None = auto
@@ -213,12 +245,16 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
 
     if goals_db_path:
         compo_full = load_compo(compo_path)
-        compo_noms = {t: [{"nom": p["nom"], "alias": p.get("alias")} for p in compo_full.get(t, [])] for t in (team_a, team_b)}
-        buteurs_a, buteurs_b = load_goals_for_match(goals_db_path, team_a, team_b, journee_num, compo_noms)
+        compo_noms = {t: [{"nom": p["nom"], "alias": p.get("alias")} for p in compo_full.get(t, [])]
+                      for t in (team_a, team_b)}
+        souples = [t for t in (team_a, team_b) if equipe_analysee and t != equipe_analysee]   # adversaire non tagué
+        buteurs_a, buteurs_b = load_goals_for_match(goals_db_path, team_a, team_b, journee_num, compo_noms, souples)
     else:
         buteurs_a, buteurs_b = match_info["buteurs_a"], match_info["buteurs_b"]
 
     match_info["team_a"], match_info["team_b"] = team_a, team_b  # pour le nom du fichier
+    if equipe_analysee:
+        seule = "a" if equipe_analysee == team_a else "b"
     joueurs_a = build_player_rows(player_stats, team_a)
     joueurs_b = build_player_rows(player_stats, team_b)
     gardiens_a = build_gk_rows(player_stats, team_a)
@@ -227,7 +263,8 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     context = {
         "team_a": team_a, "team_b": team_b,
         "affiche_a": NOM_AFFICHE.get(team_a.upper(), team_a), "affiche_b": NOM_AFFICHE.get(team_b.upper(), team_b),
-        "story": story, "post": post,
+        "story": story, "post": post, "seule": seule,
+        "tot_cadres_a": team_stats[team_a]["tirs_cadres"], "tot_cadres_b": team_stats[team_b]["tirs_cadres"],
         "score_a": team_stats[team_a]["buts"], "score_b": team_stats[team_b]["buts"],
         "saison": match_info["saison"], "journee": match_info["journee"],
         "competition": match_info.get("competition", "D1 FUTSAL"),
@@ -267,7 +304,10 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
             for j in tj["joueurs"]:
                 if j["total"] and j["nom"] not in joueurs_eq:
                     tj["alertes"].append(f"Temps de jeu : {j['nom']} n'a aucune colonne dans la feuille brute")
-            apres_tj = 3 if tj["equipe"] == team_a else 4          # page 03 = équipe A, 04 = équipe B
+            if seule and tj["equipe"] != equipe_analysee:
+                raise temps_jeu.TempsJeuError(f"le temps de jeu est celui de {tj['equipe']}, pas de l'équipe "
+                                              f"analysée ({equipe_analysee})")
+            apres_tj = 3 if (seule or tj["equipe"] == team_a) else 4   # page 03 = équipe A, 04 = équipe B
             couleur = cartes.COUL_EQ[sorted([team_a, team_b], key=lambda e: e.upper() != "FRANCE").index(tj["equipe"])]
             infos_cartes["pdf_tj"] = os.path.join(tempfile.mkdtemp(), "temps_jeu.pdf")
             with PdfPages(infos_cartes["pdf_tj"]) as pp_:
@@ -277,9 +317,11 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
             infos_cartes["erreur_tj"] = str(e)
             tj = None
     decal = 1 if apres_tj else 0
-    context["num_b"] = f"{4 + (decal if apres_tj == 3 else 0):02d}"
-    context["num_gk"] = f"{5 + decal:02d}"
-    avant_cartes = PAGES_AVANT_CARTES + decal
+    base = PAGES_AVANT_CARTES - (1 if seule else 0)      # une seule feuille de stats en analyse 1 équipe
+    context["num_a"] = "03"
+    context["num_b"] = "03" if seule else f"{4 + (decal if apres_tj == 3 else 0):02d}"
+    context["num_gk"] = f"{base + decal:02d}"
+    avant_cartes = base + decal
 
     # Cartes de terrain (optionnel), numérotées à la suite de la page gardiens
     if xml_path:
@@ -329,12 +371,12 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
         inserer_pages(output_pdf, infos_cartes["pdf_extras"], apres=avant_cartes + infos_cartes["pages"])
 
     alertes = controler(context)
-    context["ecarts_duels"] = ecarts_duels(player_stats, team_a, team_b)
+    context["ecarts_duels"] = [] if seule else ecarts_duels(player_stats, team_a, team_b)
     alertes += context["ecarts_duels"]
     for a in alertes:
         print("⚠", a)
     infos_cartes["legende"] = legende_insta(context, buteurs_a, buteurs_b,
-                                            5 + decal + infos_cartes["pages"] + infos_cartes["pages_extras"])
+                                            base + decal + infos_cartes["pages"] + infos_cartes["pages_extras"])
     if story or post:
         return output_pdf, alertes, infos_cartes
 
@@ -349,7 +391,7 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
         infos_cartes["json_site"], infos_cartes["erreur_json"] = None, str(e)
 
     # Vérification finale du PDF assemblé (relu comme par un lecteur et par le site D1)
-    nb_pages = 5 + decal + infos_cartes["pages"] + infos_cartes["pages_extras"]
+    nb_pages = base + decal + infos_cartes["pages"] + infos_cartes["pages_extras"]
     infos_cartes["verif_erreurs"], infos_cartes["verif_alertes"] = verification.verifier(
         output_pdf, context, nb_pages, buts_chrono)
     infos_cartes["nb_pages"] = nb_pages

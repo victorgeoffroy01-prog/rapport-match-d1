@@ -1,0 +1,138 @@
+"""
+Rapport club (A4 portrait) : rapport complet centré sur le club tagué, aux couleurs du club.
+
+Données : la feuille brute Nacsport seule suffit (les joueurs du club en colonnes, l'adversaire
+lu dans la colonne Total). La compo du club donne les gardiens et les numéros.
+Les stats de l'adversaire viennent des totaux ; celles du club, de ses joueurs.
+"""
+import os
+import jinja2
+from weasyprint import HTML
+
+import parse_match as PM
+import logos
+
+ICI = os.path.dirname(os.path.abspath(__file__))
+GABARIT = os.path.join(ICI, "club_template.html.j2")
+
+# couleurs des clubs (fiches clubs du site D1) : (principale, secondaire)
+COULEURS = {"ARTISTES": ("#3A9AD9", "#111111")}
+NOMS_LONGS = {"ARTISTES": "Artistes Futsal", "MTP": "Montpellier", "NMF": "Nantes", "UJS": "Toulouse",
+              "SCP": "Sporting Paris", "GOAL": "Goal FC", "ACASA": "Paris Acasa"}
+
+
+def _t(ri, cat, eq):
+    return PM.get_total(ri, cat, eq)
+
+
+def stats_equipe(ri, eq, adv):
+    """Stats collectives d'une équipe lues dans les totaux (mêmes règles que le rapport D1)."""
+    buts = _t(ri, "But", eq)
+    cadres = _t(ri, "Tir Cadré", eq) + buts
+    hc = _t(ri, "Tir HC", eq) + _t(ri, "Poteau", eq)
+    contres = _t(ri, "Tir Contré", eq)
+    d_off_g, d_off_p = _t(ri, "Duel Gagné OFF", eq), _t(ri, "Duel Perdu OFF", eq)
+    d_def_g, d_def_p = _t(ri, "Duel Perdu OFF", adv), _t(ri, "Duel Gagné OFF", adv)
+    s = dict(
+        buts=buts, tirs=cadres + hc + contres, cadres=cadres, hc=hc, contres=contres,
+        pertes=_t(ri, "Perte de balle", eq) + _t(ri, "Ballon Rendu", eq) + _t(ri, "Récupération", adv),
+        passes_loupees=_t(ri, "Passe Loupée", eq) + _t(ri, "Interception", adv),
+        recup=_t(ri, "Récupération", eq), inter=_t(ri, "Interception", eq),
+        duels_g=d_off_g + d_def_g, duels_t=d_off_g + d_off_p + d_def_g + d_def_p,
+        duels_off=(d_off_g, d_off_g + d_off_p), duels_def=(d_def_g, d_def_g + d_def_p),
+        fautes_subies=_t(ri, "Faute Subie", eq), fautes_commises=_t(ri, "Faute Subie", adv),
+        att_121=_t(ri, "ATT 1-2-1", eq), att_40=_t(ri, "ATT 4-0", eq), att_autre=_t(ri, "ATT", eq),
+        trans=_t(ri, "Trans OFF", eq), touche_off=_t(ri, "Touche OFF", eq), touche_def=_t(ri, "Touche DEF", eq),
+        corners=_t(ri, "Corner", eq), coups_francs=_t(ri, "Coup Franc", eq),
+        passes_dec=_t(ri, "Passe Désicive", eq) + _t(ri, "Passe Décisive", eq),
+        relances=(_t(ri, "Relance Facile Réussi", eq), _t(ri, "Relance Difficile Réussi", eq),
+                  _t(ri, "Relance Difficile Loupée", eq)),
+    )
+    s["pct_cadres"] = round(s["cadres"] / s["tirs"] * 100) if s["tirs"] else 0
+    s["pct_duels"] = round(s["duels_g"] / s["duels_t"] * 100) if s["duels_t"] else 0
+    s["possessions"] = s["att_121"] + s["att_40"] + s["att_autre"] + s["trans"] + s["touche_off"] + \
+        s["touche_def"] + s["corners"] + s["coups_francs"]
+    s["att_placees"] = s["att_121"] + s["att_40"] + s["att_autre"]
+    s["cpa"] = s["corners"] + s["coups_francs"] + s["touche_off"]
+    return s
+
+
+def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 Futsal", saison="2026-2027",
+            date="", goals_db_path=None, journee_num=None):
+    header, rows = PM.load_raw(raw_path)
+    ps, ts, _, _ = PM.compute(raw_path, compo_path)
+    equipes = list(ts)
+    if club not in equipes:
+        raise ValueError(f"{club} absent de la feuille brute (équipes lues : {equipes})")
+    adv = next(e for e in equipes if e != club)
+    ri = PM.build_row_index(rows, equipes)
+    A, B = stats_equipe(ri, club, adv), stats_equipe(ri, adv, club)
+
+    joueurs, gardiens = [], []
+    for s in ps.values():
+        if s["equipe"] != club:
+            continue
+        if s["gardien"]:
+            rel_tot = s["relance_facile"] + s["relance_diff_ok"] + s["relance_diff_ko"]
+            gardiens.append(dict(
+                nom=s["nom"], arrets=s["arrets"], subis=s["tirs_cadres_subis"], buts=s["buts_subis"],
+                pct=round(s["arrets"] / s["tirs_cadres_subis"] * 100) if s["tirs_cadres_subis"] else 0,
+                rel_ok=s["relance_facile"] + s["relance_diff_ok"], rel_tot=rel_tot,
+                rel_pct=round((s["relance_facile"] + s["relance_diff_ok"]) / rel_tot * 100) if rel_tot else 0,
+                rel_fac=s["relance_facile"], rel_dok=s["relance_diff_ok"],
+                rel_dtot=s["relance_diff_ok"] + s["relance_diff_ko"],
+                pl_jeu=max(0, s["passe_loupee"] - s["relance_diff_ko"]), pertes=s["perte_balle"],
+                inter=s["interception"], recup=s["recuperation"]))
+            continue
+        if sum(s[k] for k in ("tirs", "perte_balle", "recuperation", "interception", "passe_loupee",
+                              "duel_off_total" if "duel_off_total" in s else "duel_off_gagne",
+                              "faute_subie", "faute_commise")) == 0 and not s["duel_off_perdu"]:
+            continue   # joueur sans aucune action taguée
+        joueurs.append(dict(
+            nom=s["nom"], buts=s["buts"], tirs=s["tirs"], cadres=s["tirs_cadres"],
+            pct=round(s["tirs_cadres"] / s["tirs"] * 100) if s["tirs"] else None,
+            pertes=s["perte_balle"], pl=s["passe_loupee"], recup=s["recuperation"], inter=s["interception"],
+            doff=(s["duel_off_gagne"], s["duel_off_gagne"] + s["duel_off_perdu"]),
+            ddef=(s["duel_def_gagne"], s["duel_def_gagne"] + s["duel_def_perdu"]),
+            fs=s["faute_subie"], fc=s["faute_commise"], pd=s["passe_decisive"]))
+    joueurs.sort(key=lambda j: (-j["buts"], -j["tirs"], j["nom"]))
+    # meilleure valeur de chaque colonne, surlignée dans le tableau
+    top = {k: max((j[k] for j in joueurs), default=0) for k in ("buts", "tirs", "cadres", "recup", "inter")}
+
+    # buts : minute, buteur et origine depuis la base buteurs (sinon pas de page buts)
+    buts_club, buts_adv = [], []
+    if goals_db_path:
+        j = PM.resolve_journee(goals_db_path, club, adv, journee_num)
+        dom, ext = PM.get_home_away(goals_db_path, club, adv, j)
+        compo = PM.load_compo(compo_path)
+        # adversaire non tagué : son buteur garde le nom de la base, sans le chercher dans une compo
+        noms = {t: [{"nom": p["nom"], "alias": p.get("alias")} for p in compo.get(t, [])] for t in (dom, ext)}
+        b_dom, b_ext = PM.load_goals_for_match(goals_db_path, dom, ext, j, noms, souples=[adv])
+        buts_club, buts_adv = (b_dom, b_ext) if dom == club else (b_ext, b_dom)
+        if not journee:
+            journee = j if isinstance(j, str) else f"Journée {j}"
+    for b in buts_club + buts_adv:
+        b["origine"] = (b.get("origine") or "").strip().capitalize() or "Non renseignée"
+    origines = {}
+    for b in buts_club:
+        origines[b["origine"]] = origines.get(b["origine"], 0) + 1
+    origines_adv = {}
+    for b in buts_adv:
+        origines_adv[b["origine"]] = origines_adv.get(b["origine"], 0) + 1
+
+    res = "VICTOIRE" if A["buts"] > B["buts"] else ("DÉFAITE" if A["buts"] < B["buts"] else "MATCH NUL")
+    c1, c2 = COULEURS.get(club, ("#2F5FD0", "#111111"))
+    ctx = dict(club=club, adv=adv, club_long=NOMS_LONGS.get(club, club.title()), adv_long=NOMS_LONGS.get(adv, adv.title()),
+               A=A, B=B, joueurs=joueurs, gardiens=gardiens, top=top, resultat=res, c1=c1, c2=c2,
+               logo_club=logos.uri(club), logo_adv=logos.uri(adv), journee=journee, competition=competition,
+               saison=saison, date=date, buts_club=buts_club, buts_adv=buts_adv, origines=origines,
+               origines_adv=origines_adv)
+    with open(GABARIT, encoding="utf-8") as f:
+        html = jinja2.Template(f.read()).render(**ctx)
+    HTML(string=html, base_url=ICI).write_pdf(sortie_pdf)
+    return ctx
+
+
+if __name__ == "__main__":
+    import sys
+    generer(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], journee=sys.argv[5] if len(sys.argv) > 5 else "")

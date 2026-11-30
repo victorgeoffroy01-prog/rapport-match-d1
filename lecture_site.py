@@ -236,7 +236,7 @@ def lire(chemin: str) -> dict:
     """Lit un rapport. Lève ValueError si une page attendue manque."""
     import pymupdf
     doc = pymupdf.open(chemin)
-    collectif, feuilles, mots_gk = None, [], None
+    collectif, feuilles, mots_gk, mots_collectif = None, [], None, None
     for page in doc:
         mots = _mots(page)
         texte = _sa(" ".join(m[2] for m in mots))
@@ -244,12 +244,25 @@ def lire(chemin: str) -> dict:
             continue
         if "COLLECTIVES" in texte and collectif is None:
             collectif = _collectif(mots)
+            mots_collectif = mots
         elif "FEUILLE DE STATS" in texte:
             feuilles.append(_joueurs(mots))
         elif "ARRETS" in texte and "TIRS SUBIS" in texte and mots_gk is None:
             mots_gk = mots
-    if not collectif or len(feuilles) != 2:
+    if not collectif or len(feuilles) not in (1, 2):
         raise ValueError("pages « statistiques collectives » ou « feuille de stats » introuvables")
+    if len(feuilles) == 1:
+        # rapport « une équipe » : une seule feuille ; les deux noms sont lus dans l'en-tête de la page 02
+        y_tirs = min((m[1] for m in mots_collectif if _sa(m[2]) == "TIRS"), default=0)
+        noms = [m for m in mots_collectif if m[1] < y_tirs and re.fullmatch(r"[A-Z][A-Z' .-]{1,}", m[2])
+                and _sa(m[2]) not in ("LE", "MATCH", "STATISTIQUES", "COLLECTIVES")]
+        gauche = [m for m in noms if m[0] < 400]
+        droite = [m for m in noms if m[0] > 600]
+        if not gauche or not droite:
+            raise ValueError("noms des équipes introuvables sur la page des stats collectives")
+        eq_g, eq_d = max(gauche, key=lambda m: m[1])[2], max(droite, key=lambda m: m[1])[2]
+        nom, joueurs = feuilles[0]
+        feuilles = [(eq_g, joueurs if _sa(nom) == _sa(eq_g) else []), (eq_d, joueurs if _sa(nom) == _sa(eq_d) else [])]
     manquantes = [lib for cle, lib, _ in LIGNES if cle not in collectif]
     if manquantes:
         raise ValueError("lignes collectives non lues : " + ", ".join(manquantes))
@@ -262,7 +275,7 @@ def lire(chemin: str) -> dict:
         out["collectif"][cle] = (conv(g), conv(d))
         if None in out["collectif"][cle]:
             raise ValueError(f"valeur illisible pour « {cle} » : {g} / {d}")
-    if not out["joueurs"][0] or not out["joueurs"][1]:
+    if not out["joueurs"][0] and not out["joueurs"][1]:
         raise ValueError("tableau des joueurs vide")
     return out
 
@@ -281,6 +294,8 @@ def controler(r: dict, buts_fichier: tuple[int, int]) -> tuple[list[str], list[s
                              ("inter", "hc_inter", "interceptions"), ("passes_loupees", "hc_passes_loupees", "passes loupées")]:
             if any(hc not in g for g in r["gardiens"][k]):
                 continue                  # ancien modèle de rapport : cette ligne « hors cage » n'existe pas
+            if not r["joueurs"][k] and not r["gardiens"][k]:
+                continue                  # rapport « une équipe » : pas de feuille individuelle pour l'adversaire
             somme = sum(j[cle] or 0 for j in r["joueurs"][k]) + sum(g.get(hc) or 0 for g in r["gardiens"][k])
             if cle == "passes_loupees":   # « P.Loupé jeu » des gardiens : on rajoute leurs relances loupées
                 somme += sum(g.get("rel_diff_ko") or 0 for g in r["gardiens"][k] if g.get("pl_jeu"))
