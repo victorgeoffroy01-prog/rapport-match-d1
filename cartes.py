@@ -278,6 +278,9 @@ def controler(df):
 
 
 # ---------------------------------------------------------------- mise en page
+INSTA = "@victorfutsalpro"   # compte Instagram, en bas à gauche de chaque page
+
+
 def cadre_page(fig, kicker, titre, num):
     fig.patch.set_facecolor(CREME)
     if STORY:
@@ -290,6 +293,7 @@ def cadre_page(fig, kicker, titre, num):
         fig.text(0.07, yt(1.45), titre, fontproperties=PLAY, fontsize=32, color=ENCRE)
         fig.add_artist(Line2D([0.07, 0.93], [yb(0.62), yb(0.62)], transform=fig.transFigure, c="#E2DECF", lw=1.2))
         fig.text(0.93, yb(0.36), f"{num:02d}", fontproperties=POPB, fontsize=13, ha="right", color=ENCRE)
+        fig.text(0.07, yb(0.36), INSTA, fontproperties=POPB, fontsize=13, color=ENCRE)
         return
     # positions en pouces depuis le haut / le bas : identiques en carré, justes aussi en 4:5
     m = 0.025 * LARG_IN / haut_in()
@@ -301,6 +305,7 @@ def cadre_page(fig, kicker, titre, num):
     fig.text(0.07, yt(0.14 * LARG_IN), titre, fontproperties=PLAY, fontsize=21, color=ENCRE)
     fig.add_artist(Line2D([0.07, 0.93], [yb(0.07 * LARG_IN)] * 2, transform=fig.transFigure, c="#E2DECF", lw=1))
     fig.text(0.93, yb(0.045 * LARG_IN), f"{num:02d}", fontproperties=POPB, fontsize=9, ha="right", color=ENCRE)
+    fig.text(0.07, yb(0.045 * LARG_IN), INSTA, fontproperties=POPB, fontsize=9, color=ENCRE)
 
 
 def legende(fig, fam, x, y, col=ENCRE, largeur=0.86, fs=9):

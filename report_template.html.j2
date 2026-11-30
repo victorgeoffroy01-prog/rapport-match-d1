@@ -36,6 +36,7 @@
   .footer{ position:absolute; left:11mm; right:11mm; bottom:8mm; padding-top:10px; border-top:4px solid var(--ink); display:flex; justify-content:space-between; align-items:baseline; }
   .footer .cap{ color:var(--gray); font-size:13px; }
   .footer .pg{ font-weight:800; font-size:16px; }
+  .footer .insta{ color:var(--ink); font-weight:700; }
 
   /* ===== PAGE 1 : COVER ===== */
   .hero{ display:flex; margin:24px 0 0; }
@@ -315,7 +316,7 @@
     </div>
   </div>
   <div class="byline">fait par Victor GEOFFROY</div>
-  <div class="footer"><span class="cap">Un match de futsal raconté par la donnée</span><span class="pg">01</span></div>
+  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> · Un match de futsal raconté par la donnée</span><span class="pg">01</span></div>
 </div>
 
 <!-- PAGE 2 : STATS COLLECTIVES -->
@@ -332,7 +333,7 @@
     {% endfor %}
     {% endfor %}
   </table>
-  <div class="footer"><span class="cap">Toutes les stats collectives</span><span class="pg">02</span></div>
+  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> · Toutes les stats collectives</span><span class="pg">02</span></div>
 </div>
 
 <!-- PAGE 3 : JOUEURS ÉQUIPE A -->
@@ -354,7 +355,7 @@
       {% endfor %}
     </tbody>
   </table>
-  <div class="footer"><span class="cap">{{ pl(joueurs_a|length, 'joueur de champ', 'joueurs de champ') }} + {{ pl(gardiens_a|length, 'gardien', 'gardiens') }} (voir page gardiens)</span><span class="pg">{{ num_a }}</span></div>
+  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> · {{ pl(joueurs_a|length, 'joueur de champ', 'joueurs de champ') }} + {{ pl(gardiens_a|length, 'gardien', 'gardiens') }}{% if not story %} (voir page gardiens){% endif %}</span><span class="pg">{{ num_a }}</span></div>
 </div>
 
 {% endif %}
@@ -377,7 +378,7 @@
       {% endfor %}
     </tbody>
   </table>
-  <div class="footer"><span class="cap">{{ pl(joueurs_b|length, 'joueur de champ', 'joueurs de champ') }} + {{ pl(gardiens_b|length, 'gardien', 'gardiens') }} (voir page gardiens)</span><span class="pg">{{ num_b }}</span></div>
+  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> · {{ pl(joueurs_b|length, 'joueur de champ', 'joueurs de champ') }} + {{ pl(gardiens_b|length, 'gardien', 'gardiens') }}{% if not story %} (voir page gardiens){% endif %}</span><span class="pg">{{ num_b }}</span></div>
 </div>
 {% endif %}
 <!-- PAGE 5 : GARDIENS -->
@@ -450,7 +451,7 @@
     </div>
   </div>
   {% endif %}
-  <div class="footer"><span class="cap">Les gardiens</span><span class="pg">{{ num_gk }}</span></div>
+  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> · Les gardiens</span><span class="pg">{{ num_gk }}</span></div>
 </div>
 
 </div>

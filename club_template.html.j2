@@ -144,7 +144,7 @@
     <div class="eq"><div class="logo">{% if logo_adv %}<img src="{{ logo_adv }}">{% endif %}</div><div class="nom">{{ adv_long }}</div></div>
   </div>
   <div style="text-align:center"><span class="res">{{ resultat }}</span></div>
-  <div class="bas"><span><b>{{ club_long }}</b> · Saison {{ saison }}{% if date %} · {{ date }}{% endif %}</span><span>Analyse vidéo et data · Victor Geoffroy</span></div>
+  <div class="bas"><span><b>@victorfutsalpro</b> · {{ club_long }} · Saison {{ saison }}{% if date %} · {{ date }}{% endif %}</span><span>Analyse vidéo et data · Victor Geoffroy</span></div>
 </div>
 
 {%- macro entete(titre, accent, sous) -%}
@@ -152,7 +152,7 @@
 <div class="h1">{{ titre }} <span>{{ accent }}</span></div>
 <div class="sub">{{ sous }}</div>
 {%- endmacro -%}
-{%- macro pied(n) -%}<div class="foot"><span><b>{{ club_long }}</b> · Analyse Victor Geoffroy</span><span>{{ '%02d'|format(n) }}</span></div>{%- endmacro -%}
+{%- macro pied(n) -%}<div class="foot"><span><b>@victorfutsalpro</b> · {{ club_long }} · Analyse Victor Geoffroy</span><span>{{ '%02d'|format(n) }}</span></div>{%- endmacro -%}
 
 <!-- 2. L'ESSENTIEL -->
 <div class="page">
