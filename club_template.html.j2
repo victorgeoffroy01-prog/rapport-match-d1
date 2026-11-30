@@ -70,6 +70,14 @@
   .leg{ display:flex; gap:14px; font-size:9px; color:var(--mute); }
   .leg i{ display:inline-block; width:9px; height:9px; margin-right:4px; vertical-align:-1px; }
   .lig{ display:flex; justify-content:space-between; font-size:10.5px; font-weight:600; margin-top:12px; }
+  .pz-noms{ display:flex; justify-content:space-between; font-size:18px; font-weight:700; margin-top:26px; }
+  .pz-noms span{ display:flex; align-items:center; gap:10px; } .pz-noms img{ height:38px; } .pz-noms .a{ color:var(--c1); }
+  .pz-barre{ height:46px; margin:14px 0 20px; }
+  .pz-deux{ display:flex; justify-content:space-between; } .pz-deux .b{ text-align:right; }
+  .pz-pct{ font-size:84px; font-weight:800; line-height:1; letter-spacing:-2px; } .pz-pct small{ font-size:34px; }
+  .pz-deux .a .pz-pct{ color:var(--c1); } .pz-deux .b .pz-pct{ color:#8C8C8C; }
+  .pz-tps{ font-size:15px; font-weight:700; margin-top:8px; } .pz-d{ font-size:11px; color:var(--mute); margin-top:4px; }
+  .pz-note{ font-size:9.5px; color:var(--mute); margin-top:26px; line-height:1.5; }
   .deux{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
   table.poss{ width:100%; border-collapse:collapse; font-size:10.5px; }
   table.poss th{ text-align:right; font-size:8.5px; color:var(--mute); font-weight:600; text-transform:uppercase; padding:0 0 5px; }
@@ -236,12 +244,6 @@
     </div>
   </div>
 
-  {% if poss %}
-  <div class="h2">Temps avec le ballon</div>
-  <div class="lig"><span style="color:var(--c1)">{{ club }} · {{ poss.A.pct }} % · {{ poss.A.mmss }}</span><span>{{ poss.B.mmss }} · {{ poss.B.pct }} % · {{ adv }}</span></div>
-  <div class="stack"><div style="width:{{ poss.A.pct }}%; background:var(--c1)">{{ poss.A.pct }} %</div><div style="width:{{ poss.B.pct }}%; background:#8C8C8C">{{ poss.B.pct }} %</div></div>
-  <div class="leg"><span>1re MT : {{ poss.A.pct_mt1 }} % / {{ poss.B.pct_mt1 }} %</span><span>2e MT : {{ poss.A.pct_mt2 }} % / {{ poss.B.pct_mt2 }} %</span><span>Possession moyenne : {{ poss.A.moy }} s / {{ poss.B.moy }} s</span><span>Temps de jeu effectif : {{ poss.effectif }} min</span></div>
-  {% endif %}
   <div class="h2">Possessions par type</div>
   {% set m = [A.att_121, B.att_121, A.trans, B.trans, A.touche_off, B.touche_off, A.touche_def, B.touche_def, A.att_40, B.att_40, 1]|max %}
   <table class="poss">
@@ -257,6 +259,29 @@
   </table>
   {{ pied(3 + dec) }}
 </div>
+
+<!-- 3b. POSSESSION (avec le XML) -->
+{% if poss %}
+<div class="page">
+  {{ entete("Temps avec", "le ballon", "Qui a eu le ballon, et combien de temps. Le temps où le chrono est arrêté (ballon sorti) n'est pas compté.") }}
+  <div class="pz-noms"><span class="a"><img src="{{ logo_club }}">{{ club_long }}</span><span class="b">{{ adv_long }}<img src="{{ logo_adv }}"></span></div>
+  <div class="stack pz-barre"><div style="width:{{ poss.A.pct }}%; background:var(--c1)"></div><div style="width:{{ poss.B.pct }}%; background:#8C8C8C"></div></div>
+  <div class="pz-deux">
+    <div class="a"><div class="pz-pct">{{ poss.A.pct }}<small> %</small></div><div class="pz-tps">{{ poss.A.mmss }} avec le ballon</div>
+      <div class="pz-d">{{ poss.A.n }} possessions · {{ poss.A.moy }} s en moyenne</div></div>
+    <div class="b"><div class="pz-pct">{{ poss.B.pct }}<small> %</small></div><div class="pz-tps">{{ poss.B.mmss }} avec le ballon</div>
+      <div class="pz-d">{{ poss.B.n }} possessions · {{ poss.B.moy }} s en moyenne</div></div>
+  </div>
+  <div class="h2">Par mi-temps</div>
+  {% for lab, x, y in [("1re mi-temps", poss.A.pct_mt1, poss.B.pct_mt1), ("2e mi-temps", poss.A.pct_mt2, poss.B.pct_mt2)] %}
+  <div class="lig"><span style="color:var(--c1)">{{ x }} %</span><span style="color:var(--mute); text-transform:uppercase; font-size:9px">{{ lab }}</span><span>{{ y }} %</span></div>
+  <div class="stack" style="height:18px"><div style="width:{{ x }}%; background:var(--c1)"></div><div style="width:{{ y }}%; background:#8C8C8C"></div></div>
+  {% endfor %}
+  <div class="pz-note">Temps de jeu effectif : {{ poss.effectif }} min. Une possession va du premier tag (attaque, transition, touche, corner, coup franc) à la perte du ballon ou à l'arrêt du jeu.</div>
+  {{ pied(4 + dec) }}
+</div>
+{% endif %}
+{% set dec = dec + (1 if poss else 0) %}
 
 <!-- 4. JOUEURS -->
 <div class="page">

@@ -141,7 +141,7 @@ if generer:
             except Exception as e:
                 erreur_post = str(e)
             # Rapport club (A4, aux couleurs du club) : seulement en analyse d'une équipe
-            club_pdf, erreur_club = None, None
+            club_pdf, club_html, erreur_club = None, None, None
             if equipe_analysee:
                 try:
                     with st.spinner("Rapport club en cours..."):
@@ -149,14 +149,16 @@ if generer:
                         rapport_club.generer(raw_path, compo_path, equipe_analysee, chemin_club,
                                              saison=saison.replace("Saison ", ""), goals_db_path=goals_path,
                                              journee_num=journee_in, competition=competition.title(),
-                                             xml_path=xml_path)
+                                             xml_path=xml_path, sortie_html=chemin_club.replace(".pdf", ".html"))
                         with open(chemin_club, "rb") as f:
                             club_pdf = f.read()
+                        with open(chemin_club.replace(".pdf", ".html"), "rb") as f:
+                            club_html = f.read()
                 except Exception as e:
                     erreur_club = str(e)
             # Gardé en mémoire : les boutons de téléchargement restent après un clic
             st.session_state["resultat"] = dict(story=story_zip, erreur_story=erreur_story,
-                club=club_pdf, erreur_club=erreur_club, club_nom=f"Rapport_club_{equipe_analysee}.pdf",
+                club=club_pdf, club_html=club_html, erreur_club=erreur_club, club_nom=f"Rapport_club_{equipe_analysee}.pdf",
                 post=post_zip, erreur_post=erreur_post,
                 pdf=pdf_bytes, nom=nom_fichier(match_info), zip=zip_bytes, alertes=alertes, cartes=ic,
                 json=ic.get("json_site"),
@@ -215,6 +217,11 @@ if res:
     if res.get("club"):
         st.download_button("Télécharger le rapport club (PDF A4)", data=res["club"],
                            file_name=res.get("club_nom") or "rapport_club.pdf", mime="application/pdf")
+    if res.get("club_html"):
+        # à ouvrir dans Chrome : on clique sur un texte pour le changer, puis « Enregistrer en PDF »
+        st.download_button("Télécharger le rapport club modifiable (à ouvrir dans Chrome)", data=res["club_html"],
+                           file_name=(res.get("club_nom") or "rapport_club.pdf").replace(".pdf", "_modifiable.html"),
+                           mime="text/html")
     # même rapport en images 1080 x 1920 pour les stories Instagram (une image par page)
     # post Instagram (carrousel 4:5, 1080 x 1350) + légende prête à coller
     if res.get("erreur_post"):

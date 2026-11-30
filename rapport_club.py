@@ -58,7 +58,7 @@ def stats_equipe(ri, eq, adv):
 
 
 def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 Futsal", saison="2026-2027",
-            date="", goals_db_path=None, journee_num=None, xml_path=None):
+            date="", goals_db_path=None, journee_num=None, xml_path=None, sortie_html=None):
     header, rows = PM.load_raw(raw_path)
     ps, ts, _, _ = PM.compute(raw_path, compo_path)
     equipes = list(ts)
@@ -139,7 +139,56 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
     with open(GABARIT, encoding="utf-8") as f:
         html = jinja2.Template(f.read()).render(**ctx)
     HTML(string=html, base_url=ICI).write_pdf(sortie_pdf)
+    if sortie_html:
+        with open(sortie_html, "w", encoding="utf-8") as f:
+            f.write(version_modifiable(html, f"Rapport {club} - {adv}"))
     return ctx
+
+
+# Version modifiable : on ouvre le fichier dans Chrome, on clique sur un texte pour le changer,
+# puis « Enregistrer en PDF ». Les modifs restent dans le navigateur tant qu'on ne réinitialise pas.
+OUTILS = """
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  @media screen{
+    html{ background:#D9DDE2; }
+    body{ padding:70px 0 40px; }
+    .page{ margin:0 auto 24px; box-shadow:0 2px 14px rgba(0,0,0,.18); }
+    [contenteditable]:focus{ outline:none; }
+    [contenteditable] *:hover{ outline:1px dashed rgba(58,154,217,.6); }
+  }
+  *{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  #outils{ position:fixed; top:0; left:0; right:0; z-index:9; background:#111; color:#fff; font:13px Poppins,sans-serif;
+           display:flex; align-items:center; gap:12px; padding:12px 20px; }
+  #outils b{ flex:1; font-weight:600; } #outils span{ color:#9AA; font-size:12px; }
+  #outils button{ font:600 13px Poppins,sans-serif; border:0; padding:8px 16px; cursor:pointer; background:#3A9AD9; color:#fff; }
+  #outils button.gris{ background:#444; }
+  @media print{ #outils{ display:none; } body{ padding:0; } .page{ margin:0; box-shadow:none; } }
+</style>
+"""
+BARRE = """
+<div id="outils"><b>Clique sur un texte pour le modifier</b><span id="etat"></span>
+  <button class="gris" onclick="reinit()">Revenir à l'original</button>
+  <button onclick="window.print()">Enregistrer en PDF</button></div>
+<script>
+  var CLE = "rapport_club_" + document.title, zone = document.getElementById("rapport");
+  try { var s = localStorage.getItem(CLE); if (s) { zone.innerHTML = s; document.getElementById("etat").textContent = "modifs reprises"; } } catch (e) {}
+  zone.addEventListener("input", function () {
+    try { localStorage.setItem(CLE, zone.innerHTML); document.getElementById("etat").textContent = "modifs gardées"; } catch (e) {}
+  });
+  function reinit() { if (confirm("Effacer tes modifs ?")) { try { localStorage.removeItem(CLE); } catch (e) {} location.reload(); } }
+</script>
+"""
+
+
+def version_modifiable(html, titre):
+    """HTML du rapport avec les textes modifiables et un bouton d'impression en PDF (A4, marges à 0)."""
+    html = html.replace("<head>", f"<head><title>{titre}</title>", 1).replace("</head>", OUTILS + "</head>", 1)
+    debut = html.index("<body")
+    debut = html.index(">", debut) + 1
+    fin = html.rindex("</body>")
+    return (html[:debut] + '<div id="rapport" contenteditable="true" spellcheck="false">' + html[debut:fin]
+            + "</div>" + BARRE + html[fin:])
 
 
 if __name__ == "__main__":
