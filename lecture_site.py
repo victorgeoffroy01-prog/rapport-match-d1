@@ -178,7 +178,11 @@ def _carte_gardien(nom, carte):
         elif s == "BUT":
             g["hc_buts"] = _entier(_a_droite(carte, x, y, ent) or "")
         elif s == "TIRS" and not _voisin(carte, m, "SUBIS"):
-            g["hc_tirs"] = _entier(_a_droite(carte, x, y, ent) or "")
+            f = _fraction(_a_droite(carte, x, y, frac) or "")
+            if f and _voisin(carte, m, "CADRE"):     # nouveau modèle : « Tirs cadrés 1/4 »
+                g["hc_cadres"], g["hc_tirs"] = f
+            else:
+                g["hc_tirs"] = _entier(_a_droite(carte, x, y, ent) or "")
         elif s == "DUELS":
             g["hc_duels"] = _fraction(_a_droite(carte, x, y, frac) or "")
         elif s.startswith("PERTE"):
@@ -292,7 +296,7 @@ def controler(r: dict, buts_fichier: tuple[int, int]) -> tuple[list[str], list[s
         eq = r["equipes"][k]
         if c["cadres"][k] + c["hors_cadre"][k] + c["contres"][k] != c["tirs"][k]:
             alertes.append(f"{eq} : cadrés + hors cadre + contrés ≠ tirs totaux ({c['tirs'][k]})")
-        for cle, hc, lib in [("tirs", "hc_tirs", "tirs"), ("buts", "hc_buts", "buts"), ("pertes", "hc_pertes", "pertes"), ("recup", "hc_recup", "récupérations"),
+        for cle, hc, lib in [("tirs", "hc_tirs", "tirs"), ("cadres", "hc_cadres", "tirs cadrés"), ("buts", "hc_buts", "buts"), ("pertes", "hc_pertes", "pertes"), ("recup", "hc_recup", "récupérations"),
                              ("inter", "hc_inter", "interceptions"), ("passes_loupees", "hc_passes_loupees", "passes loupées")]:
             if any(hc not in g for g in r["gardiens"][k]):
                 continue                  # ancien modèle de rapport : cette ligne « hors cage » n'existe pas
