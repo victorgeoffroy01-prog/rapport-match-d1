@@ -386,7 +386,7 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
         infos_cartes["json_site"], al = export_site.exporter(
             team_a, team_b, (context["score_a"], context["score_b"]), match_info,
             {team_a: buteurs_a, team_b: buteurs_b}, load_compo(compo_path),
-            xml_path=xml_path if infos_cartes["pdf"] else None, tj=tj)
+            xml_path=xml_path if infos_cartes["pdf"] else None, tj=tj, xml_possession=xml_path)
     except Exception as e:
         infos_cartes["json_site"], infos_cartes["erreur_json"] = None, str(e)
 

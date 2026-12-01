@@ -258,3 +258,26 @@ def version_modifiable(html, titre):
 if __name__ == "__main__":
     import sys
     generer(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], journee=sys.argv[5] if len(sys.argv) > 5 else "")
+
+
+def donnees_site(ctx, tdj=None, journee_num=None, saison=""):
+    """JSON du rapport club pour le site (rapport/club/Jxx_DOM-EXT_club.json). Mêmes chiffres que le PDF,
+    le site les recontrôle (score et buteurs contre ses fichiers, sommes, duels, fautes, possession, temps de jeu)."""
+    import json
+    tl = lambda d: {k: (list(v) if isinstance(v, tuple) else v) for k, v in d.items()}
+    poss = None
+    if ctx.get("poss"):
+        p = ctx["poss"]
+        poss = {k: {c: p[k][c] for c in ("sec", "pct", "n", "pct_mt1", "pct_mt2")} for k in ("A", "B")}
+    tj = None
+    if tdj:
+        tj = dict(source=tdj.get("source"), precision=tdj.get("precision"),
+                  joueurs=[dict(numero=str(p.get("num") or ""), nom=p["nom"], gardien=bool(p.get("gardien")),
+                                mt1=p["mt1"], mt2=p["mt2"], total=p["total"]) for p in tdj["joueurs"]])
+    out = dict(version=1, type="club", competition=ctx.get("competition"), saison=saison,
+               journee=journee_num, journee_label=ctx.get("journee"),
+               club=ctx["club"], adv=ctx["adv"], club_long=ctx.get("club_long"), adv_long=ctx.get("adv_long"),
+               score=[ctx["A"]["buts"], ctx["B"]["buts"]], A=tl(ctx["A"]), B=tl(ctx["B"]),
+               joueurs=[tl(j) for j in ctx["joueurs"]], gardiens=[tl(g) for g in ctx["gardiens"]],
+               buts_club=ctx.get("buts_club"), buts_adv=ctx.get("buts_adv"), possession=poss, temps_jeu=tj)
+    return json.dumps(out, ensure_ascii=False, indent=1)

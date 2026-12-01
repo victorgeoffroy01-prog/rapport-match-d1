@@ -30,7 +30,7 @@ def _num(v, d=2):
     return None if math.isnan(f) else round(f, d)
 
 
-def exporter(team_a, team_b, score, match_info, buteurs, compo, xml_path=None, tj=None):
+def exporter(team_a, team_b, score, match_info, buteurs, compo, xml_path=None, tj=None, xml_possession=None):
     """
     team_a / team_b : domicile / extérieur (noms courts de la compo, ex. MOLDAVIE / FRANCE).
     score : (buts A, buts B) ; buteurs : {équipe: [{minute, joueur, origine}]} ; compo : load_compo().
@@ -53,7 +53,7 @@ def exporter(team_a, team_b, score, match_info, buteurs, compo, xml_path=None, t
                        ligne_hauteur=bool(f.get("ligne_hauteur")),
                        actions={a: [m, bool(p)] for a, (m, p) in f["actions"].items()},
                        legende=[[m, bool(p), lab] for m, p, lab in f["legende"]]) for f in cartes.FAMILLES],
-        actions=[], terrain=None, entrees=None, momentum=None, temps_jeu=None,
+        actions=[], terrain=None, entrees=None, momentum=None, temps_jeu=None, possession=None,
     )
 
     if xml_path:
@@ -98,4 +98,15 @@ def exporter(team_a, team_b, score, match_info, buteurs, compo, xml_path=None, t
                                                                    mt1=int(j["mt1"]), mt2=int(j["mt2"]), total=int(j["total"]),
                                                                    entrees=int(j["entrees"])) for j in tj["joueurs"]],
                                 source=tj.get("source", "EDF"), precision=tj.get("precision", "temps réel, chrono officiel, à la seconde"))
+    if xml_possession:
+        # temps avec le ballon : même calcul que la page possession des rapports
+        try:
+            import possession
+            p = possession.calculer(xml_possession, [team_a, team_b])
+            if p:
+                out["possession"] = {e: {c: p["equipes"][e][c] for c in ("sec", "pct", "n", "pct_mt1", "pct_mt2")}
+                                     for e in (team_a, team_b)}
+                alertes += p.get("alertes", [])
+        except Exception as e:
+            alertes.append(f"possession non calculée : {e}")
     return json.dumps(out, ensure_ascii=False, indent=1), alertes
