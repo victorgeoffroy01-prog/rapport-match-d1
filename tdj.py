@@ -32,13 +32,10 @@ class TdjError(Exception):
     """Source de temps de jeu inutilisable."""
 
 
-def mmss(s, dixiemes=False):
-    """Affichage mm:ss sans arrondi (tronqué). dixiemes=True : mm:ss,d pour garder la précision du calcul."""
-    if dixiemes:
-        d = int(s * 10)
-        return f"{d // 600}:{d // 10 % 60:02d},{d % 10}"
+def mmss(s):
+    """Format 00:00 (minutes et secondes sur 2 chiffres), secondes tronquées, jamais arrondies."""
     s = int(s)
-    return f"{s // 60}:{s % 60:02d}"
+    return f"{s // 60:02d}:{s % 60:02d}"
 
 
 def _norm(s):

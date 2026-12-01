@@ -152,29 +152,29 @@
 <!-- 1. COUVERTURE -->
 <div class="page cover">
   <div class="bande"></div>
-  <div class="kick">Rapport de match · {{ competition }}{% if journee %} · {{ journee }}{% endif %}</div>
+  <div class="kick">Rapport de match {{ competition }}{% if journee %}, {{ journee|lower }}{% endif %}</div>
   <div class="titre">Rapport<br>de <span>match</span></div>
   <div class="match">
     <div class="eq"><div class="logo">{% if logo_club %}<img src="{{ logo_club }}">{% endif %}</div><div class="nom">{{ club_long }}</div></div>
-    <div class="score">{{ A.buts }}<i>–</i>{{ B.buts }}</div>
+    <div class="score">{{ A.buts }}<i>-</i>{{ B.buts }}</div>
     <div class="eq"><div class="logo">{% if logo_adv %}<img src="{{ logo_adv }}">{% endif %}</div><div class="nom">{{ adv_long }}</div></div>
   </div>
   <div style="text-align:center"><span class="res">{{ resultat }}</span></div>
-  <div class="bas"><span><b>@victorfutsalpro</b> · {{ club_long }} · Saison {{ saison }}{% if date %} · {{ date }}{% endif %}</span><span>Analyse vidéo et data · Victor Geoffroy</span></div>
+  <div class="bas"><span><b>@victorfutsalpro</b><span style="margin-left:16px">{{ club_long }}</span><span style="margin-left:16px">Saison {{ saison }}</span>{% if date %}<span style="margin-left:16px">{{ date }}</span>{% endif %}</span><span>Analyse vidéo et data par Victor Geoffroy</span></div>
 </div>
 
 {%- macro entete(titre, accent, sous) -%}
-<div class="top"><span class="club">{% if logo_club %}<img src="{{ logo_club }}">{% endif %}{{ club_long }} · rapport de match</span><span>{{ club }} {{ A.buts }} – {{ B.buts }} {{ adv }}{% if journee %} · {{ journee }}{% endif %}</span></div>
+<div class="top"><span class="club">{% if logo_club %}<img src="{{ logo_club }}">{% endif %}{{ club_long }}, rapport de match</span><span>{{ club }} {{ A.buts }}-{{ B.buts }} {{ adv }}{% if journee %}<span style="margin-left:14px">{{ journee }}</span>{% endif %}</span></div>
 <div class="h1">{{ titre }} <span>{{ accent }}</span></div>
 <div class="sub">{{ sous }}</div>
 {%- endmacro -%}
-{%- macro pied(n) -%}<div class="foot"><span><b>@victorfutsalpro</b> · {{ club_long }} · Analyse Victor Geoffroy</span><span>{{ '%02d'|format(n) }}</span></div>{%- endmacro -%}
+{%- macro pied(n) -%}<div class="foot"><span><b>@victorfutsalpro</b><span style="margin-left:14px">{{ club_long }}</span><span style="margin-left:14px">Analyse Victor Geoffroy</span></span><span>{{ '%02d'|format(n) }}</span></div>{%- endmacro -%}
 
 <!-- 2. L'ESSENTIEL -->
 <div class="page">
   {{ entete("L'essentiel", "du match", "Les chiffres clés de " ~ club_long ~ ", comparés à " ~ adv_long ~ ".") }}
   <div class="tiles">
-    <div class="tile fort"><div class="lab">Score</div><div class="v">{{ A.buts }} – {{ B.buts }}</div><div class="vs">{{ resultat|lower|capitalize }}</div></div>
+    <div class="tile fort"><div class="lab">Score</div><div class="v">{{ A.buts }}-{{ B.buts }}</div><div class="vs">{{ resultat|lower|capitalize }}</div></div>
     <div class="tile"><div class="lab">Tirs</div><div class="v">{{ A.tirs }}</div><div class="vs">{{ B.tirs }} pour {{ adv }}</div></div>
     <div class="tile"><div class="lab">Tirs cadrés</div><div class="v">{{ A.cadres }} <small>{{ A.pct_cadres }} %</small></div><div class="vs">{{ B.cadres }} pour {{ adv }}</div></div>
     <div class="tile"><div class="lab">Duels gagnés</div><div class="v">{{ A.duels_g }}<small>/{{ A.duels_t }}</small></div><div class="vs">{{ A.pct_duels }} % de réussite</div></div>
@@ -230,7 +230,7 @@
   {{ entete("Tirs, duels", "et possessions", "Comment chaque équipe a attaqué, et ce que ça a donné.") }}
   <div class="h2">Répartition des tirs</div>
   {% for nom, S, col in [(club, A, c1), (adv, B, '#8C8C8C')] %}
-  <div class="lig"><span>{{ nom }} · {{ S.tirs }} tirs</span><span>{{ S.buts }} but{{ 's' if S.buts > 1 }} · {{ S.pct_cadres }} % cadrés</span></div>
+  <div class="lig"><span>{{ nom }}, {{ S.tirs }} tirs</span><span>{{ S.buts }} but{{ 's' if S.buts > 1 }}, {{ S.pct_cadres }} % cadrés</span></div>
   <div class="stack">
     {% if S.cadres %}<div style="width:{{ S.cadres / S.tirs * 100 }}%; background:{{ col }}">{{ S.cadres }}</div>{% endif %}
     {% if S.hc %}<div style="width:{{ S.hc / S.tirs * 100 }}%; background:{{ col }}; opacity:.6">{{ S.hc }}</div>{% endif %}
@@ -284,9 +284,9 @@
   <div class="stack pz-barre"><div style="width:{{ poss.A.pct }}%; background:var(--c1)"></div><div style="width:{{ poss.B.pct }}%; background:#8C8C8C"></div></div>
   <div class="pz-deux">
     <div class="a"><div class="pz-pct">{{ poss.A.pct }}<small> %</small></div><div class="pz-tps">{{ poss.A.mmss }} avec le ballon</div>
-      <div class="pz-d">{{ poss.A.n }} possessions · {{ poss.A.moy }} s en moyenne</div></div>
+      <div class="pz-d">{{ poss.A.n }} possessions, {{ poss.A.moy }} s en moyenne</div></div>
     <div class="b"><div class="pz-pct">{{ poss.B.pct }}<small> %</small></div><div class="pz-tps">{{ poss.B.mmss }} avec le ballon</div>
-      <div class="pz-d">{{ poss.B.n }} possessions · {{ poss.B.moy }} s en moyenne</div></div>
+      <div class="pz-d">{{ poss.B.n }} possessions, {{ poss.B.moy }} s en moyenne</div></div>
   </div>
   <div class="h2">Par mi-temps</div>
   {% for lab, x, y in [("1re mi-temps", poss.A.pct_mt1, poss.B.pct_mt1), ("2e mi-temps", poss.A.pct_mt2, poss.B.pct_mt2)] %}
@@ -304,15 +304,15 @@
 <div class="page">
   {{ entete("Temps", "de jeu", "Temps de jeu effectif de chaque joueur de " ~ club_long ~ ", chrono arrêté.") }}
   <table class="tdj">
-    <tr><th class="g">N°</th><th class="g">Joueur</th><th class="g">1re MT · 2e MT</th><th>1re MT</th><th>2e MT</th><th>Total</th>{% if tdj.avec_entrees %}<th>Entrées</th>{% endif %}</tr>
+    <tr><th class="g">N°</th><th class="g">Joueur</th><th class="g">Répartition</th><th>1re MT</th><th>2e MT</th><th>Total</th>{% if tdj.avec_entrees %}<th>Entrées</th>{% endif %}</tr>
     {% for j in tdj.joueurs %}
     <tr><td class="num">{{ j.num }}</td><td class="n">{{ j.nom }}{% if j.gardien %}<small>GB</small>{% endif %}</td>
       <td class="bar"><div><i style="width:{{ j.p1 }}%"></i><i class="b" style="width:{{ j.p2 }}%"></i></div></td>
       <td>{{ j.t1 }}</td><td>{{ j.t2 }}</td><td class="tot">{{ j.tt }}</td>{% if tdj.avec_entrees %}<td>{{ j.entrees }}</td>{% endif %}</tr>
     {% endfor %}
   </table>
-  <div class="tdj-pied"><span><b>Source : {{ tdj.source }}</b> · {{ tdj.precision }}.{% if tdj.pp %} Power play : {{ tdj.pp }}.{% endif %}</span>
-    <span>Barre pleine : 1re MT · barre claire : 2e MT, sur 40 min.</span></div>
+  <div class="tdj-pied"><span><b>Source {{ tdj.source }}.</b> {{ tdj.precision|capitalize }}.{% if tdj.pp %} Power play : {{ tdj.pp }}.{% endif %}</span>
+    <span>Barre pleine 1re MT, barre claire 2e MT, sur 40 min.</span></div>
   {{ pied(4 + dec) }}
 </div>
 {% endif %}
@@ -330,7 +330,7 @@
       <td class="{{ 'best' if j.buts and j.buts == top.buts }}">{{ j.buts }}</td>
       <td class="{{ 'best' if j.tirs and j.tirs == top.tirs }}">{{ j.tirs }}</td>
       <td class="{{ 'best' if j.cadres and j.cadres == top.cadres }}">{{ j.cadres }}</td>
-      <td>{{ (j.pct ~ ' %') if j.pct is not none else '–' }}</td>
+      <td>{{ (j.pct ~ ' %') if j.pct is not none else '-' }}</td>
       <td class="sep">{{ j.pertes }}</td><td>{{ j.pl }}</td>
       <td class="sep {{ 'best' if j.recup and j.recup == top.recup }}">{{ j.recup }}</td>
       <td class="{{ 'best' if j.inter and j.inter == top.inter }}">{{ j.inter }}</td>
@@ -344,7 +344,7 @@
   <div class="{{ 'gks2' if gardiens|length > 1 }}">
   {% for g in gardiens %}
   <div class="gk">
-    <div class="tete"><b>{{ g.nom }}</b><span>Gardien · {{ club_long }}</span></div>
+    <div class="tete"><b>{{ g.nom }}</b><span>Gardien, {{ club_long }}</span></div>
     <div class="corps">
       <div><div class="lab">Arrêts</div><div class="v">{{ g.arrets }}<small>/{{ g.subis }}</small></div><div class="d">tirs cadrés subis</div></div>
       <div><div class="lab">% d'arrêts</div><div class="v">{{ g.pct }}<small> %</small></div><div class="d">{{ g.buts }} but{{ 's' if g.buts > 1 }} encaissé{{ 's' if g.buts > 1 }}</div></div>
@@ -352,9 +352,9 @@
       <div><div class="lab">Passes loupées jeu</div><div class="v">{{ g.pl_jeu }}</div><div class="d">hors relances</div></div>
     </div>
     <div class="rel">
-      <div class="lab">Relances à la main · {{ g.rel_fac }} faciles{% if g.rel_dtot %} · {{ g.rel_dok }}/{{ g.rel_dtot }} difficiles réussies{% endif %}</div>
+      <div class="lab">Relances à la main : {{ g.rel_fac }} faciles{% if g.rel_dtot %}, {{ g.rel_dok }}/{{ g.rel_dtot }} difficiles réussies{% endif %}</div>
       <div class="jauge"><i style="width:{{ g.rel_pct }}%"></i></div>
-      <div class="d">Hors cage : {{ g.inter }} interception{{ 's' if g.inter > 1 }} · {{ g.recup }} récupération{{ 's' if g.recup > 1 }} · {{ g.pertes }} perte{{ 's' if g.pertes > 1 }} de balle</div>
+      <div class="d">Hors cage : {{ g.inter }} interception{{ 's' if g.inter > 1 }}, {{ g.recup }} récupération{{ 's' if g.recup > 1 }}, {{ g.pertes }} perte{{ 's' if g.pertes > 1 }} de balle</div>
     </div>
   </div>
   {% endfor %}

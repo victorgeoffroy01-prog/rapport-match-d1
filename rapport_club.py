@@ -152,17 +152,16 @@ def contexte_tdj(tdj):
     """Lignes de la page temps de jeu : triées par total, barres sur 40 min. Même rendu pour les deux sources."""
     import tdj as T
     lignes = []
-    dx = tdj["source"] == "Nacsport"   # valeurs calculées : dixièmes affichés, aucun arrondi
     for j in sorted(tdj["joueurs"], key=lambda j: -j["total"]):
         if j["total"] <= 0:
             continue
-        lignes.append(dict(num=j["num"], nom=j["nom"], gardien=j["gardien"], entrees=j.get("entrees") or "–",
-                           t1=T.mmss(j["mt1"], dx), t2=T.mmss(j["mt2"], dx), tt=T.mmss(j["total"], dx),
+        lignes.append(dict(num=j["num"], nom=j["nom"], gardien=j["gardien"], entrees=j.get("entrees") or "-",
+                           t1=T.mmss(j["mt1"]), t2=T.mmss(j["mt2"]), tt=T.mmss(j["total"]),
                            p1=round(j["mt1"] / 24, 2), p2=round(j["mt2"] / 24, 2)))
     pp = ""
     c = tdj.get("controles") or {}
     if c.get("power_play"):
-        pp = " · ".join(f"{T.mmss(v)} en {m}{'re' if m == 1 else 'e'} MT" for m, v in c["power_play"].items() if v >= 1)
+        pp = " et ".join(f"{T.mmss(v)} en {m}{'re' if m == 1 else 'e'} MT" for m, v in c["power_play"].items() if v >= 1)
     return dict(joueurs=lignes, source=tdj["source"], precision=tdj["precision"], pp=pp,
                 avec_entrees=any(j.get("entrees") for j in tdj["joueurs"]))
 
