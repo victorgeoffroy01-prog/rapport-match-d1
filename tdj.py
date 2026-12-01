@@ -98,7 +98,7 @@ def _lire_instances(xml_path):
     out = []
     for i in inst:
         out.append(dict(id=i.findtext("ID"), t=float(i.findtext("start") or 0), fin=float(i.findtext("end") or 0),
-                        code=_norm(i.findtext("code"))))
+                        code=_norm(i.findtext("code")), labels=[_norm(l.findtext("text")).lower() for l in i.findall("label")]))
     return out
 
 
@@ -140,7 +140,7 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
     bornes = {1: (t1, min(fin1, d2["t"])), 2: (d2["t"], fin2)}
 
     res = {k: {} for k in pres}
-    ctrl = dict(k={}, brut={}, power_play={}, pp_moments=[], ecarts=[], trous=[], somme=0)
+    ctrl = dict(k={}, brut={}, power_play={}, pp_moments=[], changements=[], ecarts=[], trous=[], somme=0)
     gk_bouton = any(est_gk[k] for k in pres)
     if not gk_bouton:
         if gardien is None:
@@ -154,6 +154,23 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
         est_gk[gk_cle] = True
     champ = [k for k in pres if not est_gk[k]]
 
+    # power play du club tagué : ses tags portant le descripteur « Power Play ». S'il y en a, un moment à
+    # 5 joueurs de champ hors de ces tags est un chevauchement au changement (bouton fermé en retard) :
+    # le joueur qui sort (celui dont la présence s'arrête le plus tôt) perd ce temps.
+    suffixe = " " + _norm(equipe).upper()
+    pp_tags = union([(i["t"], i["fin"]) for i in inst if i["code"].upper().endswith(suffixe) and "power play" in i["labels"]])
+    pp_etiquete = any("power play" in i["labels"] for i in inst)
+
+    def segments(p_mt, a, b):
+        pts = sorted({a, b} | {x for c in pres for iv in p_mt[c] for x in iv if a <= x <= b})
+        out = []
+        for x, y in zip(pts, pts[1:]):
+            m_ = (x + y) / 2
+            n = [c for c in champ if any(p <= m_ < q for p, q in p_mt[c])]
+            g = sum(1 for c in pres if est_gk[c] and any(p <= m_ < q for p, q in p_mt[c]))
+            out.append((x, y, n, g))
+        return out
+
     for mt, (a, b) in bornes.items():
         jeu = borner(phases, a, b)
         brut = duree(jeu)
@@ -162,17 +179,31 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
         k = MT_SEC / brut
         ctrl["k"][mt], ctrl["brut"][mt] = k, brut
         p_mt = {c: borner(pres[c], a, b) for c in pres}
+
+        # chevauchements aux changements (5 joueurs de champ hors power play étiqueté) : corrigés
+        if pp_etiquete and not gk_bouton:
+            cinq = union([(x, y) for x, y, n, g in segments(p_mt, a, b) if len(n) == 5])
+            for p, q in cinq:
+                if inter([(p, q)], pp_tags):
+                    continue
+                m_ = (p + q) / 2
+                fin_iv = {c: next(e for s_, e in p_mt[c] if s_ <= m_ < e) for c in champ
+                          if any(s_ <= m_ < e for s_, e in p_mt[c])}
+                sortant = min(fin_iv, key=fin_iv.get)
+                p_mt[sortant] = [(s_, e) for x, y in p_mt[sortant] for s_, e in
+                                 ([(x, min(y, p)), (max(x, q), y)]) if e > s_]
+                if duree(inter([(p, q)], jeu)) > 0 and q - p >= ECART_MIN:
+                    ctrl["changements"].append(dict(mt=mt, debut=p, fin=q, video=f"{mmss(p)} → {mmss(q)}",
+                                                    duree=round(q - p),
+                                                    detail=f"5 joueurs de champ hors power play : {sortant[1]} sorti à {mmss(p)}"))
         for c in pres:
             res[c][mt] = duree(inter(p_mt[c], jeu)) * k
             res[c][f"iv{mt}"] = p_mt[c]
 
         # nombre de joueurs de champ (et gardien s'il a un bouton) sur le terrain, segment par segment
-        pts = sorted({a, b} | {x for c in pres for iv in p_mt[c] for x in iv})
         pp, ecarts = [], []
-        for x, y in zip(pts, pts[1:]):
-            m_ = (x + y) / 2
-            n = sum(1 for c in champ if any(p <= m_ < q for p, q in p_mt[c]))
-            g = sum(1 for c in pres if est_gk[c] and any(p <= m_ < q for p, q in p_mt[c]))
+        for x, y, n, g in segments(p_mt, a, b):
+            n = len(n)
             if n == 5 and (not gk_bouton or g == 0):
                 pp.append((x, y))
             elif n != 4 or (gk_bouton and g != 1):
@@ -183,7 +214,8 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
         for p, q in union(pp):
             if q - p >= ECART_MIN and duree(inter([(p, q)], jeu)) > 0:
                 ctrl["pp_moments"].append(dict(mt=mt, debut=p, fin=q, video=f"{mmss(p)} → {mmss(q)}",
-                                               duree=round(q - p), detail="5 joueurs de champ (power play ?)"))
+                                               duree=round(q - p), detail="5 joueurs de champ, power play" +
+                                               ("" if pp_etiquete else " ?")))
         if not gk_bouton:
             res[gk_cle][mt] = (brut - duree(pp_jeu)) * k
             res[gk_cle][f"iv{mt}"] = []
@@ -218,11 +250,12 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
     joueurs = []
     for c, r in res.items():
         mt1, mt2 = round(r.get(1, 0)), round(r.get(2, 0))
+        tot = round(r.get(1, 0) + r.get(2, 0))   # total arrondi une seule fois
         es = []
         for mt in (1, 2):
             for p, q in r.get(f"iv{mt}", []):
                 es.append((minute(p, mt), minute(q, mt)))
-        joueurs.append(dict(num=c[0], nom=c[1], gardien=est_gk[c], mt1=mt1, mt2=mt2, total=mt1 + mt2,
+        joueurs.append(dict(num=c[0], nom=c[1], gardien=est_gk[c], mt1=mt1, mt2=mt2, total=tot,
                             entrees=len(es) if es else (1 if est_gk[c] else 0), es=es or None))
     joueurs.sort(key=lambda j: -j["total"])
     ctrl["somme"] = sum(j["mt1"] + j["mt2"] for j in joueurs)
@@ -232,7 +265,10 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
     if ctrl["ecarts"]:
         alertes.append(f"Temps de jeu : {len(ctrl['ecarts'])} moment(s) avec ≠ 4 joueurs de champ hors power play "
                        "(bouton oublié ouvert ou fermé), détail dans le tableau des contrôles")
-    if ctrl["pp_moments"]:
+    if ctrl["changements"]:
+        alertes.append(f"Temps de jeu : {len(ctrl['changements'])} chevauchement(s) aux changements corrigé(s) "
+                       "(joueur sortant retiré), détail dans le tableau des contrôles")
+    if ctrl["pp_moments"] and not pp_etiquete:
         alertes.append(f"Temps de jeu : {len(ctrl['pp_moments'])} moment(s) à 5 joueurs de champ comptés en power play "
                        "(à vérifier : un bouton oublié ouvert donne la même chose)")
     if ctrl["trous"]:
