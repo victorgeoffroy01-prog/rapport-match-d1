@@ -58,7 +58,8 @@ def stats_equipe(ri, eq, adv):
 
 
 def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 Futsal", saison="2026-2027",
-            date="", goals_db_path=None, journee_num=None, xml_path=None, sortie_html=None):
+            date="", goals_db_path=None, journee_num=None, xml_path=None, sortie_html=None, tdj=None):
+    """tdj : temps de jeu au format commun (tdj.depuis_appli / tdj.depuis_nacsport), ou None."""
     header, rows = PM.load_raw(raw_path)
     ps, ts, _, _ = PM.compute(raw_path, compo_path)
     equipes = list(ts)
@@ -129,13 +130,15 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
             poss = dict(A=p_["equipes"][club], B=p_["equipes"][adv], effectif=round(p_["effectif"] / 60),
                         alertes=p_["alertes"])
 
+    tdj_ctx = contexte_tdj(tdj) if tdj else None
+
     res = "VICTOIRE" if A["buts"] > B["buts"] else ("DÉFAITE" if A["buts"] < B["buts"] else "MATCH NUL")
     c1, c2 = COULEURS.get(club, ("#2F5FD0", "#111111"))
     ctx = dict(club=club, adv=adv, club_long=NOMS_LONGS.get(club, club.title()), adv_long=NOMS_LONGS.get(adv, adv.title()),
                A=A, B=B, joueurs=joueurs, gardiens=gardiens, top=top, resultat=res, c1=c1, c2=c2,
                logo_club=logos.uri(club), logo_adv=logos.uri(adv), journee=journee, competition=competition,
                saison=saison, date=date, buts_club=buts_club, buts_adv=buts_adv, origines=origines,
-               origines_adv=origines_adv, poss=poss)
+               origines_adv=origines_adv, poss=poss, tdj=tdj_ctx)
     with open(GABARIT, encoding="utf-8") as f:
         html = jinja2.Template(f.read()).render(**ctx)
     HTML(string=html, base_url=ICI).write_pdf(sortie_pdf)
@@ -143,6 +146,24 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
         with open(sortie_html, "w", encoding="utf-8") as f:
             f.write(version_modifiable(html, f"Rapport {club} - {adv}"))
     return ctx
+
+
+def contexte_tdj(tdj):
+    """Lignes de la page temps de jeu : triées par total, barres sur 40 min. Même rendu pour les deux sources."""
+    import tdj as T
+    lignes = []
+    for j in sorted(tdj["joueurs"], key=lambda j: -j["total"]):
+        if j["total"] <= 0:
+            continue
+        lignes.append(dict(num=j["num"], nom=j["nom"], gardien=j["gardien"], entrees=j.get("entrees") or "–",
+                           t1=T.mmss(j["mt1"]), t2=T.mmss(j["mt2"]), tt=T.mmss(j["total"]),
+                           p1=round(j["mt1"] / 24, 2), p2=round(j["mt2"] / 24, 2)))
+    pp = ""
+    c = tdj.get("controles") or {}
+    if c.get("power_play"):
+        pp = " · ".join(f"{T.mmss(v)} en {m}{'re' if m == 1 else 'e'} MT" for m, v in c["power_play"].items() if v >= 1)
+    return dict(joueurs=lignes, source=tdj["source"], precision=tdj["precision"], pp=pp,
+                avec_entrees=any(j.get("entrees") for j in tdj["joueurs"]))
 
 
 # Version modifiable : on ouvre le fichier dans Chrome, on clique sur un texte pour le changer,

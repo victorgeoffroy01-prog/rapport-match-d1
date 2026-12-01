@@ -131,6 +131,22 @@
   .ori-l{ display:flex; gap:8px; flex-wrap:wrap; margin-top:4px; }
   .ori-l span{ background:var(--soft); padding:5px 10px; font-size:10px; font-weight:600; }
   .ori-l span b{ color:var(--c1); margin-right:4px; }
+  /* temps de jeu */
+  table.tdj{ width:100%; border-collapse:collapse; font-size:10.5px; }
+  table.tdj th{ font-size:8px; font-weight:600; color:var(--mute); text-transform:uppercase; letter-spacing:.3px;
+                padding:0 4px 6px; text-align:right; border-bottom:2px solid var(--ink); }
+  table.tdj th.g{ text-align:left; }
+  table.tdj td{ padding:6px 4px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  table.tdj tr:nth-child(even) td{ background:#FAFAFA; }
+  table.tdj td.num{ text-align:left; width:22px; color:var(--c1); font-weight:700; }
+  table.tdj td.n{ text-align:left; font-weight:700; width:150px; }
+  table.tdj td.n small{ color:var(--mute); font-weight:600; font-size:8.5px; margin-left:4px; }
+  table.tdj td.bar{ width:44%; text-align:left; }
+  table.tdj td.bar div{ display:flex; height:9px; background:var(--soft); }
+  table.tdj td.bar i{ display:block; height:9px; background:var(--c1); } table.tdj td.bar i.b{ opacity:.45; }
+  table.tdj td.tot{ font-weight:700; font-size:13px; color:var(--c1); }
+  .tdj-pied{ display:flex; justify-content:space-between; gap:14px; margin-top:10px; font-size:8.5px; color:var(--mute); line-height:1.5; }
+  .tdj-pied b{ color:var(--ink); }
 </style></head>
 <body>
 <!-- 1. COUVERTURE -->
@@ -282,6 +298,25 @@
 </div>
 {% endif %}
 {% set dec = dec + (1 if poss else 0) %}
+
+<!-- 3c. TEMPS DE JEU (appli EDF ou Nacsport) -->
+{% if tdj %}
+<div class="page">
+  {{ entete("Temps", "de jeu", "Temps de jeu effectif de chaque joueur de " ~ club_long ~ ", chrono arrêté.") }}
+  <table class="tdj">
+    <tr><th class="g">N°</th><th class="g">Joueur</th><th class="g">1re MT · 2e MT</th><th>1re MT</th><th>2e MT</th><th>Total</th>{% if tdj.avec_entrees %}<th>Entrées</th>{% endif %}</tr>
+    {% for j in tdj.joueurs %}
+    <tr><td class="num">{{ j.num }}</td><td class="n">{{ j.nom }}{% if j.gardien %}<small>GB</small>{% endif %}</td>
+      <td class="bar"><div><i style="width:{{ j.p1 }}%"></i><i class="b" style="width:{{ j.p2 }}%"></i></div></td>
+      <td>{{ j.t1 }}</td><td>{{ j.t2 }}</td><td class="tot">{{ j.tt }}</td>{% if tdj.avec_entrees %}<td>{{ j.entrees }}</td>{% endif %}</tr>
+    {% endfor %}
+  </table>
+  <div class="tdj-pied"><span><b>Source : {{ tdj.source }}</b> · {{ tdj.precision }}.{% if tdj.pp %} Power play : {{ tdj.pp }}.{% endif %}</span>
+    <span>Barre pleine : 1re MT · barre claire : 2e MT, sur 40 min.</span></div>
+  {{ pied(4 + dec) }}
+</div>
+{% endif %}
+{% set dec = dec + (1 if tdj else 0) %}
 
 <!-- 4. JOUEURS -->
 <div class="page">

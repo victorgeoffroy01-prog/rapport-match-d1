@@ -11,8 +11,8 @@ import importlib
 import streamlit as st
 # Recharge les modules du générateur à chaque exécution : après un push, Streamlit peut garder
 # l'ancienne version en mémoire (erreur « unexpected keyword argument ») tant qu'on ne fait pas Reboot.
-import nacsport_xml, logos, cartes, temps_jeu, possession, pages_match, lecture_site, verification, parse_match, export_site, render_report, story, rapport_club
-for _m in (nacsport_xml, logos, cartes, temps_jeu, possession, pages_match, lecture_site, verification, parse_match, export_site,
+import nacsport_xml, logos, cartes, temps_jeu, tdj, possession, pages_match, lecture_site, verification, parse_match, export_site, render_report, story, rapport_club
+for _m in (nacsport_xml, logos, cartes, temps_jeu, tdj, possession, pages_match, lecture_site, verification, parse_match, export_site,
            render_report, story, rapport_club):
     importlib.reload(_m)
 from parse_match import CompoError
@@ -69,6 +69,23 @@ if analyse == "1 équipe":
         equipe_analysee = st.selectbox("Équipe analysée", equipes_compo)
     else:
         equipe_analysee = st.text_input("Équipe analysée (nom écrit dans la feuille brute)", value="").strip().upper() or None
+
+# Temps de jeu du rapport club : appli / saisie (EDF, précis) ou boutons joueurs du XML Nacsport (estimé)
+source_tdj, gardien_tdj, gardiens_tdj = "Aucun", None, {}
+if equipe_analysee:
+    choix = ["Aucun"] + (["Appli / saisie (précis)"] if tj_file else []) + (["Nacsport XML (estimé)"] if xml_file else [])
+    source_tdj = st.radio("Temps de jeu du rapport club", choix, index=1 if len(choix) > 1 else 0, horizontal=True,
+                          help="Appli / saisie : fichier temps de jeu ci-dessus. Nacsport : boutons joueurs « 13. NOM » "
+                               "du XML, recalés sur 20:00 par mi-temps (±30 s).")
+    if compo_file:
+        try:
+            gardiens_tdj = {p["nom"]: p["numero"] for p in parse_match.load_compo(f_.name).get(equipe_analysee, [])
+                            if p["gardien"]}
+        except Exception:
+            gardiens_tdj = {}
+    if source_tdj.startswith("Nacsport") and len(gardiens_tdj) > 1:
+        gardien_tdj = st.selectbox("Gardien qui a joué (utilisé seulement s'il n'a pas de bouton dans Nacsport)",
+                                   list(gardiens_tdj))
 
 generer = st.button("Générer le rapport", type="primary", disabled=not (raw_file and compo_file and goals_file))
 
@@ -142,6 +159,19 @@ if generer:
                 erreur_post = str(e)
             # Rapport club (A4, aux couleurs du club) : seulement en analyse d'une équipe
             club_pdf, club_html, erreur_club = None, None, None
+            tdj_res, erreur_tdj = None, None
+            if equipe_analysee and source_tdj != "Aucun":
+                try:
+                    if source_tdj.startswith("Appli"):
+                        tdj_res = tdj.depuis_appli(tj_path)
+                        if tdj_res["equipe"] and tdj_res["equipe"] != equipe_analysee:
+                            raise tdj.TdjError(f"le fichier temps de jeu est celui de {tdj_res['equipe']}, "
+                                               f"pas de {equipe_analysee}")
+                        tdj_res["equipe"] = equipe_analysee
+                    else:
+                        tdj_res = tdj.depuis_nacsport(xml_path, equipe_analysee, gardiens_tdj, gardien_tdj)
+                except Exception as e:
+                    tdj_res, erreur_tdj = None, str(e)
             if equipe_analysee:
                 try:
                     with st.spinner("Rapport club en cours..."):
@@ -149,7 +179,8 @@ if generer:
                         rapport_club.generer(raw_path, compo_path, equipe_analysee, chemin_club,
                                              saison=saison.replace("Saison ", ""), goals_db_path=goals_path,
                                              journee_num=journee_in, competition=competition.title(),
-                                             xml_path=xml_path, sortie_html=chemin_club.replace(".pdf", ".html"))
+                                             xml_path=xml_path, sortie_html=chemin_club.replace(".pdf", ".html"),
+                                             tdj=tdj_res)
                         with open(chemin_club, "rb") as f:
                             club_pdf = f.read()
                         with open(chemin_club.replace(".pdf", ".html"), "rb") as f:
@@ -158,7 +189,7 @@ if generer:
                     erreur_club = str(e)
             # Gardé en mémoire : les boutons de téléchargement restent après un clic
             st.session_state["resultat"] = dict(story=story_zip, erreur_story=erreur_story,
-                club=club_pdf, club_html=club_html, erreur_club=erreur_club, club_nom=f"Rapport_club_{equipe_analysee}.pdf",
+                club=club_pdf, club_html=club_html, erreur_club=erreur_club, tdj=tdj_res, erreur_tdj=erreur_tdj, club_nom=f"Rapport_club_{equipe_analysee}.pdf",
                 post=post_zip, erreur_post=erreur_post,
                 pdf=pdf_bytes, nom=nom_fichier(match_info), zip=zip_bytes, alertes=alertes, cartes=ic,
                 json=ic.get("json_site"),
@@ -212,6 +243,27 @@ if res:
         st.warning("À vérifier :\n\n" + "\n".join(f"- {e}" for e in ic["verif_alertes"]))
     # Nom : J01_LAVAL-NICE (domicile-extérieur)
     st.download_button("Télécharger le PDF", data=res["pdf"], file_name=res["nom"], mime="application/pdf")
+    if res.get("erreur_tdj"):
+        st.error(f"Temps de jeu non ajouté au rapport club : {res['erreur_tdj']}")
+    if res.get("tdj"):
+        T = res["tdj"]
+        c = T.get("controles")
+        with st.expander(f"Temps de jeu ({T['source']} · {T['precision']})", expanded=bool(T["alertes"])):
+            for al in T["alertes"]:
+                st.warning(al)
+            st.dataframe(tdj.tableau(T), hide_index=True, use_container_width=True)
+            if c:
+                st.caption(f"Somme des joueurs : {tdj.mmss(c['somme'])} (200:00 attendu) · jeu brut 1re MT "
+                           f"{tdj.mmss(c['brut'][1])} (k = {c['k'][1]:.3f}) · 2e MT {tdj.mmss(c['brut'][2])} "
+                           f"(k = {c['k'][2]:.3f})")
+                a_corriger = [dict(MT=x["mt"], **{"Temps vidéo": x["video"], "Durée (s)": x["duree"],
+                                                  "Problème": x.get("detail", "trou sans phase ni Sortie de Jeu")})
+                              for x in c["ecarts"] + c["pp_moments"] + c["trous"]]
+                if a_corriger:
+                    st.markdown("**À vérifier dans Nacsport**")
+                    st.dataframe(a_corriger, hide_index=True, use_container_width=True)
+            st.download_button("Télécharger le temps de jeu (CSV, format commun)", data=tdj.csv(T).encode("utf-8"),
+                               file_name=f"TDJ_{T['equipe']}_{T['source']}.csv", mime="text/csv")
     if res.get("erreur_club"):
         st.error(f"Rapport club non créé : {res['erreur_club']}")
     if res.get("club"):

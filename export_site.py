@@ -96,5 +96,6 @@ def exporter(team_a, team_b, score, match_info, buteurs, compo, xml_path=None, t
     if tj:
         out["temps_jeu"] = dict(equipe=tj["equipe"], joueurs=[dict(numero=j["num"], nom=j["nom"], gardien=bool(j["gardien"]),
                                                                    mt1=int(j["mt1"]), mt2=int(j["mt2"]), total=int(j["total"]),
-                                                                   entrees=int(j["entrees"])) for j in tj["joueurs"]])
+                                                                   entrees=int(j["entrees"])) for j in tj["joueurs"]],
+                                source=tj.get("source", "EDF"), precision=tj.get("precision", "temps réel, chrono officiel, à la seconde"))
     return json.dumps(out, ensure_ascii=False, indent=1), alertes
