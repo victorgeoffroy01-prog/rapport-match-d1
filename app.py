@@ -31,6 +31,8 @@ with col3:
     goals_file = st.file_uploader("Base des buteurs", type=["xlsx"])
 xml_file = st.file_uploader("Export XML Nacsport (positions sur le terrain) : optionnel, ajoute les cartes",
                             type=["xml"])
+passes_file = st.file_uploader("Base des passes décisives (PasseD) : optionnel, ajoute les passeurs au rapport club",
+                               type=["xlsx"])
 tj_file = st.file_uploader("Temps de jeu (export de l'appli) : optionnel, ajoute la page temps de jeu",
                            type=["xlsx"])
 
@@ -109,6 +111,11 @@ if generer:
             xml_path = os.path.join(tmp, "positions.xml")
             with open(xml_path, "wb") as f:
                 f.write(xml_file.getbuffer())
+        passes_path = None
+        if passes_file:
+            passes_path = os.path.join(tmp, "passes.xlsx")
+            with open(passes_path, "wb") as f:
+                f.write(passes_file.getbuffer())
         tj_path = None
         if tj_file:
             tj_path = os.path.join(tmp, "temps_jeu.xlsx")
@@ -180,7 +187,7 @@ if generer:
                                              saison=saison.replace("Saison ", ""), goals_db_path=goals_path,
                                              journee_num=journee_in, competition=competition.title(),
                                              xml_path=xml_path, sortie_html=chemin_club.replace(".pdf", ".html"),
-                                             tdj=tdj_res)
+                                             tdj=tdj_res, passes_db_path=passes_path)
                         with open(chemin_club, "rb") as f:
                             club_pdf = f.read()
                         with open(chemin_club.replace(".pdf", ".html"), "rb") as f:

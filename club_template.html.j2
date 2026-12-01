@@ -25,8 +25,16 @@
   /* couverture */
   .cover{ background:var(--c2); color:#fff; padding:20mm 16mm; }
   .cover .bande{ position:absolute; left:0; top:0; bottom:0; width:9mm; background:var(--c1); }
-  .cover .kick{ font-size:11px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--c1); }
-  .cover .titre{ font-size:64px; font-weight:800; line-height:.95; margin-top:20mm; letter-spacing:-1.5px; }
+  .cover .kick{ font-size:23px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--c1); text-align:center; }
+  .cover .titre{ font-size:64px; font-weight:800; line-height:.95; margin-top:20mm; letter-spacing:-1.5px; text-align:center; }
+  .cover .buts-couv{ display:flex; justify-content:space-between; margin-top:56px; }
+  .cover .buts-couv .col{ width:40%; }
+  .cover .buts-couv .tt{ font-size:10px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--c1); padding-bottom:8px; border-bottom:2px solid var(--c1); }
+  .cover .buts-couv .col.b .tt{ color:#BDBDBD; border-bottom-color:#8C8C8C; }
+  .cover .bc{ display:flex; align-items:baseline; gap:14px; padding:10px 0; border-bottom:1px solid #2A2A2A; }
+  .cover .bc .m{ font-size:24px; font-weight:800; color:var(--c1); width:46px; }
+  .cover .bc .q{ font-size:15px; font-weight:700; letter-spacing:.5px; }
+  .cover .bc .p{ font-size:11px; color:#BDBDBD; margin-top:2px; } .cover .bc .p.sans{ color:#8C8C8C; }
   .cover .titre span{ color:var(--c1); }
   .cover .match{ display:flex; align-items:center; justify-content:space-between; margin-top:30mm; }
   .cover .eq{ width:40%; text-align:center; }
@@ -152,14 +160,22 @@
 <!-- 1. COUVERTURE -->
 <div class="page cover">
   <div class="bande"></div>
-  <div class="kick">Rapport de match {{ competition }}{% if journee %}, {{ journee|lower }}{% endif %}</div>
-  <div class="titre">Rapport<br>de <span>match</span></div>
+  <div class="kick">Rapport de match {{ competition }}{% if journee %} - {{ journee }}{% endif %}</div>
+  <div class="titre">Rapport&nbsp;de <span>match</span></div>
   <div class="match">
     <div class="eq"><div class="logo">{% if logo_club %}<img src="{{ logo_club }}">{% endif %}</div><div class="nom">{{ club_long }}</div></div>
     <div class="score">{{ A.buts }}<i>-</i>{{ B.buts }}</div>
     <div class="eq"><div class="logo">{% if logo_adv %}<img src="{{ logo_adv }}">{% endif %}</div><div class="nom">{{ adv_long }}</div></div>
   </div>
   <div style="text-align:center"><span class="res">{{ resultat }}</span></div>
+  {% if buts_club or buts_adv %}
+  {%- macro ligne_but(b) -%}<div class="bc"><div class="m">{{ b.minute }}</div><div><div class="q">{{ b.joueur }}</div>
+    {%- if b.passeur %}<div class="p">Passe de {{ b.passeur }}</div>{% else %}<div class="p sans">Sans passe décisive</div>{% endif %}</div></div>{%- endmacro %}
+  <div class="buts-couv">
+    <div class="col"><div class="tt">Buts {{ club_long }}</div>{% for b in buts_club %}{{ ligne_but(b) }}{% endfor %}</div>
+    <div class="col b"><div class="tt">Buts {{ adv_long }}</div>{% for b in buts_adv %}{{ ligne_but(b) }}{% endfor %}</div>
+  </div>
+  {% endif %}
   <div class="bas"><span><b>@victorfutsalpro</b><span style="margin-left:16px">{{ club_long }}</span><span style="margin-left:16px">Saison {{ saison }}</span>{% if date %}<span style="margin-left:16px">{{ date }}</span>{% endif %}</span><span>Analyse vidéo et data par Victor Geoffroy</span></div>
 </div>
 

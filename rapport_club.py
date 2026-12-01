@@ -58,7 +58,8 @@ def stats_equipe(ri, eq, adv):
 
 
 def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 Futsal", saison="2026-2027",
-            date="", goals_db_path=None, journee_num=None, xml_path=None, sortie_html=None, tdj=None):
+            date="", goals_db_path=None, journee_num=None, xml_path=None, sortie_html=None, tdj=None,
+            passes_db_path=None):
     """tdj : temps de jeu au format commun (tdj.depuis_appli / tdj.depuis_nacsport), ou None."""
     header, rows = PM.load_raw(raw_path)
     ps, ts, _, _ = PM.compute(raw_path, compo_path)
@@ -110,6 +111,12 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
         noms = {t: [{"nom": p["nom"], "alias": p.get("alias")} for p in compo.get(t, [])] for t in (dom, ext)}
         b_dom, b_ext = PM.load_goals_for_match(goals_db_path, dom, ext, j, noms, souples=[adv])
         buts_club, buts_adv = (b_dom, b_ext) if dom == club else (b_ext, b_dom)
+        if passes_db_path:
+            noms_compo = {t: [p["nom"] for p in compo.get(t, [])] for t in (club, adv)}
+            for t, liste in ((club, buts_club), (adv, buts_adv)):
+                pas = passeurs(passes_db_path, t, j, noms_compo[t])
+                for b in liste:
+                    b["passeur"] = pas.get(_minute(b.get("minute")))
         if not journee:
             journee = j if isinstance(j, str) else f"Journée {j}"
     for b in buts_club + buts_adv:
@@ -146,6 +153,42 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
         with open(sortie_html, "w", encoding="utf-8") as f:
             f.write(version_modifiable(html, f"Rapport {club} - {adv}"))
     return ctx
+
+
+def _minute(m):
+    try:
+        return int(str(m).replace("'", "").strip())
+    except ValueError:
+        return None
+
+
+def passeurs(passes_db_path, equipe, journee, noms_compo):
+    """{minute: passeur} pour les buts de `equipe` à cette journée, lus dans l'onglet du club de la base
+    passes décisives (PasseD). « x » = but sans passeur. Nom affiché : celui de la compo s'il est
+    contenu dans le nom complet, sinon le nom complet sans le prénom."""
+    import openpyxl, re
+    wb = openpyxl.load_workbook(passes_db_path, data_only=True)
+    onglet = next((s for s in wb.sheetnames if s.strip().upper() == equipe.upper()), None)
+    if onglet is None:
+        return {}
+    rows = list(wb[onglet].iter_rows(values_only=True))
+    tete = [str(h).strip() if h else "" for h in rows[0]]
+    col = {h: i for i, h in enumerate(tete)}
+    out = {}
+    for r in rows[1:]:
+        if not r or str(r[col["journee"]]).strip() != str(journee).strip():
+            continue
+        nom = str(r[col["joueur"]] or "").strip().upper()
+        mn = _minute(r[col["minute"]])
+        if mn is None:
+            continue
+        if not nom or nom == "X":
+            out[mn] = None
+            continue
+        court = next((c for c in sorted(noms_compo, key=len, reverse=True)
+                      if re.search(r"\b" + re.escape(c) + r"\b", nom)), None)
+        out[mn] = court or (nom.split(" ", 1)[1] if " " in nom else nom)
+    return out
 
 
 def contexte_tdj(tdj):
