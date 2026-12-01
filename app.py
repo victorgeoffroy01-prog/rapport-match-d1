@@ -72,6 +72,27 @@ if analyse == "1 équipe":
     else:
         equipe_analysee = st.text_input("Équipe analysée (nom écrit dans la feuille brute)", value="").strip().upper() or None
 
+# Niveau du rapport : plus on monte, plus il y a de stats (et de temps de travail derrière).
+#   Basic   : le rapport Insta (carré, post 4:5, story 9:16), pour Insta, le site et les journalistes
+#   Complet : + rapport club A4 aux couleurs du club (PDF, HTML modifiable, JSON site, post, story)
+#   Premium : + cartes de terrain dans le rapport club (XML avec positions), EDF ou club D1 qui le prend
+niveau = st.radio("Niveau du rapport", ["Basic", "Complet", "Premium"], horizontal=True,
+                  help="Basic = rapport Insta. Complet = rapport club (analyse d'1 équipe). Premium = Complet + cartes (XML avec positions).")
+couleurs_choisies = None
+if niveau != "Basic":
+    if not equipe_analysee:
+        st.warning("Complet et Premium : choisis « 1 équipe » et l'équipe analysée.")
+    else:
+        c_def = rapport_club.COULEURS.get(equipe_analysee, ("#2F5FD0", "#111111"))
+        k1, k2 = st.columns(2)
+        with k1:
+            cc1 = st.color_picker("Couleur principale du club", c_def[0])
+        with k2:
+            cc2 = st.color_picker("Couleur secondaire (texte sombre)", c_def[1])
+        couleurs_choisies = (cc1, cc2)
+    if niveau == "Premium" and not xml_file:
+        st.warning("Premium : ajoute l'export XML Nacsport avec les positions.")
+
 # Temps de jeu du rapport club : appli / saisie (EDF, précis) ou boutons joueurs du XML Nacsport (estimé)
 source_tdj, gardien_tdj, gardiens_tdj = "Aucun", None, {}
 if equipe_analysee:
@@ -185,7 +206,8 @@ if generer:
                         tdj_res = tdj.depuis_nacsport(xml_path, equipe_analysee, gardiens_tdj, gardien_tdj)
                 except Exception as e:
                     tdj_res, erreur_tdj = None, str(e)
-            if equipe_analysee:
+            club_story, club_post = None, None
+            if equipe_analysee and niveau != "Basic":
                 try:
                     with st.spinner("Rapport club en cours..."):
                         chemin_club = os.path.join(tmp, "rapport_club.pdf")
@@ -193,12 +215,26 @@ if generer:
                                              saison=saison.replace("Saison ", ""), goals_db_path=goals_path,
                                              journee_num=journee_in, competition=competition.title(),
                                              xml_path=xml_path, sortie_html=chemin_club.replace(".pdf", ".html"),
-                                             tdj=tdj_res, passes_db_path=passes_path)
+                                             tdj=tdj_res, passes_db_path=passes_path, couleurs_club=couleurs_choisies)
+                        if niveau == "Premium" and xml_path:
+                            try:
+                                rapport_club.ajouter_cartes(chemin_club, xml_path, ctx_club)
+                            except Exception as e_:
+                                controles_rc_premium = f"À corriger : Premium, cartes non ajoutées ({e_})"
+                            else:
+                                controles_rc_premium = None
+                        else:
+                            controles_rc_premium = None
                         controles_rc = controles_club.tout(ctx_club, raw_path, xml_path, tdj_res, compo_path)
+                        if controles_rc_premium:
+                            controles_rc = [controles_rc_premium] + controles_rc
                         with open(chemin_club, "rb") as f:
                             club_pdf = f.read()
                         with open(chemin_club.replace(".pdf", ".html"), "rb") as f:
                             club_html = f.read()
+                        c1_ = rapport_club.couleurs(equipe_analysee, couleurs_choisies)[0]
+                        club_story = story.zip_a4(club_pdf, "story", c1_)
+                        club_post = story.zip_a4(club_pdf, "post", c1_)
                         club_json = rapport_club.donnees_site(ctx_club, tdj_res, match_info.get("journee_resolue"),
                                                               saison.replace("Saison ", ""))
                 except Exception as e:
@@ -206,6 +242,7 @@ if generer:
             # Gardé en mémoire : les boutons de téléchargement restent après un clic
             st.session_state["resultat"] = dict(story=story_zip, erreur_story=erreur_story,
                 club=club_pdf, club_html=club_html, erreur_club=erreur_club, controles_rc=controles_rc, tdj=tdj_res, erreur_tdj=erreur_tdj, club_json=club_json,
+                club_story=club_story, club_post=club_post, niveau=niveau,
                 club_nom=nom_fichier(match_info).replace(".pdf", "_club.pdf"),
                 post=post_zip, erreur_post=erreur_post,
                 pdf=pdf_bytes, nom=nom_fichier(match_info), zip=zip_bytes, alertes=alertes, cartes=ic,
@@ -303,6 +340,12 @@ if res:
                            disabled=bloque,
                            file_name=(res.get("club_nom") or "rapport_club.pdf").replace(".pdf", "_modifiable.html"),
                            mime="text/html")
+    if res.get("club_post"):
+        st.download_button("Télécharger le rapport club en post Instagram (images 4:5, zip)", data=res["club_post"], disabled=bloque,
+                           file_name=(res.get("club_nom") or "rapport_club.pdf").replace(".pdf", "_post.zip"), mime="application/zip")
+    if res.get("club_story"):
+        st.download_button("Télécharger le rapport club en story Instagram (images 9:16, zip)", data=res["club_story"], disabled=bloque,
+                           file_name=(res.get("club_nom") or "rapport_club.pdf").replace(".pdf", "_story.zip"), mime="application/zip")
     if res.get("club_json"):
         # à déposer avec le PDF club dans le dossier rapport/club/ du site
         st.download_button("Télécharger les données du rapport club pour le site (JSON)", data=res["club_json"],

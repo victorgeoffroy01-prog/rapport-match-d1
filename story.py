@@ -58,3 +58,26 @@ def _zip(ims, legende):
             im.save(b, "PNG", optimize=True)
             z.writestr(f"{k:02d}.png", b.getvalue())
     return buf.getvalue()
+
+
+def images_a4(pdf_a4, format_="story", couleur="#111111"):
+    """Rapport A4 (rapport club, niveaux Complet et Premium) en images Instagram : chaque page posée
+    sur un fond clair, avec une bande à la couleur du club en haut et en bas. story 1080 x 1920, post 1080 x 1350."""
+    W, H = (LARGEUR, HAUTEUR) if format_ == "story" else (LARGEUR, 1350)
+    doc = pymupdf.open(stream=pdf_a4, filetype="pdf") if isinstance(pdf_a4, bytes) else pymupdf.open(pdf_a4)
+    out = []
+    for page in doc:
+        marge, bande = 28, 14
+        zoom = min((W - 2 * marge) / page.rect.width, (H - 2 * (marge + bande)) / page.rect.height)
+        pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom * 1.0, zoom * 1.0), alpha=False)
+        im = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+        fond = Image.new("RGB", (W, H), "#EFEFEF")
+        bandeau = Image.new("RGB", (W, bande), couleur)
+        fond.paste(bandeau, (0, 0)); fond.paste(bandeau, (0, H - bande))
+        fond.paste(im, ((W - im.width) // 2, (H - im.height) // 2))
+        out.append(fond)
+    return out
+
+
+def zip_a4(pdf_a4, format_="story", couleur="#111111", legende=None):
+    return _zip(images_a4(pdf_a4, format_, couleur), legende)

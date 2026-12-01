@@ -16,7 +16,24 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 GABARIT = os.path.join(ICI, "club_template.html.j2")
 
 # couleurs des clubs (fiches clubs du site D1) : (principale, secondaire)
-COULEURS = {"ARTISTES": ("#3A9AD9", "#111111")}
+COULEURS = {"ACASA": ("#2E9E48", "#F2C230"), "ARTISTES": ("#3A9AD9", "#111111"), "AVION": ("#111111", "#8C8C8C"),
+            "GARGES": ("#E2261B", "#FFFFFF"), "GOAL": ("#B8975A", "#111111"), "LAVAL": ("#E8641E", "#FFFFFF"),
+            "MTP": ("#C2185B", "#FFFFFF"), "NANTES": ("#1B2A4A", "#E4B43C"), "NICE": ("#111111", "#C9A227"),
+            "SPORTING": ("#0B6B53", "#FFFFFF"), "TOULON": ("#8B1E24", "#111111"), "TOULOUSE": ("#E03C3C", "#FFFFFF"),
+            "FRANCE": ("#2F5FD0", "#111111")}
+
+
+def _clair(h):
+    h = h.lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    return 0.299 * r + 0.587 * g + 0.114 * b > 150
+
+
+def couleurs(club, choix=None):
+    """(couleur principale, couleur sombre) du rapport. La 2e sert au texte et aux aplats sombres :
+    si la couleur secondaire du club est claire (blanc, jaune), on garde l'encre noire."""
+    c1, c2 = choix or COULEURS.get(club, ("#2F5FD0", "#111111"))
+    return c1, (c2 if not _clair(c2) else "#111111")
 NOMS_LONGS = {"ARTISTES": "Artistes Futsal", "MTP": "Montpellier", "NMF": "Nantes", "UJS": "Toulouse",
               "SCP": "Sporting Paris", "GOAL": "Goal FC", "ACASA": "Paris Acasa"}
 
@@ -59,7 +76,7 @@ def stats_equipe(ri, eq, adv):
 
 def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 Futsal", saison="2026-2027",
             date="", goals_db_path=None, journee_num=None, xml_path=None, sortie_html=None, tdj=None,
-            passes_db_path=None):
+            passes_db_path=None, couleurs_club=None):
     """tdj : temps de jeu au format commun (tdj.depuis_appli / tdj.depuis_nacsport), ou None."""
     header, rows = PM.load_raw(raw_path)
     ps, ts, _, _ = PM.compute(raw_path, compo_path)
@@ -140,7 +157,7 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
     tdj_ctx = contexte_tdj(tdj) if tdj else None
 
     res = "VICTOIRE" if A["buts"] > B["buts"] else ("DÉFAITE" if A["buts"] < B["buts"] else "MATCH NUL")
-    c1, c2 = COULEURS.get(club, ("#2F5FD0", "#111111"))
+    c1, c2 = couleurs(club, couleurs_club)
     ctx = dict(club=club, adv=adv, club_long=NOMS_LONGS.get(club, club.title()), adv_long=NOMS_LONGS.get(adv, adv.title()),
                A=A, B=B, joueurs=joueurs, gardiens=gardiens, top=top, resultat=res, c1=c1, c2=c2,
                logo_club=logos.uri(club), logo_adv=logos.uri(adv), journee=journee, competition=competition,
@@ -281,3 +298,23 @@ def donnees_site(ctx, tdj=None, journee_num=None, saison=""):
                joueurs=[tl(j) for j in ctx["joueurs"]], gardiens=[tl(g) for g in ctx["gardiens"]],
                buts_club=ctx.get("buts_club"), buts_adv=ctx.get("buts_adv"), possession=poss, temps_jeu=tj)
     return json.dumps(out, ensure_ascii=False, indent=1)
+
+
+def ajouter_cartes(pdf_club, xml_path, ctx):
+    """Niveau Premium : les cartes de terrain (positions du XML Nacsport) à la suite du rapport club,
+    numérotées après la dernière page du rapport."""
+    import tempfile
+    import pymupdf
+    import cartes
+    doc = pymupdf.open(pdf_club)
+    n = len(doc)
+    tmp = os.path.join(tempfile.mkdtemp(), "cartes.pdf")
+    res = cartes.generer(xml_path, [ctx["club"], ctx["adv"]], tmp, num_depart=n + 1)
+    if res.get("erreurs"):
+        raise ValueError("cartes : " + " ; ".join(res["erreurs"][:5]))
+    doc.insert_pdf(pymupdf.open(tmp))
+    out = pdf_club + ".tmp"
+    doc.save(out)
+    doc.close()
+    os.replace(out, pdf_club)
+    return res
