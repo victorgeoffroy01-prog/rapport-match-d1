@@ -140,3 +140,35 @@ def verifier(pdf_path, ctx, nb_pages_attendu, buts_chrono=None):
             else:
                 alertes.append(f"{nom_eq} : {len(base)} buts dans la base buteurs, {len(chrono)} tags But dans le XML")
     return erreurs, alertes
+
+
+def verifier_derive(pdf_derive, pdf_carre, nb_pages_attendu, nom="story"):
+    """Story 9:16 et post 4:5 : même ctx que le carré vérifié, autre mise en page.
+    Contrôle : nombre de pages, pages vides, texte hors cadre, valeurs interdites, et surtout
+    exactement les mêmes chiffres que le carré (aucun manquant, aucun en trop) et aucun mot absent du carré."""
+    import collections
+    erreurs = []
+    d, c = pymupdf.open(pdf_derive), pymupdf.open(pdf_carre)
+    if len(d) != nb_pages_attendu:
+        erreurs.append(f"{nom} : {len(d)} pages, {nb_pages_attendu} attendues")
+    for i, page in enumerate(d, 1):
+        w, h = page.rect.width, page.rect.height
+        mots = page.get_text("words")
+        if len(mots) < 5:
+            erreurs.append(f"{nom} page {i} : page vide ou presque")
+        dehors = [m[4] for m in mots if m[0] < 0.02 * w or m[2] > 0.98 * w or m[1] < 0.02 * h or m[3] > 0.98 * h]
+        if dehors:
+            erreurs.append(f"{nom} page {i} : texte qui sort du cadre ({' '.join(dehors[:5])})")
+        mauvais = sorted({m[4] for m in mots if INTERDITS.search(m[4])})
+        if mauvais:
+            erreurs.append(f"{nom} page {i} : valeur anormale affichée ({', '.join(mauvais)})")
+    td = collections.Counter(m[4] for p in d for m in p.get_text("words"))
+    tc = collections.Counter(m[4] for p in c for m in p.get_text("words"))
+    chiffre = lambda t: bool(re.search(r"\d", t))
+    plus = {t: n for t, n in (td - tc).items()}
+    moins = {t: n for t, n in (tc - td).items() if chiffre(t)}
+    if plus:
+        erreurs.append(f"{nom} : affiché en plus par rapport au rapport vérifié : {', '.join(list(plus)[:8])}")
+    if moins:
+        erreurs.append(f"{nom} : chiffres du rapport vérifié absents : {', '.join(list(moins)[:8])}")
+    return erreurs

@@ -1,7 +1,4 @@
 """
-COPIE de rapport_stats.py du site D1 (dépôt d1-futsal-2026), utilisée par verification.py pour
-s'assurer que le site saura lire chaque rapport généré. À garder identique à la version du site.
-
 Lecture des chiffres d'un rapport de match PDF (pour l'onglet Analyse du site).
 
 Le site ne recopie pas les pages : il lit les nombres dans le PDF, d'après la position
@@ -287,15 +284,29 @@ def lire(chemin: str) -> dict:
 
 
 def controler(r: dict, buts_fichier: tuple[int, int]) -> tuple[list[str], list[str]]:
-    """(erreurs bloquantes, alertes) : score contre le fichier buts, sommes joueurs contre totaux."""
+    """(erreurs bloquantes, alertes). Règle : aucune erreur publiée, donc toute incohérence bloque.
+    Score contre le fichier buts, sommes joueurs = totaux, tirs, cadrés = tirs subis par les gardiens adverses,
+    arrêts, duels qui s'équilibrent entre les deux équipes, fautes commises = fautes subies adverses."""
     bloquant, alertes = [], []
     c = r["collectif"]
     if c["buts"] != buts_fichier:
         bloquant.append(f"score du rapport {c['buts'][0]}-{c['buts'][1]}, fichier buts {buts_fichier[0]}-{buts_fichier[1]}")
+    # duels : chaque duel a un gagnant et un perdant, donc mêmes duels joués des deux côtés
+    # et gagnés équipe A + gagnés équipe B = duels joués
+    (ga, ja), (gb, jb) = c["duels"]
+    if ja != jb or ga + gb != ja:
+        bloquant.append(f"duels : {ga}/{ja} et {gb}/{jb}, les deux équipes doivent avoir les mêmes duels joués "
+                        "et les gagnés doivent faire le total")
+    # fautes (subies / commises) : les fautes commises par l'un sont les fautes subies par l'autre
+    (sa, ca), (sb, cb) = c["fautes"]
+    if sa != cb or sb != ca:
+        bloquant.append(f"fautes : {sa}/{ca} et {sb}/{cb}, fautes commises d'une équipe ≠ fautes subies de l'autre")
     for k in (0, 1):
         eq = r["equipes"][k]
         if c["cadres"][k] + c["hors_cadre"][k] + c["contres"][k] != c["tirs"][k]:
-            alertes.append(f"{eq} : cadrés + hors cadre + contrés ≠ tirs totaux ({c['tirs'][k]})")
+            bloquant.append(f"{eq} : cadrés + hors cadre + contrés ≠ tirs totaux ({c['tirs'][k]})")
+        if c["buts"][k] > c["cadres"][k]:
+            bloquant.append(f"{eq} : {c['buts'][k]} buts pour {c['cadres'][k]} tirs cadrés")
         for cle, hc, lib in [("tirs", "hc_tirs", "tirs"), ("cadres", "hc_cadres", "tirs cadrés"), ("buts", "hc_buts", "buts"), ("pertes", "hc_pertes", "pertes"), ("recup", "hc_recup", "récupérations"),
                              ("inter", "hc_inter", "interceptions"), ("passes_loupees", "hc_passes_loupees", "passes loupées")]:
             if any(hc not in g for g in r["gardiens"][k]):
@@ -306,11 +317,41 @@ def controler(r: dict, buts_fichier: tuple[int, int]) -> tuple[list[str], list[s
             if cle == "passes_loupees":   # « P.Loupé jeu » des gardiens : on rajoute leurs relances loupées
                 somme += sum(g.get("rel_diff_ko") or 0 for g in r["gardiens"][k] if g.get("pl_jeu"))
             if somme != c[cle][k]:
-                alertes.append(f"{eq} : {lib}, somme des joueurs {somme}, total collectif {c[cle][k]}")
+                bloquant.append(f"{eq} : {lib}, somme des joueurs {somme}, total collectif {c[cle][k]}")
+        for j in r["joueurs"][k]:
+            if (j.get("buts") or 0) > (j.get("cadres") or 0):
+                bloquant.append(f"{eq} / {j['nom']} : {j['buts']} but(s) pour {j['cadres']} tir(s) cadré(s)")
         adverse = sum(g.get("tirs_subis") or 0 for g in r["gardiens"][1 - k])
         if r["gardiens"][1 - k] and adverse != c["cadres"][k]:
-            alertes.append(f"{eq} : {c['cadres'][k]} tirs cadrés, mais {adverse} tirs subis par les gardiens adverses")
+            bloquant.append(f"{eq} : {c['cadres'][k]} tirs cadrés, mais {adverse} tirs subis par les gardiens adverses")
+        bs = sum(g.get("buts_subis") or 0 for g in r["gardiens"][1 - k])
+        if r["gardiens"][1 - k] and bs != c["buts"][k]:
+            bloquant.append(f"{eq} : {c['buts'][k]} buts, mais {bs} buts subis par les gardiens adverses")
         for g in r["gardiens"][k]:
             if None not in (g.get("arrets"), g.get("tirs_subis"), g.get("buts_subis")) and g["arrets"] + g["buts_subis"] != g["tirs_subis"]:
-                alertes.append(f"{g['nom']} : arrêts + buts subis ≠ tirs subis")
+                bloquant.append(f"{g['nom']} : arrêts + buts subis ≠ tirs subis")
     return bloquant, alertes
+
+
+def controler_buteurs(r: dict, buts_match, ids=None) -> list[str]:
+    """Buts de chaque joueur de champ dans le rapport = ses buts dans le fichier buts (hors CSC).
+    Les gardiens n'ont pas de ligne « buts » lisible dans leur carte : leurs buts sont couverts par le score."""
+    from collections import Counter
+    import data
+    out = []
+    for k, club in enumerate(r.get("clubs", [])):
+        if not r["joueurs"][k]:
+            continue                      # rapport « une équipe » : pas de feuille pour l'adversaire
+        gk = [data.slug(g["nom"]) for g in r["gardiens"][k] if g.get("nom")]
+        est_gk = lambda x: any(s and (x == s or str(x).endswith("-" + s)) for s in gk)
+        rap = Counter()
+        for j in r["joueurs"][k]:
+            if j.get("buts"):
+                rap[j.get("id") or j["nom"]] += j["buts"]
+        fich = Counter(b.id_buteur or b.joueur for b in buts_match.itertuples()
+                       if b.club_marque == club and not b.est_csc and not est_gk(b.id_buteur or ""))
+        if rap != fich:
+            diff = [f"{x} : rapport {rap.get(x, 0)}, fichier buts {fich.get(x, 0)}" for x in sorted(set(rap) | set(fich), key=str)
+                    if rap.get(x, 0) != fich.get(x, 0)]
+            out.append(f"{club}, buteurs différents du fichier buts ({' ; '.join(diff)})")
+    return out

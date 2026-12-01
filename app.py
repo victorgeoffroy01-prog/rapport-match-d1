@@ -150,6 +150,9 @@ if generer:
                     render(raw_path, compo_path, dict(match_info), story_pdf, goals_db_path=goals_path,
                            journee_num=journee_in, xml_path=xml_path, tj_path=tj_path, story=True,
                            equipe_analysee=equipe_analysee)
+                    err_v = verification.verifier_derive(story_pdf, output_pdf, ic.get("nb_pages"), "story")
+                    if err_v:
+                        raise ValueError("vérification : " + " ; ".join(err_v))
                     story_zip = story.zip_story(story_pdf, ic.get("legende"))
             except Exception as e:
                 erreur_story = str(e)
@@ -161,6 +164,9 @@ if generer:
                     render(raw_path, compo_path, dict(match_info), post_pdf, goals_db_path=goals_path,
                            journee_num=journee_in, xml_path=xml_path, tj_path=tj_path, post=True,
                            equipe_analysee=equipe_analysee)
+                    err_v = verification.verifier_derive(post_pdf, output_pdf, ic.get("nb_pages"), "post")
+                    if err_v:
+                        raise ValueError("vérification : " + " ; ".join(err_v))
                     post_zip = story.zip_post(post_pdf, ic.get("legende"))
             except Exception as e:
                 erreur_post = str(e)
