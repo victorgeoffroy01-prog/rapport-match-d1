@@ -188,7 +188,7 @@ if generer:
                                              journee_num=journee_in, competition=competition.title(),
                                              xml_path=xml_path, sortie_html=chemin_club.replace(".pdf", ".html"),
                                              tdj=tdj_res, passes_db_path=passes_path)
-                        controles_rc = controles_club.tout(ctx_club, raw_path, xml_path, tdj_res)
+                        controles_rc = controles_club.tout(ctx_club, raw_path, xml_path, tdj_res, compo_path)
                         with open(chemin_club, "rb") as f:
                             club_pdf = f.read()
                         with open(chemin_club.replace(".pdf", ".html"), "rb") as f:
