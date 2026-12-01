@@ -301,6 +301,14 @@ def controler(r: dict, buts_fichier: tuple[int, int]) -> tuple[list[str], list[s
     (sa, ca), (sb, cb) = c["fautes"]
     if sa != cb or sb != ca:
         bloquant.append(f"fautes : {sa}/{ca} et {sb}/{cb}, fautes commises d'une équipe ≠ fautes subies de l'autre")
+    # coups francs = fautes subies, sauf exception : penalty ou jet franc (6e faute et +), avantage laissé,
+    # coup franc indirect sans faute (4 secondes, retour au gardien...). Écart = à vérifier, pas bloquant.
+    if "coups_francs" in c:
+        for k in (0, 1):
+            cf, fs = c["coups_francs"][k], c["fautes"][k][0]
+            if cf != fs:
+                alertes.append(f"{r['equipes'][k]} : {cf} coups francs pour {fs} fautes subies, vérifier l'exception "
+                               "(penalty, jet franc, avantage, coup franc indirect sans faute)")
     for k in (0, 1):
         eq = r["equipes"][k]
         if c["cadres"][k] + c["hors_cadre"][k] + c["contres"][k] != c["tirs"][k]:

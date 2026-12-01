@@ -113,7 +113,7 @@ def verifier(pdf_path, ctx, nb_pages_attendu, buts_chrono=None):
     # 4. règles de cohérence du site (bloquantes chez lui)
     bloquant, al = L.controler(r, (int(ctx["score_a"]), int(ctx["score_b"])))
     erreurs += [f"contrôle du site : {b}" for b in bloquant]
-    erreurs += [f"contrôle du site : {a}" for a in al]
+    alertes += [f"contrôle du site : {a}" for a in al]
 
     # 4 bis. duels : chaque duel compte pour les deux équipes, les totaux doivent être égaux
     da, db = attendu.get("duels", (None, None))
