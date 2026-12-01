@@ -11,8 +11,8 @@ import importlib
 import streamlit as st
 # Recharge les modules du générateur à chaque exécution : après un push, Streamlit peut garder
 # l'ancienne version en mémoire (erreur « unexpected keyword argument ») tant qu'on ne fait pas Reboot.
-import nacsport_xml, logos, cartes, temps_jeu, tdj, possession, pages_match, lecture_site, verification, parse_match, export_site, render_report, story, rapport_club
-for _m in (nacsport_xml, logos, cartes, temps_jeu, tdj, possession, pages_match, lecture_site, verification, parse_match, export_site,
+import nacsport_xml, logos, cartes, temps_jeu, tdj, controles_club, possession, pages_match, lecture_site, verification, parse_match, export_site, render_report, story, rapport_club
+for _m in (nacsport_xml, logos, cartes, temps_jeu, tdj, controles_club, possession, pages_match, lecture_site, verification, parse_match, export_site,
            render_report, story, rapport_club):
     importlib.reload(_m)
 from parse_match import CompoError
@@ -165,7 +165,7 @@ if generer:
             except Exception as e:
                 erreur_post = str(e)
             # Rapport club (A4, aux couleurs du club) : seulement en analyse d'une équipe
-            club_pdf, club_html, erreur_club = None, None, None
+            club_pdf, club_html, erreur_club, controles_rc = None, None, None, []
             tdj_res, erreur_tdj = None, None
             if equipe_analysee and source_tdj != "Aucun":
                 try:
@@ -183,11 +183,12 @@ if generer:
                 try:
                     with st.spinner("Rapport club en cours..."):
                         chemin_club = os.path.join(tmp, "rapport_club.pdf")
-                        rapport_club.generer(raw_path, compo_path, equipe_analysee, chemin_club,
+                        ctx_club = rapport_club.generer(raw_path, compo_path, equipe_analysee, chemin_club,
                                              saison=saison.replace("Saison ", ""), goals_db_path=goals_path,
                                              journee_num=journee_in, competition=competition.title(),
                                              xml_path=xml_path, sortie_html=chemin_club.replace(".pdf", ".html"),
                                              tdj=tdj_res, passes_db_path=passes_path)
+                        controles_rc = controles_club.tout(ctx_club, raw_path, xml_path, tdj_res)
                         with open(chemin_club, "rb") as f:
                             club_pdf = f.read()
                         with open(chemin_club.replace(".pdf", ".html"), "rb") as f:
@@ -196,7 +197,7 @@ if generer:
                     erreur_club = str(e)
             # Gardé en mémoire : les boutons de téléchargement restent après un clic
             st.session_state["resultat"] = dict(story=story_zip, erreur_story=erreur_story,
-                club=club_pdf, club_html=club_html, erreur_club=erreur_club, tdj=tdj_res, erreur_tdj=erreur_tdj, club_nom=f"Rapport_club_{equipe_analysee}.pdf",
+                club=club_pdf, club_html=club_html, erreur_club=erreur_club, controles_rc=controles_rc, tdj=tdj_res, erreur_tdj=erreur_tdj, club_nom=f"Rapport_club_{equipe_analysee}.pdf",
                 post=post_zip, erreur_post=erreur_post,
                 pdf=pdf_bytes, nom=nom_fichier(match_info), zip=zip_bytes, alertes=alertes, cartes=ic,
                 json=ic.get("json_site"),
@@ -271,6 +272,15 @@ if res:
                     st.dataframe(a_corriger, hide_index=True, use_container_width=True)
             st.download_button("Télécharger le temps de jeu (CSV, format commun)", data=tdj.csv(T).encode("utf-8"),
                                file_name=f"TDJ_{T['equipe']}_{T['source']}.csv", mime="text/csv")
+    if res.get("club") is not None and "controles_rc" in res:
+        cc = res["controles_rc"]
+        corr = [c for c in cc if c.startswith("À corriger")]
+        if corr:
+            st.error("Rapport club, à corriger avant envoi :\n\n" + "\n".join(f"- {c}" for c in corr))
+        if len(cc) > len(corr):
+            st.warning("Rapport club, à vérifier dans Nacsport :\n\n" + "\n".join(f"- {c}" for c in cc if c not in corr))
+        if not cc:
+            st.success("Rapport club : tous les contrôles sont bons.")
     if res.get("erreur_club"):
         st.error(f"Rapport club non créé : {res['erreur_club']}")
     if res.get("club"):
