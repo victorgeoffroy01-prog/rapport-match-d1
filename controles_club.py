@@ -147,6 +147,60 @@ def temps_de_jeu(tdj):
     return out
 
 
+TIRS = ("Tir Cadre", "Tir Cadré", "Tir HC", "Tir Contre", "Tir Contré", "Poteau")
+# paires comptées deux fois si taguées sur la même action :
+# pertes = Perte + Ballon rendu + Récup adverse ; passes loupées = PL + Interception adverse
+DOUBLES = [("Perte de balle", "Recuperation", "pertes de balle"), ("Ballon Rendu", "Recuperation", "pertes de balle"),
+           ("Passe Loupee", "Interception", "passes loupées")]
+ACTIONS = ("BUT", "TIR", "POTEAU", "PERTE", "BALLON RENDU", "PASSE", "RECUPERATION", "INTERCEPTION", "DUEL",
+           "FAUTE", "RELANCE", "CORNER", "COUP FRANC")
+
+
+def doubles_comptes(xml_path, equipes):
+    """Une même action taguée deux fois, ou dans deux catégories qui s'additionnent dans la même stat."""
+    inst = P._instances(xml_path)
+    out = []
+    par = lambda cat, eq: [i for i in inst if _n(i["code"]) == _n(cat + " " + eq)]
+    for eq in equipes:
+        adv = next(e for e in equipes if e != eq)
+        # tir tagué « But » + tag But : le but est compté deux fois dans les tirs cadrés
+        buts = par("But", eq)
+        for i in inst:
+            c = _n(i["code"])
+            if any(c == _n(t + " " + eq) for t in TIRS) and any(_n(l[0]) == _n("But " + eq) for l in i["labels"]):
+                if any(abs(b["t"] - i["t"]) < 15 for b in buts):
+                    out.append(f"À corriger : {i['code'].strip()} à {_vid(i['t'])} (vidéo) porte le descripteur « But {eq} » "
+                               f"et un tag But {eq} existe : ce but est compté deux fois dans les tirs ({eq} a un tir "
+                               "cadré de trop, et le gardien adverse un arrêt de trop)")
+        for a, b, stat in DOUBLES:
+            for x in par(a, eq):
+                y = next((y for y in par(b, adv) if abs(y["t"] - x["t"]) <= 2), None)
+                if y:
+                    out.append(f"À vérifier : {a} {eq} et {b} {adv} à {_vid(x['t'])} (vidéo) : si c'est la même action, "
+                               f"elle compte deux fois dans les {stat} de {eq}")
+    # même tag d'action deux fois en moins d'une seconde (double clic)
+    vus = {}
+    for i in sorted(inst, key=lambda i: i["t"]):
+        c = _n(i["code"])
+        if not c.startswith(ACTIONS):
+            continue
+        k = (c, tuple(sorted(_n(l[0]) for l in i["labels"])))
+        if k in vus and i["t"] - vus[k] < 1:
+            out.append(f"À corriger : « {i['code'].strip()} » tagué deux fois à {_vid(i['t'])} (vidéo, double clic ?)")
+        vus[k] = i["t"]
+    return out
+
+
+def gardiens(ps, club):
+    """Arrêts = tirs cadrés subis - buts subis, pour chaque gardien du club."""
+    out = []
+    for s in ps.values():
+        if s["equipe"] == club and s["gardien"] and s["arrets"] != s["tirs_cadres_subis"] - s["buts_subis"]:
+            out.append(f"À corriger : {s['nom']} {s['arrets']} arrêts mais {s['tirs_cadres_subis']} tirs subis "
+                       f"et {s['buts_subis']} buts")
+    return out
+
+
 def tout(ctx, raw_path, xml_path=None, tdj=None):
     """Lance tous les contrôles sur le contexte du rapport club. Renvoie la liste triée (À corriger d'abord)."""
     club, adv, A, B = ctx["club"], ctx["adv"], ctx["A"], ctx["B"]
@@ -155,7 +209,7 @@ def tout(ctx, raw_path, xml_path=None, tdj=None):
     out += passes(A, B, club, adv, ctx.get("buts_club"), ctx.get("buts_adv"))
     out += sommes_feuille(raw_path, eqs)
     if xml_path:
-        out += feuille_vs_xml(raw_path, xml_path, eqs) + coups_francs(xml_path, eqs)
+        out += feuille_vs_xml(raw_path, xml_path, eqs) + coups_francs(xml_path, eqs) + doubles_comptes(xml_path, eqs)
     out += possession(ctx.get("poss")) + temps_de_jeu(tdj)
     vus = []
     for o in out:

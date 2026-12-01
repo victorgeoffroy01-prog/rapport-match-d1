@@ -283,12 +283,15 @@ if res:
             st.success("Rapport club : tous les contrôles sont bons.")
     if res.get("erreur_club"):
         st.error(f"Rapport club non créé : {res['erreur_club']}")
+    bloque = bool([c for c in res.get("controles_rc", []) if c.startswith("À corriger")]) and not st.checkbox(
+        "Les erreurs « À corriger » du rapport club sont corrigées dans Nacsport ou vérifiées : débloquer le rapport club")
     if res.get("club"):
-        st.download_button("Télécharger le rapport club (PDF A4)", data=res["club"],
+        st.download_button("Télécharger le rapport club (PDF A4)", data=res["club"], disabled=bloque,
                            file_name=res.get("club_nom") or "rapport_club.pdf", mime="application/pdf")
     if res.get("club_html"):
         # à ouvrir dans Chrome : on clique sur un texte pour le changer, puis « Enregistrer en PDF »
         st.download_button("Télécharger le rapport club modifiable (à ouvrir dans Chrome)", data=res["club_html"],
+                           disabled=bloque,
                            file_name=(res.get("club_nom") or "rapport_club.pdf").replace(".pdf", "_modifiable.html"),
                            mime="text/html")
     # même rapport en images 1080 x 1920 pour les stories Instagram (une image par page)
