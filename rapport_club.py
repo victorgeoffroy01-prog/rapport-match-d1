@@ -152,11 +152,12 @@ def contexte_tdj(tdj):
     """Lignes de la page temps de jeu : triées par total, barres sur 40 min. Même rendu pour les deux sources."""
     import tdj as T
     lignes = []
+    dx = tdj["source"] == "Nacsport"   # valeurs calculées : dixièmes affichés, aucun arrondi
     for j in sorted(tdj["joueurs"], key=lambda j: -j["total"]):
         if j["total"] <= 0:
             continue
         lignes.append(dict(num=j["num"], nom=j["nom"], gardien=j["gardien"], entrees=j.get("entrees") or "–",
-                           t1=T.mmss(j["mt1"]), t2=T.mmss(j["mt2"]), tt=T.mmss(j["total"]),
+                           t1=T.mmss(j["mt1"], dx), t2=T.mmss(j["mt2"], dx), tt=T.mmss(j["total"], dx),
                            p1=round(j["mt1"] / 24, 2), p2=round(j["mt2"] / 24, 2)))
     pp = ""
     c = tdj.get("controles") or {}

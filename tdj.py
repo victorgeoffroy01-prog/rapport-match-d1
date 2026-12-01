@@ -32,8 +32,12 @@ class TdjError(Exception):
     """Source de temps de jeu inutilisable."""
 
 
-def mmss(s):
-    s = int(round(s))
+def mmss(s, dixiemes=False):
+    """Affichage mm:ss sans arrondi (tronqué). dixiemes=True : mm:ss,d pour garder la précision du calcul."""
+    if dixiemes:
+        d = int(s * 10)
+        return f"{d // 600}:{d // 10 % 60:02d},{d % 10}"
+    s = int(s)
     return f"{s // 60}:{s % 60:02d}"
 
 
@@ -249,8 +253,8 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
 
     joueurs = []
     for c, r in res.items():
-        mt1, mt2 = round(r.get(1, 0)), round(r.get(2, 0))
-        tot = round(r.get(1, 0) + r.get(2, 0))   # total arrondi une seule fois
+        mt1, mt2 = r.get(1, 0), r.get(2, 0)   # secondes exactes, sans arrondi
+        tot = mt1 + mt2
         es = []
         for mt in (1, 2):
             for p, q in r.get(f"iv{mt}", []):
@@ -288,9 +292,13 @@ def tableau(tdj):
 
 
 def csv(tdj):
-    tete = ["Joueur", "Numéro", "TDJ MT1", "TDJ MT2", "TDJ total", "Source", "Précision", "Entrées-sorties (min)"]
+    tete = ["Joueur", "Numéro", "TDJ MT1", "TDJ MT2", "TDJ total", "MT1 (s)", "MT2 (s)", "Total (s)", "Source",
+            "Précision", "Entrées-sorties (min)"]
     lignes = [";".join(tete)]
+    exact = {j["nom"]: j for j in tdj["joueurs"]}
     for r in tableau(tdj):
-        lignes.append(";".join(str(r[k]) for k in ("joueur", "numero", "mt1", "mt2", "total", "source", "precision",
-                                                    "entrees_sorties")))
+        j = exact[r["joueur"]]
+        sec = [f"{j[k]:.2f}".replace(".", ",") for k in ("mt1", "mt2", "total")]   # virgule : LibreOffice FR
+        lignes.append(";".join([str(r[k]) for k in ("joueur", "numero", "mt1", "mt2", "total")] + sec +
+                               [str(r[k]) for k in ("source", "precision", "entrees_sorties")]))
     return "﻿" + "\n".join(lignes)   # BOM : accents lisibles dans LibreOffice / Excel
