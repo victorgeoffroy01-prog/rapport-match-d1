@@ -281,31 +281,40 @@ def controler(df):
 INSTA = "@victorfutsalpro"   # compte Instagram, en bas à gauche de chaque page
 
 
+# En-tête et pied des pages graphiques : mêmes positions, tailles et traits que les pages HTML du rapport
+# (mesurés sur le PDF WeasyPrint), pour que toutes les pages d'un rapport aient le même cadre.
+# Valeurs en mm : haut = depuis le haut de la page, bas = depuis le bas.
+GEO = {
+    "carre": dict(kick=(11.8, 12.0), regle=(19.36, 1.06), titre=(23.7, 22.5), pied=(17.63, 1.06), insta=(13.1, 9.8), num=(13.9, 12.0)),
+    "post": dict(kick=(13.0, 13.5), regle=(21.78, 1.06), titre=(27.8, 27.0), pied=(18.37, 1.06), insta=(13.8, 11.2), num=(14.7, 13.5)),
+    "story": dict(kick=(15.8, 16.5), regle=(26.64, 1.32), titre=(34.2, 34.5), pied=(22.95, 1.06), insta=(17.1, 13.5), num=(18.2, 16.5)),
+}
+MM = 1 / 25.4
+
+
 def cadre_page(fig, kicker, titre, num):
     fig.patch.set_facecolor(CREME)
-    if STORY:
-        m = 0.2 / haut_in()          # marge du cadre : 0,2 pouce comme sur la largeur
-        fig.add_artist(FancyBboxPatch((0.025, m), 0.95, 1 - 2 * m, boxstyle="round,pad=0,rounding_size=0.025",
-                                      mutation_aspect=LARG_IN / haut_in(), transform=fig.transFigure, fc=CREME,
-                                      ec=ENCRE, lw=2.2, zorder=-10))
-        fig.text(0.07, yt(0.72), kicker.upper(), fontproperties=POPB, fontsize=13, color=ROUGE_KICKER)
-        fig.add_artist(Line2D([0.07, 0.93], [yt(0.82), yt(0.82)], transform=fig.transFigure, c=ENCRE, lw=1.6))
-        fig.text(0.07, yt(1.45), titre, fontproperties=PLAY, fontsize=32, color=ENCRE)
-        fig.add_artist(Line2D([0.07, 0.93], [yb(0.62), yb(0.62)], transform=fig.transFigure, c="#E2DECF", lw=1.2))
-        fig.text(0.93, yb(0.36), f"{num:02d}", fontproperties=POPB, fontsize=13, ha="right", color=ENCRE)
-        fig.text(0.07, yb(0.36), INSTA, fontproperties=POPB, fontsize=13, color=ENCRE)
-        return
-    # positions en pouces depuis le haut / le bas : identiques en carré, justes aussi en 4:5
-    m = 0.025 * LARG_IN / haut_in()
+    g = GEO["story" if STORY else ("post" if POST else "carre")]
+    H = haut_in()
+    # cadre noir : 5 mm du bord, coins arrondis 5 mm, trait 2,2 pt (comme .card::before)
+    m = 5 * MM / H
     fig.add_artist(FancyBboxPatch((0.025, m), 0.95, 1 - 2 * m, boxstyle="round,pad=0,rounding_size=0.025",
-                                  mutation_aspect=LARG_IN / haut_in(), transform=fig.transFigure, fc=CREME,
+                                  mutation_aspect=LARG_IN / H, transform=fig.transFigure, fc=CREME,
                                   ec=ENCRE, lw=2.2, zorder=-10))
-    fig.text(0.07, yt(0.085 * LARG_IN), kicker.upper(), fontproperties=POPB, fontsize=9, color=ROUGE_KICKER)
-    fig.add_artist(Line2D([0.07, 0.93], [yt(0.095 * LARG_IN)] * 2, transform=fig.transFigure, c=ENCRE, lw=1.2))
-    fig.text(0.07, yt(0.14 * LARG_IN), titre, fontproperties=PLAY, fontsize=21, color=ENCRE)
-    fig.add_artist(Line2D([0.07, 0.93], [yb(0.07 * LARG_IN)] * 2, transform=fig.transFigure, c="#E2DECF", lw=1))
-    fig.text(0.93, yb(0.045 * LARG_IN), f"{num:02d}", fontproperties=POPB, fontsize=9, ha="right", color=ENCRE)
-    fig.text(0.07, yb(0.045 * LARG_IN), INSTA, fontproperties=POPB, fontsize=9, color=ENCRE)
+    haut = lambda mm: 1 - mm * MM / H
+    bas = lambda mm: mm * MM / H
+    pt = lambda mm: mm / 25.4 * 72              # épaisseur d'un trait en points
+    x0, x1 = 13 / 200, 187 / 200                 # marges du contenu (13 mm)
+    fig.text(x0, haut(g["kick"][0]), kicker.upper(), fontproperties=POPB, fontsize=g["kick"][1], color=ROUGE_KICKER, va="top")
+    y, e = g["regle"]
+    fig.add_artist(Line2D([x0, x1], [haut(y + e / 2)] * 2, transform=fig.transFigure, c=ENCRE, lw=pt(e), solid_capstyle="butt"))
+    fig.text(x0, haut(g["titre"][0]), titre, fontproperties=PLAY, fontsize=g["titre"][1], color=ENCRE, va="top")
+    y, e = g["pied"]
+    fig.add_artist(Line2D([11 / 200, 189 / 200], [bas(y - e / 2)] * 2, transform=fig.transFigure, c=ENCRE, lw=pt(e),
+                          solid_capstyle="butt"))
+    fig.text(11 / 200, bas(g["insta"][0]), INSTA, fontproperties=POPB, fontsize=g["insta"][1], color=ENCRE, va="top")
+    fig.text(189 / 200, bas(g["num"][0]), f"{num:02d}", fontproperties=POPB, fontsize=g["num"][1], color=ENCRE,
+             ha="right", va="top")
 
 
 def legende(fig, fam, x, y, col=ENCRE, largeur=0.86, fs=9):

@@ -378,7 +378,7 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     with open("rendered_preview.html", "w", encoding="utf-8") as f:
         f.write(html_out)
 
-    HTML(string=html_out, base_url=".").write_pdf(output_pdf)
+    HTML(string=html_out, base_url=os.path.dirname(os.path.abspath(__file__))).write_pdf(output_pdf)
 
     if infos_cartes["pdf_tj"]:
         inserer_pages(output_pdf, infos_cartes["pdf_tj"], apres=apres_tj)
