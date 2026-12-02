@@ -202,7 +202,8 @@ NOM_AFFICHE = {"MTP": "MONTPELLIER", "NMF": "NANTES", "UJS": "TOULOUSE", "SCP": 
 
 
 def render(raw_path, compo_path, match_info, output_pdf, goals_db_path=None, journee_num=None,
-           xml_path=None, dossier_png=None, tj_path=None, story=False, post=False, equipe_analysee=None):
+           xml_path=None, dossier_png=None, tj_path=None, story=False, post=False, equipe_analysee=None,
+           sections=None):
     """
     match_info attend les clés éditoriales manuelles :
     saison, journee (texte affiché), hook_text, verdict_html, factor_1 {titre, texte},
@@ -210,19 +211,21 @@ def render(raw_path, compo_path, match_info, output_pdf, goals_db_path=None, jou
     Si goals_db_path + journee_num sont fournis, buteurs_a/buteurs_b (minute + origine réelles)
     sont chargés depuis la base ; sinon match_info doit fournir buteurs_a/buteurs_b à la main.
     """
+    # sections : contenu coché dans l'appli (None = tout). Clés : couverture, collectif, feuilles, gardiens,
+    #            temps_jeu, cartes, analyse. Les pages retirées disparaissent et la numérotation se resserre.
     # story=True : même rapport au format story Instagram 9:16 (pas de json ni de vérification site)
     # post=True : post Instagram 4:5 (1080 x 1350), mise en page du carré allongée et agrandie
     cartes.STORY, cartes.POST = story, post and not story
     try:
         return _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee_num,
                        xml_path, None if (story or post) else dossier_png, tj_path, story, post and not story,
-                       equipe_analysee)
+                       equipe_analysee, sections)
     finally:
         cartes.STORY = cartes.POST = False
 
 
 def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee_num,
-            xml_path, dossier_png, tj_path, story, post=False, equipe_analysee=None):
+            xml_path, dossier_png, tj_path, story, post=False, equipe_analysee=None, sections=None):
     player_stats, team_stats, gv, pp = compute(raw_path, compo_path)
     teams = list(team_stats.keys())
     # Analyse d'une seule équipe : l'adversaire n'a pas de colonnes joueurs, ses stats collectives
@@ -308,23 +311,37 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
                 raise temps_jeu.TempsJeuError(f"le temps de jeu est celui de {tj['equipe']}, pas de l'équipe "
                                               f"analysée ({equipe_analysee})")
             apres_tj = 3 if (seule or tj["equipe"] == team_a) else 4   # page 03 = équipe A, 04 = équipe B
-            couleur = cartes.COUL_EQ[sorted([team_a, team_b], key=lambda e: e.upper() != "FRANCE").index(tj["equipe"])]
-            infos_cartes["pdf_tj"] = os.path.join(tempfile.mkdtemp(), "temps_jeu.pdf")
-            with PdfPages(infos_cartes["pdf_tj"]) as pp_:
-                temps_jeu.page(pp_, apres_tj + 1, tj, couleur)
+            couleur_tj = cartes.COUL_EQ[sorted([team_a, team_b], key=lambda e: e.upper() != "FRANCE").index(tj["equipe"])]
             infos_cartes["alertes_tags"] += tj["alertes"]
         except temps_jeu.TempsJeuError as e:
             infos_cartes["erreur_tj"] = str(e)
             tj = None
-    decal = 1 if apres_tj else 0
-    base = PAGES_AVANT_CARTES - (1 if seule else 0)      # une seule feuille de stats en analyse 1 équipe
-    context["num_a"] = "03"
-    context["num_b"] = "03" if seule else f"{4 + (decal if apres_tj == 3 else 0):02d}"
-    context["num_gk"] = f"{base + decal:02d}"
-    avant_cartes = base + decal
+    # pages du rapport dans l'ordre, selon ce qui est coché ; numéros 01, 02... sans trou
+    inc = lambda k: sections is None or k in sections
+    if not inc("temps_jeu"):
+        apres_tj = None
+    ordre = [k for k, ok in (("cov", inc("couverture")), ("col", inc("collectif")),
+                             ("fa", inc("feuilles") and seule != "b")) if ok]
+    if apres_tj == 3:
+        ordre.append("tj")
+    if inc("feuilles") and seule != "a":
+        ordre.append("fb")
+    if apres_tj == 4:
+        ordre.append("tj")
+    if inc("gardiens"):
+        ordre.append("gk")
+    num = {k: f"{i + 1:02d}" for i, k in enumerate(ordre)}
+    context.update(num_cov=num.get("cov"), num_col=num.get("col"), num_a=num.get("fa"), num_b=num.get("fb"),
+                   num_gk=num.get("gk"))
+    if apres_tj and tj:
+        infos_cartes["pdf_tj"] = os.path.join(tempfile.mkdtemp(), "temps_jeu.pdf")
+        with PdfPages(infos_cartes["pdf_tj"]) as pp_:
+            temps_jeu.page(pp_, int(num["tj"]), tj, couleur_tj)
+        apres_tj = ordre.index("tj")                      # pages du gabarit avant le temps de jeu
+    avant_cartes = len(ordre)
 
     # Cartes de terrain (optionnel), numérotées à la suite de la page gardiens
-    if xml_path:
+    if xml_path and inc("cartes"):
         try:
             pdf_cartes = os.path.join(tempfile.mkdtemp(), "cartes.pdf")
             infos_cartes.update(cartes.generer(xml_path, [team_a, team_b], pdf_cartes,
@@ -334,7 +351,7 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
         except XmlError as e:
             infos_cartes["erreur_xml"] = str(e)
     # Pages d'analyse (joueurs sur le terrain aux buts, entrées dans la moitié adverse, momentum)
-    if xml_path and infos_cartes["pdf"]:
+    if xml_path and infos_cartes["pdf"] and inc("analyse"):
         pdf_extras = os.path.join(tempfile.mkdtemp(), "analyse.pdf")
         with PdfPages(pdf_extras) as pp_:
             n, al, inf, _, buts_chrono = pages_match.generer(xml_path, [team_a, team_b], pp_,
@@ -376,7 +393,7 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     for a in alertes:
         print("⚠", a)
     infos_cartes["legende"] = legende_insta(context, buteurs_a, buteurs_b,
-                                            base + decal + infos_cartes["pages"] + infos_cartes["pages_extras"])
+                                            avant_cartes + infos_cartes["pages"] + infos_cartes["pages_extras"])
     if story or post:
         return output_pdf, alertes, infos_cartes
 
@@ -391,7 +408,7 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
         infos_cartes["json_site"], infos_cartes["erreur_json"] = None, str(e)
 
     # Vérification finale du PDF assemblé (relu comme par un lecteur et par le site D1)
-    nb_pages = base + decal + infos_cartes["pages"] + infos_cartes["pages_extras"]
+    nb_pages = avant_cartes + infos_cartes["pages"] + infos_cartes["pages_extras"]
     infos_cartes["verif_erreurs"], infos_cartes["verif_alertes"] = verification.verifier(
         output_pdf, context, nb_pages, buts_chrono)
     infos_cartes["nb_pages"] = nb_pages

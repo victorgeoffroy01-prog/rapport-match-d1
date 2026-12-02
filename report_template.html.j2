@@ -278,6 +278,7 @@
 
 
 <!-- PAGE 1 : COVER -->
+{% if num_cov %}
 <div class="card">
   <div class="kicker">RAPPORT DE MATCH - {{ journee | upper }} - {{ competition | upper }}</div>
   <hr class="rule">
@@ -316,10 +317,12 @@
     </div>
   </div>
   <div class="byline">fait par Victor GEOFFROY</div>
-  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> · Un match de futsal raconté par la donnée</span><span class="pg">01</span></div>
+  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> · Un match de futsal raconté par la donnée</span><span class="pg">{{ num_cov }}</span></div>
 </div>
+{% endif %}
 
 <!-- PAGE 2 : STATS COLLECTIVES -->
+{% if num_col %}
 <div class="card">
   <div class="kicker">STATISTIQUES COLLECTIVES</div>
   <hr class="rule">
@@ -333,11 +336,12 @@
     {% endfor %}
     {% endfor %}
   </table>
-  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> · Toutes les stats collectives</span><span class="pg">02</span></div>
+  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> · Toutes les stats collectives</span><span class="pg">{{ num_col }}</span></div>
 </div>
+{% endif %}
 
 <!-- PAGE 3 : JOUEURS ÉQUIPE A -->
-{% if seule != 'b' %}
+{% if num_a %}
 <div class="card">
   <div class="kicker">STATISTIQUES INDIVIDUELLES</div>
   <hr class="rule">
@@ -360,7 +364,7 @@
 
 {% endif %}
 <!-- PAGE 4 : JOUEURS ÉQUIPE B -->
-{% if seule != 'a' %}
+{% if num_b %}
 <div class="card">
   <div class="kicker">STATISTIQUES INDIVIDUELLES</div>
   <hr class="rule">
@@ -382,6 +386,7 @@
 </div>
 {% endif %}
 <!-- PAGE 5 : GARDIENS -->
+{% if num_gk %}
 <div class="card{% if gardiens_a|length > 1 or gardiens_b|length > 1 %} gk-compact{% endif %}">
   <div class="kicker">STATISTIQUES INDIVIDUELLES</div>
   <hr class="rule">
@@ -453,6 +458,7 @@
   {% endif %}
   <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> · Les gardiens</span><span class="pg">{{ num_gk }}</span></div>
 </div>
+{% endif %}
 
 </div>
 

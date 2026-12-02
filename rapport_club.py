@@ -76,7 +76,7 @@ def stats_equipe(ri, eq, adv):
 
 def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 Futsal", saison="2026-2027",
             date="", goals_db_path=None, journee_num=None, xml_path=None, sortie_html=None, tdj=None,
-            passes_db_path=None, couleurs_club=None):
+            passes_db_path=None, couleurs_club=None, sections=None):
     """tdj : temps de jeu au format commun (tdj.depuis_appli / tdj.depuis_nacsport), ou None."""
     header, rows = PM.load_raw(raw_path)
     ps, ts, _, _ = PM.compute(raw_path, compo_path)
@@ -164,7 +164,9 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
                saison=saison, date=date, buts_club=buts_club, buts_adv=buts_adv, origines=origines,
                origines_adv=origines_adv, poss=poss, tdj=tdj_ctx)
     with open(GABARIT, encoding="utf-8") as f:
-        html = jinja2.Template(f.read()).render(**ctx)
+        # sections cochées dans l'appli (None = tout) : couverture, essentiel, buts, tirs_duels, possession,
+        # temps_jeu, joueurs. Les pages retirées disparaissent, la numérotation se resserre.
+        html = jinja2.Template(f.read()).render(**ctx, vois=lambda k: sections is None or k in sections)
     HTML(string=html, base_url=ICI).write_pdf(sortie_pdf)
     if sortie_html:
         with open(sortie_html, "w", encoding="utf-8") as f:

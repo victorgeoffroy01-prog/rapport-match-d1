@@ -158,6 +158,7 @@
 </style></head>
 <body>
 <!-- 1. COUVERTURE -->
+{% if vois('couverture') %}
 <div class="page cover">
   <div class="bande"></div>
   <div class="kick">Rapport de match {{ competition }}{% if journee %} - {{ journee }}{% endif %}</div>
@@ -178,15 +179,18 @@
   {% endif %}
   <div class="bas"><span><b>@victorfutsalpro</b><span style="margin-left:16px">{{ club_long }}</span><span style="margin-left:16px">Saison {{ saison }}</span>{% if date %}<span style="margin-left:16px">{{ date }}</span>{% endif %}</span><span>Analyse vidéo et data par Victor Geoffroy</span></div>
 </div>
+{% endif %}
 
 {%- macro entete(titre, accent, sous) -%}
 <div class="top"><span class="club">{% if logo_club %}<img src="{{ logo_club }}">{% endif %}{{ club_long }}, rapport de match</span><span>{{ club }} {{ A.buts }}-{{ B.buts }} {{ adv }}{% if journee %}<span style="margin-left:14px">{{ journee }}</span>{% endif %}</span></div>
 <div class="h1">{{ titre }} <span>{{ accent }}</span></div>
 <div class="sub">{{ sous }}</div>
 {%- endmacro -%}
+{%- set ns = namespace(p=1 if vois('couverture') else 0) -%}
 {%- macro pied(n) -%}<div class="foot"><span><b>@victorfutsalpro</b><span style="margin-left:14px">{{ club_long }}</span><span style="margin-left:14px">Analyse Victor Geoffroy</span></span><span>{{ '%02d'|format(n) }}</span></div>{%- endmacro -%}
 
 <!-- 2. L'ESSENTIEL -->
+{% if vois('essentiel') %}
 <div class="page">
   {{ entete("L'essentiel", "du match", "Les chiffres clés de " ~ club_long ~ ", comparés à " ~ adv_long ~ ".") }}
   <div class="tiles">
@@ -217,11 +221,13 @@
       <td class="vb">{{ b }}</td></tr>
   {% endfor %}
   </table>
-  {{ pied(2) }}
+  {% set ns.p = ns.p + 1 %}{{ pied(ns.p) }}
 </div>
+{% endif %}
 
 <!-- 3. LES BUTS -->
 {% if buts_club or buts_adv %}
+{% if vois('buts') %}
 <div class="page">
   {{ entete("Les buts", "", "Minute, buteur et origine de chaque but, d'après la base buteurs.") }}
   <div class="h2">Buts marqués par {{ club_long }} ({{ buts_club|length }})</div>
@@ -236,12 +242,14 @@
   {% endfor %}</div>
   <div class="ori-l">{% for o, n in origines_adv.items() %}<span><b>{{ n }}</b>{{ o }}</span>{% endfor %}</div>
   {% else %}<div class="vide">Aucun but encaissé.</div>{% endif %}
-  {{ pied(3) }}
+  {% set ns.p = ns.p + 1 %}{{ pied(ns.p) }}
 </div>
+{% endif %}
 {% endif %}
 {% set dec = 1 if (buts_club or buts_adv) else 0 %}
 
 <!-- 3. TIRS, DUELS, POSSESSIONS -->
+{% if vois('tirs_duels') %}
 <div class="page">
   {{ entete("Tirs, duels", "et possessions", "Comment chaque équipe a attaqué, et ce que ça a donné.") }}
   <div class="h2">Répartition des tirs</div>
@@ -289,11 +297,13 @@
     {% endfor %}
     <tr><td>Total</td><td class="a">{{ A.possessions }}</td><td class="b">{{ B.possessions }}</td><td></td></tr>
   </table>
-  {{ pied(3 + dec) }}
+  {% set ns.p = ns.p + 1 %}{{ pied(ns.p) }}
 </div>
+{% endif %}
 
 <!-- 3b. POSSESSION (avec le XML) -->
 {% if poss %}
+{% if vois('possession') %}
 <div class="page">
   {{ entete("Temps avec", "le ballon", "Qui a eu le ballon, et combien de temps. Le temps où le chrono est arrêté (ballon sorti) n'est pas compté.") }}
   <div class="pz-noms"><span class="a"><img src="{{ logo_club }}">{{ club_long }}</span><span class="b">{{ adv_long }}<img src="{{ logo_adv }}"></span></div>
@@ -310,13 +320,15 @@
   <div class="stack" style="height:18px"><div style="width:{{ x }}%; background:var(--c1)"></div><div style="width:{{ y }}%; background:#8C8C8C"></div></div>
   {% endfor %}
   <div class="pz-note">Temps de jeu effectif : {{ poss.effectif }} min. Une possession va du premier tag (attaque, transition, touche, corner, coup franc) à la perte du ballon ou à l'arrêt du jeu.</div>
-  {{ pied(4 + dec) }}
+  {% set ns.p = ns.p + 1 %}{{ pied(ns.p) }}
 </div>
+{% endif %}
 {% endif %}
 {% set dec = dec + (1 if poss else 0) %}
 
 <!-- 3c. TEMPS DE JEU (appli EDF ou Nacsport) -->
 {% if tdj %}
+{% if vois('temps_jeu') %}
 <div class="page">
   {{ entete("Temps", "de jeu", "Temps de jeu effectif de chaque joueur de " ~ club_long ~ ", chrono arrêté.") }}
   <table class="tdj">
@@ -329,12 +341,14 @@
   </table>
   <div class="tdj-pied"><span><b>Source {{ tdj.source }}.</b> {{ tdj.precision|capitalize }}.{% if tdj.pp %} Power play : {{ tdj.pp }}.{% endif %}</span>
     <span>Barre pleine 1re MT, barre claire 2e MT, sur 40 min.</span></div>
-  {{ pied(4 + dec) }}
+  {% set ns.p = ns.p + 1 %}{{ pied(ns.p) }}
 </div>
+{% endif %}
 {% endif %}
 {% set dec = dec + (1 if tdj else 0) %}
 
 <!-- 4. JOUEURS -->
+{% if vois('joueurs') %}
 <div class="page">
   {{ entete("Les joueurs", "", "Toutes les actions de chaque joueur de " ~ club_long ~ ". En couleur : la meilleure valeur du match.") }}
   <table class="pl">
@@ -375,7 +389,8 @@
   </div>
   {% endfor %}
   </div>
-  {{ pied(4 + dec) }}
+  {% set ns.p = ns.p + 1 %}{{ pied(ns.p) }}
 </div>
+{% endif %}
 
 </body></html>

@@ -142,14 +142,15 @@ def verifier(pdf_path, ctx, nb_pages_attendu, buts_chrono=None):
     return erreurs, alertes
 
 
-def verifier_derive(pdf_derive, pdf_carre, nb_pages_attendu, nom="story"):
+def verifier_derive(pdf_derive, pdf_carre, nb_pages_attendu, nom="story", sous_ensemble=False):
     """Story 9:16 et post 4:5 : même ctx que le carré vérifié, autre mise en page.
     Contrôle : nombre de pages, pages vides, texte hors cadre, valeurs interdites, et surtout
     exactement les mêmes chiffres que le carré (aucun manquant, aucun en trop) et aucun mot absent du carré."""
     import collections
     erreurs = []
     d, c = pymupdf.open(pdf_derive), pymupdf.open(pdf_carre)
-    if len(d) != nb_pages_attendu:
+    # sous_ensemble : version cochée d'un rapport, des pages en moins mais rien qui ne soit pas dans la version vérifiée
+    if nb_pages_attendu is not None and len(d) != nb_pages_attendu:
         erreurs.append(f"{nom} : {len(d)} pages, {nb_pages_attendu} attendues")
     for i, page in enumerate(d, 1):
         w, h = page.rect.width, page.rect.height
@@ -169,6 +170,6 @@ def verifier_derive(pdf_derive, pdf_carre, nb_pages_attendu, nom="story"):
     moins = {t: n for t, n in (tc - td).items() if chiffre(t)}
     if plus:
         erreurs.append(f"{nom} : affiché en plus par rapport au rapport vérifié : {', '.join(list(plus)[:8])}")
-    if moins:
+    if moins and not sous_ensemble:
         erreurs.append(f"{nom} : chiffres du rapport vérifié absents : {', '.join(list(moins)[:8])}")
     return erreurs

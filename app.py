@@ -93,6 +93,44 @@ if niveau != "Basic":
     if niveau == "Premium" and not xml_file:
         st.warning("Premium : ajoute l'export XML Nacsport avec les positions.")
 
+# Contenu de chaque rapport : on coche ce qu'on veut (tout est coché par défaut)
+CONTENU_BASIC = [("couverture", "Couverture : score, buteurs et minutes", None),
+                 ("collectif", "Stats collectives", None),
+                 ("feuilles", "Feuilles de stats des joueurs", None),
+                 ("gardiens", "Gardiens", None),
+                 ("temps_jeu", "Temps de jeu", "fichier temps de jeu"),
+                 ("cartes", "Cartes de terrain", "XML avec positions"),
+                 ("analyse", "Pages d'analyse : joueurs sur le terrain aux buts, entrées dans la moitié adverse, temps forts",
+                  "XML avec positions")]
+CONTENU_CLUB = [("couverture", "Couverture : score, buteurs, passeurs et minutes", None),
+                ("essentiel", "L'essentiel du match : chiffres clés, face-à-face, points forts et faibles", None),
+                ("buts", "Les buts : score au fil du match, joueurs sur le terrain", None),
+                ("tirs_duels", "Tirs, duels, ballons perdus et gagnés, possessions par type", None),
+                ("possession", "Temps avec le ballon, par mi-temps", "XML"),
+                ("temps_jeu", "Temps de jeu effectif", "source de temps de jeu"),
+                ("joueurs", "Tableau des joueurs et gardien", None)]
+
+
+def cocher(titre, contenu, dispo, cle):
+    """Cases à cocher du contenu d'un rapport. Renvoie l'ensemble des clés cochées."""
+    st.markdown(f"**{titre}**")
+    choix = set()
+    for k, lib, besoin in contenu:
+        ok = dispo.get(k, True)
+        aide = f"Demande : {besoin}." if besoin and not ok else None
+        if st.checkbox(lib + ("" if ok else f" (il manque : {besoin})"), value=ok, disabled=not ok, key=f"{cle}_{k}", help=aide):
+            choix.add(k)
+    return choix
+
+
+dispo_basic = {"temps_jeu": bool(tj_file), "cartes": bool(xml_file), "analyse": bool(xml_file)}
+sections_basic = cocher("Contenu du rapport Basic (carré, post, story)", CONTENU_BASIC, dispo_basic, "b")
+sections_club = None
+if niveau != "Basic" and equipe_analysee:
+    contenu_club = CONTENU_CLUB + ([("cartes", "Cartes de terrain", "XML avec positions")] if niveau == "Premium" else [])
+    dispo_club = {"possession": bool(xml_file), "cartes": bool(xml_file), "temps_jeu": bool(tj_file or xml_file)}
+    sections_club = cocher(f"Contenu du rapport {niveau} (club)", contenu_club, dispo_club, "c")
+
 # Temps de jeu du rapport club : appli / saisie (EDF, précis) ou boutons joueurs du XML Nacsport (estimé)
 source_tdj, gardien_tdj, gardiens_tdj = "Aucun", None, {}
 if equipe_analysee:
@@ -110,6 +148,10 @@ if equipe_analysee:
         gardien_tdj = st.selectbox("Gardien qui a joué (utilisé seulement s'il n'a pas de bouton dans Nacsport)",
                                    list(gardiens_tdj))
 
+if sections_club is not None and source_tdj == "Aucun":
+    sections_club.discard("temps_jeu")
+if not sections_basic:
+    st.warning("Coche au moins une partie du rapport Basic.")
 generer = st.button("Générer le rapport", type="primary", disabled=not (raw_file and compo_file and goals_file))
 
 if not (raw_file and compo_file and goals_file):
@@ -155,7 +197,24 @@ if generer:
                                         xml_path=xml_path, dossier_png=dossier_png, tj_path=tj_path,
                                         equipe_analysee=equipe_analysee)
             with open(output_pdf, "rb") as f:
+                pdf_complet = f.read()
+            # Version cochée : même rapport sans les pages décochées, numérotation resserrée.
+            # La version complète (vérifiée, lue par le site D1) reste à part.
+            tout_basic = {k for k, _, _ in CONTENU_BASIC if dispo_basic.get(k, True)}
+            partiel = sections_basic != tout_basic
+            ref_pdf = output_pdf
+            if partiel:
+                sel_pdf = os.path.join(tmp, "rapport_choisi.pdf")
+                render(raw_path, compo_path, dict(match_info), sel_pdf, goals_db_path=goals_path, journee_num=journee_in,
+                       xml_path=xml_path, tj_path=tj_path, equipe_analysee=equipe_analysee, sections=sections_basic)
+                err_v = verification.verifier_derive(sel_pdf, output_pdf, None, "rapport choisi", sous_ensemble=True)
+                if err_v:
+                    raise ValueError("vérification du rapport choisi : " + " ; ".join(err_v))
+                ref_pdf = sel_pdf
+            with open(ref_pdf, "rb") as f:
                 pdf_bytes = f.read()
+            import pymupdf as _pm
+            nb_ref = len(_pm.open(ref_pdf))
             zip_bytes = None
             if ic["png"]:
                 buf = io.BytesIO()
@@ -170,8 +229,8 @@ if generer:
                     story_pdf = os.path.join(tmp, "rapport_story.pdf")
                     render(raw_path, compo_path, dict(match_info), story_pdf, goals_db_path=goals_path,
                            journee_num=journee_in, xml_path=xml_path, tj_path=tj_path, story=True,
-                           equipe_analysee=equipe_analysee)
-                    err_v = verification.verifier_derive(story_pdf, output_pdf, ic.get("nb_pages"), "story")
+                           equipe_analysee=equipe_analysee, sections=sections_basic if partiel else None)
+                    err_v = verification.verifier_derive(story_pdf, ref_pdf, nb_ref, "story")
                     if err_v:
                         raise ValueError("vérification : " + " ; ".join(err_v))
                     story_zip = story.zip_story(story_pdf, ic.get("legende"))
@@ -184,8 +243,8 @@ if generer:
                     post_pdf = os.path.join(tmp, "rapport_post.pdf")
                     render(raw_path, compo_path, dict(match_info), post_pdf, goals_db_path=goals_path,
                            journee_num=journee_in, xml_path=xml_path, tj_path=tj_path, post=True,
-                           equipe_analysee=equipe_analysee)
-                    err_v = verification.verifier_derive(post_pdf, output_pdf, ic.get("nb_pages"), "post")
+                           equipe_analysee=equipe_analysee, sections=sections_basic if partiel else None)
+                    err_v = verification.verifier_derive(post_pdf, ref_pdf, nb_ref, "post")
                     if err_v:
                         raise ValueError("vérification : " + " ; ".join(err_v))
                     post_zip = story.zip_post(post_pdf, ic.get("legende"))
@@ -215,8 +274,9 @@ if generer:
                                              saison=saison.replace("Saison ", ""), goals_db_path=goals_path,
                                              journee_num=journee_in, competition=competition.title(),
                                              xml_path=xml_path, sortie_html=chemin_club.replace(".pdf", ".html"),
-                                             tdj=tdj_res, passes_db_path=passes_path, couleurs_club=couleurs_choisies)
-                        if niveau == "Premium" and xml_path:
+                                             tdj=tdj_res, passes_db_path=passes_path, couleurs_club=couleurs_choisies,
+                                             sections=sections_club)
+                        if niveau == "Premium" and xml_path and "cartes" in (sections_club or set()):
                             try:
                                 rapport_club.ajouter_cartes(chemin_club, xml_path, ctx_club)
                             except Exception as e_:
@@ -243,7 +303,7 @@ if generer:
                 club_story=club_story, club_post=club_post, niveau=niveau,
                 club_nom=nom_fichier(match_info).replace(".pdf", "_club.pdf"),
                 post=post_zip, erreur_post=erreur_post,
-                pdf=pdf_bytes, nom=nom_fichier(match_info), zip=zip_bytes, alertes=alertes, cartes=ic,
+                pdf=pdf_bytes, pdf_complet=pdf_complet if partiel else None, nom=nom_fichier(match_info), zip=zip_bytes, alertes=alertes, cartes=ic,
                 json=ic.get("json_site"),
                 avec_xml=bool(xml_file))
         except CompoError as e:
@@ -294,7 +354,12 @@ if res:
     if ic.get("verif_alertes"):
         st.warning("À vérifier :\n\n" + "\n".join(f"- {e}" for e in ic["verif_alertes"]))
     # Nom : J01_LAVAL-NICE (domicile-extérieur)
-    st.download_button("Télécharger le PDF", data=res["pdf"], file_name=res["nom"], mime="application/pdf")
+    st.download_button("Télécharger le PDF" + (" (contenu coché)" if res.get("pdf_complet") else ""), data=res["pdf"],
+                       file_name=res["nom"], mime="application/pdf")
+    if res.get("pdf_complet"):
+        # le site D1 lit le rapport complet : c'est celui-là qu'on dépose dans rapport/
+        st.download_button("Télécharger la version complète pour le site D1", data=res["pdf_complet"],
+                           file_name=res["nom"], mime="application/pdf")
     if res.get("erreur_tdj"):
         st.error(f"Temps de jeu non ajouté au rapport club : {res['erreur_tdj']}")
     if res.get("tdj"):
