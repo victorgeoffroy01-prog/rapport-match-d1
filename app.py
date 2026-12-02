@@ -192,7 +192,7 @@ if generer:
             except Exception as e:
                 erreur_post = str(e)
             # Rapport club (A4, aux couleurs du club) : seulement en analyse d'une équipe
-            club_pdf, club_html, erreur_club, controles_rc, club_json = None, None, None, [], None
+            club_pdf, club_html, erreur_club, controles_rc = None, None, None, []
             tdj_res, erreur_tdj = None, None
             if equipe_analysee and source_tdj != "Aucun":
                 try:
@@ -235,13 +235,11 @@ if generer:
                         c1_ = rapport_club.couleurs(equipe_analysee, couleurs_choisies)[0]
                         club_story = story.zip_a4(club_pdf, "story", c1_)
                         club_post = story.zip_a4(club_pdf, "post", c1_)
-                        club_json = rapport_club.donnees_site(ctx_club, tdj_res, match_info.get("journee_resolue"),
-                                                              saison.replace("Saison ", ""))
                 except Exception as e:
                     erreur_club = str(e)
             # Gardé en mémoire : les boutons de téléchargement restent après un clic
             st.session_state["resultat"] = dict(story=story_zip, erreur_story=erreur_story,
-                club=club_pdf, club_html=club_html, erreur_club=erreur_club, controles_rc=controles_rc, tdj=tdj_res, erreur_tdj=erreur_tdj, club_json=club_json,
+                club=club_pdf, club_html=club_html, erreur_club=erreur_club, controles_rc=controles_rc, tdj=tdj_res, erreur_tdj=erreur_tdj,
                 club_story=club_story, club_post=club_post, niveau=niveau,
                 club_nom=nom_fichier(match_info).replace(".pdf", "_club.pdf"),
                 post=post_zip, erreur_post=erreur_post,
@@ -346,11 +344,13 @@ if res:
     if res.get("club_story"):
         st.download_button("Télécharger le rapport club en story Instagram (images 9:16, zip)", data=res["club_story"], disabled=bloque,
                            file_name=(res.get("club_nom") or "rapport_club.pdf").replace(".pdf", "_story.zip"), mime="application/zip")
-    if res.get("club_json"):
-        # à déposer avec le PDF club dans le dossier rapport/club/ du site
-        st.download_button("Télécharger les données du rapport club pour le site (JSON)", data=res["club_json"],
-                           disabled=bloque, file_name=(res.get("club_nom") or "rapport_club.pdf").replace(".pdf", ".json"),
-                           mime="application/json")
+    if res.get("club"):
+        # aperçu privé du rapport club, page par page (il ne part jamais sur le site D1)
+        with st.expander("Aperçu du rapport club"):
+            import pymupdf
+            for page_ in pymupdf.open(stream=res["club"], filetype="pdf"):
+                pix_ = page_.get_pixmap(matrix=pymupdf.Matrix(1.4, 1.4), alpha=False)
+                st.image(pix_.tobytes("png"), use_container_width=True)
     # même rapport en images 1080 x 1920 pour les stories Instagram (une image par page)
     # post Instagram (carrousel 4:5, 1080 x 1350) + légende prête à coller
     if res.get("erreur_post"):
