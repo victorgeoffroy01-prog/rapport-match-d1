@@ -13,7 +13,7 @@ import parse_match as PM
 import logos
 
 ICI = os.path.dirname(os.path.abspath(__file__))
-GABARIT = os.path.join(ICI, "club_template.html.j2")
+GABARIT = os.path.join(ICI, "club_v2", "base.html.j2")   # mise en page du canevas validé
 
 # couleurs des clubs (fiches clubs du site D1) : (principale, secondaire)
 COULEURS = {"ACASA": ("#2E9E48", "#F2C230"), "ARTISTES": ("#3A9AD9", "#111111"), "AVION": ("#111111", "#8C8C8C"),
@@ -115,6 +115,10 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
             ddef=(s["duel_def_gagne"], s["duel_def_gagne"] + s["duel_def_perdu"]),
             fs=s["faute_subie"], fc=s["faute_commise"], pd=s["passe_decisive"]))
     joueurs.sort(key=lambda j: (-j["buts"], -j["tirs"], j["nom"]))
+    # numéros de maillot (compo)
+    nums = {p["nom"]: p.get("numero") for p in PM.load_compo(compo_path).get(club, [])}
+    for j_ in joueurs + gardiens:
+        j_["num"] = nums.get(j_["nom"], "")
     # meilleure valeur de chaque colonne, surlignée dans le tableau
     top = {k: max((j[k] for j in joueurs), default=0) for k in ("buts", "tirs", "cadres", "recup", "inter")}
 
@@ -163,10 +167,12 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
                logo_club=logos.uri(club), logo_adv=logos.uri(adv), journee=journee, competition=competition,
                saison=saison, date=date, buts_club=buts_club, buts_adv=buts_adv, origines=origines,
                origines_adv=origines_adv, poss=poss, tdj=tdj_ctx)
-    with open(GABARIT, encoding="utf-8") as f:
-        # sections cochées dans l'appli (None = tout) : couverture, essentiel, buts, tirs_duels, possession,
-        # temps_jeu, joueurs. Les pages retirées disparaissent, la numérotation se resserre.
-        html = jinja2.Template(f.read()).render(**ctx, vois=lambda k: sections is None or k in sections)
+    # mise en page club_v2 : celle du canevas ARTISTES - MTP validé et envoyé au coach (déc. 2026).
+    # sections cochées dans l'appli (None = tout) : couverture, essentiel, buts, tirs_duels, possession,
+    # temps_jeu, joueurs. Les pages retirées disparaissent, la numérotation se resserre.
+    env = jinja2.Environment(loader=jinja2.FileSystemLoader(os.path.join(ICI, "club_v2")))
+    html = env.get_template("base.html.j2").render(**ctx, **contexte_v2(ctx, xml_path, tdj),
+                                                   vois=lambda k: sections is None or k in sections)
     HTML(string=html, base_url=ICI).write_pdf(sortie_pdf)
     if sortie_html:
         with open(sortie_html, "w", encoding="utf-8") as f:
@@ -320,3 +326,133 @@ def ajouter_cartes(pdf_club, xml_path, ctx):
     doc.close()
     os.replace(out, pdf_club)
     return res
+
+
+ORIGINES = {"attaque placée": "Sur attaque placée", "transition off": "Sur transition offensive",
+            "attaque rapide": "Sur attaque rapide", "power play": "En power play", "corner": "Sur corner",
+            "touche off": "Sur touche offensive", "touche def": "Sur touche défensive", "coup franc": "Sur coup franc",
+            "penalty": "Sur penalty", "jet franc": "Sur jet franc", "csc": "Contre son camp"}
+
+
+def _min_int(m):
+    import re as _re
+    x = _re.match(r"\s*(\d+)", str(m))
+    return int(x.group(1)) if x else 0
+
+
+def chrono_buts(ctx, xml_path=None, tdj=None):
+    """Buts dans l'ordre : score après le but, origine en clair, et qui était sur le terrain
+    (boutons joueurs du XML Nacsport : temps de jeu source Nacsport). Gardien absent + 5 joueurs = power play."""
+    buts = sorted([dict(b, pour=True) for b in ctx.get("buts_club") or []] + [dict(b, pour=False) for b in ctx.get("buts_adv") or []],
+                  key=lambda b: _min_int(b["minute"]))
+    # instants vidéo des buts (XML), par équipe et dans l'ordre
+    t_xml = {True: [], False: []}
+    if xml_path and tdj and tdj.get("presences"):
+        import pages_match
+        for i in sorted(pages_match._instances(xml_path), key=lambda i: i["t"]):
+            c = i["code"].strip().upper()
+            if c.startswith("BUT "):
+                t_xml[c[4:].strip() == ctx["club"].upper()].append(i["t"])
+    k = {True: 0, False: 0}
+    sa = sb = 0
+    gk = next((j["nom"] for j in (tdj or {}).get("joueurs", []) if j.get("gardien") and j["total"] > 0), None)
+    for b in buts:
+        if b["pour"]:
+            sa += 1
+        else:
+            sb += 1
+        b["score"] = f"{sa}-{sb}"
+        b["m"] = _min_int(b["minute"])
+        o = str(b.get("origine") or "").strip().lower()
+        b["origine_txt"] = ORIGINES.get(o, ("Sur " + o) if o and o != "non renseignée" else "")
+        b["champ"], b["gardien"] = None, None
+        liste = t_xml[b["pour"]]
+        if liste and len(liste) == len([x for x in buts if x["pour"] == b["pour"]]):
+            t = liste[k[b["pour"]]]
+            k[b["pour"]] += 1
+            pres = [n for n, p in tdj["presences"].items() if not p["gardien"] and any(a <= t - 0.5 <= z for a, z in p["iv"])]
+            b["champ"] = pres
+            b["gardien"] = "Power play" if len(pres) >= 5 else gk
+            if b["pour"] and len(pres) >= 5 and o != "power play" and b["origine_txt"]:
+                b["origine_txt"] += ", en power play"
+        # frise : position sur 680 px, étiquette au-dessus (but marqué) ou en dessous (but encaissé)
+        x = b["m"] / 40 * 680
+        b["fx"], b["flx"] = round(x - 7), round(min(max(x - 60, -40), 600))
+    return buts
+
+
+def contexte_v2(ctx, xml_path=None, tdj=None):
+    """Valeurs calculées pour la mise en page club_v2 (canevas validé) : espacements selon le nombre de lignes,
+    largeurs des barres, textes des points forts et faibles."""
+    n_buts = max(len(ctx.get("buts_club") or []), len(ctx.get("buts_adv") or []), 1)
+    x = dict(pad_couv=12 if n_buts <= 3 else (8 if n_buts <= 4 else 4))
+    A, B, poss = ctx["A"], ctx["B"], ctx.get("poss")
+
+    def ligne(lib, a, b, fa="{}", fb="{}"):
+        m = max(a, b) or 1
+        return dict(lib=lib, a=fa.format(a), b=fb.format(b), wa=round(100 * a / m, 1), wb=round(100 * b / m, 1))
+    pos = [ligne("Possession", poss["A"]["pct"], poss["B"]["pct"], "{} %", "{} %")] if poss else []
+    x["ff_groupes"] = [
+        dict(titre="Tirs", lignes=[ligne("Buts", A["buts"], B["buts"]), ligne("Tirs", A["tirs"], B["tirs"]),
+                                   ligne("Tirs cadrés", A["cadres"], B["cadres"]), ligne("Tirs hors cadre", A["hc"], B["hc"]),
+                                   ligne("Tirs contrés", A["contres"], B["contres"])]),
+        dict(titre="Possession", lignes=pos + [ligne("Possessions", A["possessions"], B["possessions"])]),
+        dict(titre="Duels et pertes", lignes=[ligne("Duels gagnés", A["duels_g"], B["duels_g"]),
+                                              ligne("Pertes de balle", A["pertes"], B["pertes"]),
+                                              ligne("Récupérations", A["recup"], B["recup"]),
+                                              ligne("Passes loupées", A["passes_loupees"], B["passes_loupees"]),
+                                              ligne("Interceptions", A["inter"], B["inter"])]),
+        dict(titre="Discipline et coups de pied arrêtés",
+             lignes=[ligne("Fautes commises", A["fautes_commises"], B["fautes_commises"]),
+                     ligne("Coups francs", A["coups_francs"], B["coups_francs"]), ligne("Corners", A["corners"], B["corners"])]),
+    ]
+    x["pct_duels_a"] = round(100 * A["duels_g"] / A["duels_t"]) if A["duels_t"] else 0
+    x["pct_duels_b"] = round(100 * B["duels_g"] / B["duels_t"]) if B["duels_t"] else 0
+    types = [("Attaque placée 1-2-1", "att_121"), ("Attaque placée 4-0", "att_40"), ("Attaque placée (autre)", "att_autre"),
+             ("Transition offensive", "trans"), ("Touche offensive", "touche_off"), ("Touche défensive", "touche_def"),
+             ("Corner", "corners"), ("Coup franc", "coups_francs")]
+    m = max([A[k] for _, k in types] + [B[k] for _, k in types] + [1])
+    x["types_poss"] = [dict(lib=l, a=A[k], b=B[k], wa=round(100 * A[k] / m, 2), wb=round(100 * B[k] / m, 2)) for l, k in types]
+    nj = len((ctx.get("tdj") or {}).get("joueurs") or [])
+    x["pad_tdj"] = 13 if nj <= 10 else max(5, 13 - (nj - 10) * 2)
+    x["y_legende_tdj"] = 180 + 34 + nj * (2 * x["pad_tdj"] + 33) + 28
+    n = len(ctx.get("joueurs") or [])
+    x["pad_pl"] = 9 if n <= 9 else max(4, 9 - (n - 9))
+    x["y_note_pl"] = round(180 + 48 + n * (2 * x["pad_pl"] + 21.4))
+    x["bilan_plus"], x["bilan_moins"] = bilan(ctx)
+    x["buts_chrono"] = chrono_buts(ctx, xml_path, tdj)
+    x["terrain_connu"] = any(b["champ"] for b in x["buts_chrono"])
+    # page des buts : cartes compactes au-delà de 2 buts d'un côté, puis frise et tableau à la suite
+    n = max(sum(b["pour"] for b in x["buts_chrono"]), sum(not b["pour"] for b in x["buts_chrono"]), 1)
+    x["p3_compact"] = n > 2
+    h_carte = 128 if n > 2 else 160
+    x["p3_y_frise"] = 206 + n * h_carte + 36
+    x["p3_y_terrain"] = x["p3_y_frise"] + 180
+    return x
+
+
+def bilan(ctx):
+    """2 points forts et 2 points faibles du club, choisis sur les plus gros écarts avec l'adversaire.
+    Textes de départ : modifiables dans la version HTML avant envoi."""
+    A, B, adv = ctx["A"], ctx["B"], ctx.get("adv_long") or ctx["adv"]
+    # (clé, libellé, plus haut = mieux)
+    stats = [("tirs", "tirs", True), ("cadres", "tirs cadrés", True), ("duels_g", "duels gagnés", True),
+             ("recup", "récupérations", True), ("inter", "interceptions", True), ("possessions", "possessions", True),
+             ("touche_off", "touches offensives", True), ("corners", "corners", True), ("trans", "transitions offensives", True),
+             ("pertes", "pertes de balle", False), ("passes_loupees", "passes loupées", False),
+             ("fautes_commises", "fautes commises", False)]
+    cand = []
+    for k, lib, haut in stats:
+        a, b = A.get(k), B.get(k)
+        if a is None or b is None or max(a, b) < 4:
+            continue
+        ecart = (a - b) / max(a, b) * (1 if haut else -1)
+        cand.append((ecart, dict(n=a, texte=f"{lib} contre {b}")))
+    plus = [c for e, c in sorted(cand, key=lambda t: -t[0]) if e > 0.08][:2]
+    moins = [c for e, c in sorted(cand, key=lambda t: t[0]) if e < -0.08][:2]
+    # efficacité : plus de tirs mais pas plus de buts
+    if A["tirs"] > B["tirs"] and A["buts"] <= B["buts"] and A["tirs"]:
+        pct = round(100 * A["cadres"] / A["tirs"])
+        moins = [dict(n=A["buts"], texte=f"buts pour {A['tirs']} tirs, {A['cadres']} cadrés ({pct} %). "
+                                       f"{adv} en marque {'autant' if A['buts'] == B['buts'] else 'plus'} avec {B['tirs']} tirs.")] + moins[:1]
+    return plus, moins

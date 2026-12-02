@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<style>
+  /* Rapport club (niveau Complet / Premium) : mise en page validée sur le canevas ARTISTES - MTP (déc. 2026).
+     Chaque page = blocs à positions fixes, comme sur le canevas ; les listes (buts, joueurs) s'adaptent. */
+  @page{ size:210mm 297mm; margin:0; }
+  @font-face{ font-family:'Poppins'; font-weight:400; src:url('Poppins-Regular.ttf'); }
+  @font-face{ font-family:'Poppins'; font-weight:600; src:url('Poppins-SemiBold.ttf'); }
+  @font-face{ font-family:'Poppins'; font-weight:700; src:url('Poppins-Bold.ttf'); }
+  @font-face{ font-family:'Poppins'; font-weight:800; src:url('Poppins-Bold.ttf'); }
+  *{ box-sizing:border-box; }
+  body{ margin:0; font-family:'Poppins',sans-serif; }
+  .page:last-child{ page-break-after:auto !important; }
+</style></head><body>
+{%- set ns = namespace(p=1 if vois('couverture') else 0) -%}
+{% if vois('couverture') %}{% include 'P01.j2' %}{% endif %}
+{% if vois('essentiel') %}{% include 'P02.j2' %}{% endif %}
+{% if vois('buts') and (buts_club or buts_adv) %}{% include 'P03.j2' %}{% endif %}
+{% if vois('tirs_duels') %}{% include 'P04.j2' %}{% endif %}
+{% if vois('possession') and poss %}{% include 'P05.j2' %}{% endif %}
+{% if vois('temps_jeu') and tdj %}{% include 'P06.j2' %}{% endif %}
+{% if vois('joueurs') %}{% include 'P07.j2' %}{% endif %}
+</body></html>

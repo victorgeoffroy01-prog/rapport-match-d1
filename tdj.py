@@ -275,8 +275,10 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
     if ctrl["trous"]:
         alertes.append(f"Temps de jeu : {len(ctrl['trous'])} trou(s) de plus de {TROU_MAX} s sans phase ni "
                        "Sortie de Jeu, détail dans le tableau des contrôles")
+    # présences en temps vidéo (qui est sur le terrain à un instant donné, ex. au moment d'un but)
+    presences = {c[1]: dict(gardien=est_gk[c], iv=list(r.get("iv1", [])) + list(r.get("iv2", []))) for c, r in res.items()}
     return dict(equipe=equipe, source="Nacsport", precision=PRECISION["Nacsport"], joueurs=joueurs,
-                alertes=alertes, controles=ctrl)
+                alertes=alertes, controles=ctrl, presences=presences)
 
 
 # ------------------------------------------------------------------ sortie commune
