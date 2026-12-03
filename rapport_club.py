@@ -382,7 +382,7 @@ def chrono_buts(ctx, xml_path=None, tdj=None):
         x = b["m"] / 40 * 680
         b["fx"] = round(x - 7)
         b["lw"] = max(44, round(len(f"{b['minute']} {b['joueur']}") * 6.4) + 8)   # largeur de l'étiquette
-        b["flx"] = round(min(max(x - b["lw"] / 2, -30), 710 - b["lw"]))
+        b["flx"] = round(min(max(x - b["lw"] / 2, -8), 688 - b["lw"]))   # reste dans les marges de la page
     # étiquettes qui se chevauchent : on les étage sur plusieurs lignes (la 1re ligne colle à l'axe)
     for pour in (True, False):
         lignes = []                      # intervalles déjà pris sur chaque ligne
