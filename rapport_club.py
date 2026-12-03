@@ -332,7 +332,8 @@ def ajouter_cartes(pdf_club, xml_path, ctx):
 
 ORIGINES = {"attaque placée": "Sur attaque placée", "transition off": "Sur transition offensive",
             "attaque rapide": "Sur attaque rapide", "power play": "En power play", "corner": "Sur corner",
-            "touche off": "Sur touche offensive", "touche def": "Sur touche défensive", "coup franc": "Sur coup franc",
+            "touche off": "Sur touche offensive", "trans off": "Sur transition offensive",
+            "transition offensive": "Sur transition offensive", "touche def": "Sur touche défensive", "coup franc": "Sur coup franc",
             "penalty": "Sur penalty", "jet franc": "Sur jet franc", "csc": "Contre son camp"}
 
 
@@ -379,7 +380,19 @@ def chrono_buts(ctx, xml_path=None, tdj=None):
                 b["origine_txt"] += ", en power play"
         # frise : position sur 680 px, étiquette au-dessus (but marqué) ou en dessous (but encaissé)
         x = b["m"] / 40 * 680
-        b["fx"], b["flx"] = round(x - 7), round(min(max(x - 60, -40), 600))
+        b["fx"] = round(x - 7)
+        b["lw"] = max(44, round(len(f"{b['minute']} {b['joueur']}") * 6.4) + 8)   # largeur de l'étiquette
+        b["flx"] = round(min(max(x - b["lw"] / 2, -30), 710 - b["lw"]))
+    # étiquettes qui se chevauchent : on les étage sur plusieurs lignes (la 1re ligne colle à l'axe)
+    for pour in (True, False):
+        lignes = []                      # intervalles déjà pris sur chaque ligne
+        for b in sorted([b for b in buts if b["pour"] == pour], key=lambda b: b["m"]):
+            a_, z_ = b["flx"] - 6, b["flx"] + b["lw"] + 6
+            r = next((i for i, L in enumerate(lignes) if all(z_ <= p or a_ >= q for p, q in L)), len(lignes))
+            if r == len(lignes):
+                lignes.append([])
+            lignes[r].append((a_, z_))
+            b["fr"] = r
     return buts
 
 
@@ -447,7 +460,12 @@ def contexte_v2(ctx, xml_path=None, tdj=None):
     x["p3_compact"] = n > 2
     h_carte = 128 if n > 2 else 160
     x["p3_y_frise"] = 206 + n * h_carte + 36
-    x["p3_y_terrain"] = x["p3_y_frise"] + 180
+    rh = 1 + max([b["fr"] for b in x["buts_chrono"] if b["pour"]] + [0])        # lignes d'étiquettes au-dessus
+    rb = 1 + max([b["fr"] for b in x["buts_chrono"] if not b["pour"]] + [0])    # et en dessous
+    x["p3_axe"] = (rh - 1) * 36 + 58                   # position de l'axe dans la frise
+    x["p3_bas"] = x["p3_axe"] + 26                     # 1re ligne d'étiquettes sous l'axe
+    x["p3_echelle"] = x["p3_bas"] + rb * 36 + 2        # 0', Mi-temps, 40' sous les étiquettes
+    x["p3_y_terrain"] = x["p3_y_frise"] + 38 + x["p3_echelle"] + 40
     return x
 
 
