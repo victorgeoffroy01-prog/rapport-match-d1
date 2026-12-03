@@ -171,8 +171,9 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
     # sections cochées dans l'appli (None = tout) : couverture, essentiel, buts, tirs_duels, possession,
     # temps_jeu, joueurs. Les pages retirées disparaissent, la numérotation se resserre.
     env = jinja2.Environment(loader=jinja2.FileSystemLoader(os.path.join(ICI, "club_v2")))
-    html = env.get_template("base.html.j2").render(**ctx, **contexte_v2(ctx, xml_path, tdj),
-                                                   vois=lambda k: sections is None or k in sections)
+    x2 = contexte_v2(ctx, xml_path, tdj)
+    ctx["occ"] = x2["occ"]                       # gardé pour les contrôles de l'appli
+    html = env.get_template("base.html.j2").render(**{**ctx, **x2}, vois=lambda k: sections is None or k in sections)
     HTML(string=html, base_url=ICI).write_pdf(sortie_pdf)
     if sortie_html:
         with open(sortie_html, "w", encoding="utf-8") as f:
@@ -381,6 +382,23 @@ def chrono_buts(ctx, xml_path=None, tdj=None):
     return buts
 
 
+def contexte_occasions(ctx, xml_path, tdj=None):
+    """Bloc « Occasions : qui crée, qui finit » (bouton Nacsport Occasions, 2 descripteurs joueurs)."""
+    import occasions as O
+    noms = [j["nom"] for j in ctx["joueurs"]] + [g["nom"] for g in ctx["gardiens"]]
+    r = O.lire(xml_path, ctx["club"], noms)
+    if not r["n"]:
+        return r
+    O.par_10_min(r, tdj)
+    r["lecture"] = O.lecture(r)
+    r["duos"] = [d for d in r["duos"] if d["n"] >= 2][:5]
+    r["max_total"] = max(j["total"] for j in r["joueurs"])
+    r["p10"] = any(j.get("p10") is not None for j in r["joueurs"])
+    nj = len(r["joueurs"])
+    r["pad"] = 6 if nj <= 10 else max(3, 6 - (nj - 10))
+    return r
+
+
 def contexte_v2(ctx, xml_path=None, tdj=None):
     """Valeurs calculées pour la mise en page club_v2 (canevas validé) : espacements selon le nombre de lignes,
     largeurs des barres, textes des points forts et faibles."""
@@ -421,6 +439,7 @@ def contexte_v2(ctx, xml_path=None, tdj=None):
     x["y_note_pl"] = round(180 + 48 + n * (2 * x["pad_pl"] + 21.4))
     x["bilan_plus"], x["bilan_moins"] = bilan(ctx)
     x["buts_chrono"] = chrono_buts(ctx, xml_path, tdj)
+    x["occ"] = contexte_occasions(ctx, xml_path, tdj) if xml_path else None
     x["terrain_connu"] = any(b["champ"] for b in x["buts_chrono"])
     # page des buts : cartes compactes au-delà de 2 buts d'un côté, puis frise et tableau à la suite
     n = max(sum(b["pour"] for b in x["buts_chrono"]), sum(not b["pour"] for b in x["buts_chrono"]), 1)

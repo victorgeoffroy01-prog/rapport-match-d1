@@ -17,6 +17,7 @@
 {% if vois('essentiel') %}{% include 'P02.j2' %}{% endif %}
 {% if vois('buts') and (buts_club or buts_adv) %}{% include 'P03.j2' %}{% endif %}
 {% if vois('tirs_duels') %}{% include 'P04.j2' %}{% endif %}
+{% if vois('occasions') and occ and occ.n %}{% include 'P04b.j2' %}{% endif %}
 {% if vois('possession') and poss %}{% include 'P05.j2' %}{% endif %}
 {% if vois('temps_jeu') and tdj %}{% include 'P06.j2' %}{% endif %}
 {% if vois('joueurs') %}{% include 'P07.j2' %}{% endif %}

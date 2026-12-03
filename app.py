@@ -99,6 +99,7 @@ CONTENU_CLUB = [("couverture", "Couverture : score, buteurs, passeurs et minutes
                 ("essentiel", "L'essentiel du match : chiffres clés, face-à-face, points forts et faibles", None),
                 ("buts", "Les buts : score au fil du match, joueurs sur le terrain", None),
                 ("tirs_duels", "Tirs, duels, ballons perdus et gagnés, possessions par type", None),
+                ("occasions", "Occasions : qui crée, qui finit (bouton Occasions)", "XML"),
                 ("possession", "Temps avec le ballon, par mi-temps", "XML"),
                 ("temps_jeu", "Temps de jeu effectif", "temps de jeu (appli ou XML)"),
                 ("joueurs", "Tableau des joueurs et gardien", None)]
@@ -127,7 +128,8 @@ if club_actif:
     with cc_:
         with st.expander(f"Rapport {niveau} : contenu et réglages"):
             contenu_club = CONTENU_CLUB + ([("cartes", "Cartes de terrain", "XML avec positions")] if niveau == "Premium" else [])
-            dispo_club = {"possession": bool(xml_file), "cartes": xml_pos, "temps_jeu": bool(tj_file or xml_file)}
+            dispo_club = {"possession": bool(xml_file), "occasions": bool(xml_file), "cartes": xml_pos,
+                          "temps_jeu": bool(tj_file or xml_file)}
             sections_club = cocher(contenu_club, dispo_club, "c")
             c_def = rapport_club.COULEURS.get(equipe_analysee, ("#2F5FD0", "#111111"))
             q1, q2 = st.columns(2)
@@ -293,6 +295,10 @@ if generer:
                         else:
                             controles_rc_premium = None
                         controles_rc = controles_club.tout(ctx_club, raw_path, xml_path, tdj_res, compo_path)
+                        occ_ = ctx_club.get("occ") or {}
+                        controles_rc += [f"À vérifier : occasion {x_}" for x_ in occ_.get("a_verifier", [])]
+                        if occ_.get("n"):
+                            controles_rc.append(f"OK : {occ_['n']} occasions lues (origine / conclusion)")
                         if controles_rc_premium:
                             controles_rc = [controles_rc_premium] + controles_rc
                         with open(chemin_club, "rb") as f:
