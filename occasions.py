@@ -67,6 +67,8 @@ def lire(xml_path, equipe, noms_equipe=None):
             a_verifier.append(f"{video} : {len(js)} joueurs sur l'occasion, 2 attendus")
             continue
         tir, methode = None, None
+        if len(js) == 2 and js[0][1] == js[1][1]:   # même joueur posé deux fois : il crée et il finit
+            js = js[:1]
         if len(js) == 1:
             ori = fin = js[0]
             methode = "un seul joueur"
