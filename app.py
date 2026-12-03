@@ -131,7 +131,7 @@ if club_actif:
             dispo_club = {"possession": bool(xml_file), "occasions": bool(xml_file), "cartes": xml_pos,
                           "temps_jeu": bool(tj_file or xml_file)}
             sections_club = cocher(contenu_club, dispo_club, "c")
-            c_def = rapport_club.COULEURS.get(equipe_analysee, ("#2F5FD0", "#111111"))
+            c_def = rapport_club.couleurs(equipe_analysee)
             q1, q2 = st.columns(2)
             with q1:
                 cc1 = st.color_picker("Couleur principale", c_def[0])

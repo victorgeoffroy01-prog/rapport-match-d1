@@ -32,10 +32,11 @@ def _clair(h):
 def couleurs(club, choix=None):
     """(couleur principale, couleur sombre) du rapport. La 2e sert au texte et aux aplats sombres :
     si la couleur secondaire du club est claire (blanc, jaune), on garde l'encre noire."""
-    c1, c2 = choix or COULEURS.get(club, ("#2F5FD0", "#111111"))
+    alias = {"NMF": "NANTES", "UJS": "TOULOUSE", "SCP": "SPORTING", "SPORTING PARIS": "SPORTING", "PARIS ACASA": "ACASA"}
+    c1, c2 = choix or COULEURS.get(club, COULEURS.get(alias.get(str(club).upper(), ""), ("#2F5FD0", "#111111")))
     return c1, (c2 if not _clair(c2) else "#111111")
 NOMS_LONGS = {"ARTISTES": "Artistes Futsal", "MTP": "Montpellier", "NMF": "Nantes", "UJS": "Toulouse",
-              "SCP": "Sporting Paris", "GOAL": "Goal FC", "ACASA": "Paris Acasa"}
+              "SCP": "Sporting Paris", "GOAL": "Goal FC", "ACASA": "Paris Acasa", "LAVAL": "Laval", "NICE": "Nice", "TOULON": "Toulon", "GARGES": "Garges", "AVION": "Avion", "NANTES": "Nantes", "TOULOUSE": "Toulouse", "SPORTING": "Sporting Paris", "FRANCE": "France"}
 
 
 def _t(ri, cat, eq):
