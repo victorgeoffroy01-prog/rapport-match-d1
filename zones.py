@@ -23,11 +23,12 @@ def codes(equipe, adv):
     return {f"PERTE DE BALLE {e}", f"BALLON RENDU {e}", f"PASSE LOUPEE {e}", f"INTERCEPTION {a}", f"RECUPERATION {a}"}
 
 
-def lire(xml_path, equipe, adv, noms_equipe=None):
+def lire(xml_path, equipe, adv, noms_equipe=None, numeros=None):
     """dict(zones={1: n, 2: n, 3: n}, n=total avec zone, total=ballons perdus tagués, sans_zone=[...],
     joueurs=[...]) ou None si le XML n'a aucun descripteur de zone."""
     eq = _sa(equipe)
     noms = {_sa(n) for n in noms_equipe} if noms_equipe else None
+    nums = {_sa(k): str(v) for k, v in (numeros or {}).items()}
     cs = codes(equipe, adv)
     pertes = [i for i in pages_match._instances(xml_path) if _sa(i["code"]) in cs]
     zones, sans_zone, par_joueur, sans_joueur = {1: 0, 2: 0, 3: 0}, [], {}, 0
@@ -39,6 +40,12 @@ def lire(xml_path, equipe, adv, noms_equipe=None):
         z = z[0]
         zones[z] += 1
         js = _joueurs(p["labels"], noms)
+        if not js and noms:
+            # descripteur joueur sans numéro (« DHEE ») ou écrit autrement : on compare au nom de la compo
+            for txt, _ in p["labels"]:
+                nom = _sa(re.sub(r"^\s*\d+\s*[.\-]?\s*", "", str(txt)))
+                if nom in noms:
+                    js.append((nums.get(nom, ""), nom, 0))
         if not js:
             sans_joueur += 1
         for num, nom, _ in js:

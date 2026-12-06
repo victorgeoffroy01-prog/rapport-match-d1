@@ -548,7 +548,8 @@ def contexte_v2(ctx, xml_path=None, tdj=None):
     if xml_path:
         import zones as Z
         x["zones"] = Z.lire(xml_path, ctx["club"], ctx["adv"],
-                            [j["nom"] for j in ctx["joueurs"]] + [g["nom"] for g in ctx["gardiens"]])
+                            [j["nom"] for j in ctx["joueurs"]] + [g["nom"] for g in ctx["gardiens"]],
+                            {j["nom"]: j.get("num", "") for j in ctx["joueurs"] + ctx["gardiens"]})
         x["zones_adv"] = Z.lire(xml_path, ctx["adv"], ctx["club"])
         if x["zones"]:
             x["zones"]["collectif"] = ctx["A"]["pertes"] + ctx["A"]["passes_loupees"]
