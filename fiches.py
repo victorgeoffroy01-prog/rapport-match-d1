@@ -77,6 +77,6 @@ def profils(fiches_data, club, joueurs_compo, lire_photo=None):
                     uri = f"data:image/{ext};base64," + base64.b64encode(b).decode()
             except Exception:
                 uri = None
-        out[nom] = dict(nom_complet=(prenom.title() + " " + nom_f.upper()).strip(), poste=f.get("poste"),
+        out[nom] = dict(nom_complet=(prenom.title() + " " + nom_f.upper()).strip(), prenom=prenom.title(), nom=nom_f.upper(), poste=f.get("poste"),
                         pied=f.get("pied"), nationalite=f.get("nationalite"), photo=uri)
     return out

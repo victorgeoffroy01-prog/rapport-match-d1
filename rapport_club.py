@@ -443,6 +443,7 @@ def pages_joueurs(ctx, x):
         infos = [v for v in (p.get("poste"), (f"pied {str(p['pied']).lower()}" if p.get("pied") else None),
                              p.get("nationalite")) if v]
         return dict(nom=nom, num=num or "", nom_complet=p.get("nom_complet") or nom, infos=", ".join(infos),
+                    prenom=p.get("prenom") or "", nom_famille=p.get("nom") or nom,
                     photo=p.get("photo"))
 
     def terrain(nom):
