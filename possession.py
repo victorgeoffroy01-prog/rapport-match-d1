@@ -10,6 +10,7 @@ import pages_match as P
 TYPES = [("ATT 1-2-1", "Attaque 1-2-1"), ("ATT 4-0", "Attaque 4-0"), ("ATT", "Attaque"), ("Trans OFF", "Transition"),
          ("Corner", "Corner"), ("Coup Franc", "Coup franc"), ("Touche OFF", "Touche off."), ("Touche DEF", "Touche déf.")]
 MAX_TAG = 120
+TROU = 90   # s sans aucun tag : le jeu est arrêté (mi-temps, coupure)
 
 
 def _union(iv):
@@ -68,11 +69,56 @@ def calculer(xml_path, equipes):
         suiv = next((a2 for e2, a2, _ in poss[k + 1:] if e2 != e and a2 < b), None)
         coupees.append((e, a, min(b, suiv) if suiv is not None else b))
     poss = coupees
-    sec = {}
-    for e in equipes:
-        for mt in (1, 2):
-            iv = _union([(a, b) for x, a, b in poss if x == e and (t2 is None or (a < t2) == (mt == 1))])
-            sec[(e, mt)] = sum(_hors(a, b, arrets) for a, b in iv)
+    # temps de jeu effectif = tout le temps hors « Sortie de Jeu », dans chaque mi-temps.
+    # Ballon en jeu = forcément à une équipe : chaque instant va à l'équipe dont la dernière possession
+    # a commencé avant lui (dans la même séquence de jeu) ; avant le 1er tag de la séquence, à l'équipe
+    # de ce 1er tag (c'est elle qui remet le ballon en jeu). Le total fait donc le temps de jeu effectif.
+    t1 = next((i["t"] for i in inst if i["code"].lower().startswith("debut 1")), None)
+    debut = t1 if t1 is not None else min(a for _, a, _ in poss)
+    fin = max(i["fin"] for i in inst if not i["code"].lower().startswith("debut"))
+    bornes = [(1, debut, t2 if t2 is not None else fin)] + ([(2, t2, fin)] if t2 is not None else [])
+    sec = {(e, mt): 0.0 for e in equipes for mt in (1, 2)}
+    sans_tag = 0.0
+    trous = [0.0]
+    for mt, a0, b0 in bornes:
+        sorties = [(p, q) for p, q in arrets if a0 <= p < b0]
+        segs, cur = [], a0
+        for p, q in sorties:
+            if p > cur:
+                segs.append((cur, p))
+            cur = max(cur, q)
+        dern = max((y for _, x_, y in poss if a0 <= x_ < b0), default=cur)
+        if dern > cur:
+            segs.append((cur, min(dern, b0)))
+        # trou de plus de 90 s sans aucun tag (mi-temps sans « Debut 2eme MT », coupure vidéo) : hors jeu
+        pts = sorted({v for i in inst if i["fin"] - i["t"] <= MAX_TAG for v in (i["t"], i["fin"])})
+        segs2 = []
+        for sa, sb in segs:
+            p_ = [sa] + [v for v in pts if sa < v < sb] + [sb]
+            debut_s = sa
+            for u, v in zip(p_, p_[1:]):
+                if v - u > TROU:
+                    if u > debut_s:
+                        segs2.append((debut_s, u))
+                    trous[0] += v - u
+                    debut_s = v
+            if sb > debut_s:
+                segs2.append((debut_s, sb))
+        segs = segs2
+        for sa, sb in segs:
+            dans = sorted((x_, e) for e, x_, _ in poss if sa - 2 <= x_ < sb)
+            if not dans:
+                sans_tag += sb - sa
+                continue
+            for k, (x_, e) in enumerate(dans):
+                deb = sa if k == 0 else max(sa, x_)
+                fn = dans[k + 1][0] if k + 1 < len(dans) else sb
+                sec[(e, mt)] += max(0.0, min(fn, sb) - deb)
+    if trous[0] > 60:
+        alertes.append(f"Possession : {trous[0] / 60:.1f} min sans aucun tag écartées (mi-temps sans « Debut 2eme MT » "
+                       "ou coupure vidéo ?)")
+    if sans_tag > 30:
+        alertes.append(f"Possession : {sans_tag / 60:.1f} min de jeu sans aucun tag de possession (non attribuées)")
     tot = {e: sec[(e, 1)] + sec[(e, 2)] for e in equipes}
     eff = sum(tot.values())
     res = {}
@@ -85,4 +131,4 @@ def calculer(xml_path, equipes):
     if abs(eff / 60 - 40) > 4:
         alertes.append(f"Possession : {eff / 60:.1f} min de jeu effectif mesurées (40 attendues) : "
                        "vérifier les tags de possession et « Sortie de Jeu »")
-    return dict(equipes=res, effectif=eff, alertes=alertes)
+    return dict(equipes=res, effectif=eff, alertes=alertes, mt=t2 is not None)

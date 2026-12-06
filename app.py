@@ -317,10 +317,13 @@ if generer:
                         occ_ = ctx_club.get("occ") or {}
                         controles_rc += [f"À vérifier : occasion {x_}" for x_ in occ_.get("a_verifier", [])]
                         zo_ = ctx_club.get("zones") or {}
-                        controles_rc += [f"À vérifier : perte de balle à {t_} (vidéo) sans zone 1, 2 ou 3"
+                        controles_rc += [f"À vérifier : ballon perdu à {t_} (vidéo) sans zone 1, 2 ou 3"
                                          for t_ in zo_.get("sans_zone", [])]
-                        if zo_.get("n"):
-                            controles_rc.append(f"OK : {zo_['n']} pertes de balle placées par zone")
+                        if zo_ and zo_.get("total") != zo_.get("collectif"):
+                            controles_rc.append(f"À corriger : {zo_.get('total')} ballons perdus dans le XML, "
+                                                f"{zo_.get('collectif')} au collectif (pertes + passes loupées)")
+                        elif zo_.get("n"):
+                            controles_rc.append(f"OK : {zo_['n']} ballons perdus placés par zone sur {zo_['total']}")
                         if occ_.get("n"):
                             controles_rc.append(f"OK : {occ_['n']} occasions lues (origine / conclusion)")
                         if controles_rc_premium:

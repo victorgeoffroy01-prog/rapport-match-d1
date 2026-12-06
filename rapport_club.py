@@ -157,7 +157,7 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
         import possession
         p_ = possession.calculer(xml_path, [club, adv])
         if p_:
-            poss = dict(A=p_["equipes"][club], B=p_["equipes"][adv], effectif=round(p_["effectif"] / 60),
+            poss = dict(A=p_["equipes"][club], B=p_["equipes"][adv], effectif=round(p_["effectif"] / 60), mt=p_.get("mt", True),
                         alertes=p_["alertes"])
 
     tdj_ctx = contexte_tdj(tdj) if tdj else None
@@ -176,6 +176,7 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
     ctx["profils"] = profils or {}
     x2 = contexte_v2(ctx, xml_path, tdj)
     ctx["occ"] = x2["occ"]                       # gardé pour les contrôles de l'appli
+    ctx["zones"], ctx["zones_adv"] = x2["zones"], x2["zones_adv"]
     html = env.get_template("base.html.j2").render(**{**ctx, **x2}, vois=lambda k: sections is None or k in sections)
     HTML(string=html, base_url=ICI).write_pdf(sortie_pdf)
     if sortie_html:
@@ -547,8 +548,11 @@ def contexte_v2(ctx, xml_path=None, tdj=None):
     x["zones"] = x["zones_adv"] = None
     if xml_path:
         import zones as Z
-        x["zones"] = Z.lire(xml_path, ctx["club"], [j["nom"] for j in ctx["joueurs"]] + [g["nom"] for g in ctx["gardiens"]])
-        x["zones_adv"] = Z.lire(xml_path, ctx["adv"])
+        x["zones"] = Z.lire(xml_path, ctx["club"], ctx["adv"],
+                            [j["nom"] for j in ctx["joueurs"]] + [g["nom"] for g in ctx["gardiens"]])
+        x["zones_adv"] = Z.lire(xml_path, ctx["adv"], ctx["club"])
+        if x["zones"]:
+            x["zones"]["collectif"] = ctx["A"]["pertes"] + ctx["A"]["passes_loupees"]
     x["terrain_connu"] = any(b["champ"] for b in x["buts_chrono"])
     # page des buts : cartes compactes au-delà de 2 buts d'un côté, puis frise et tableau à la suite
     n = max(sum(b["pour"] for b in x["buts_chrono"]), sum(not b["pour"] for b in x["buts_chrono"]), 1)
