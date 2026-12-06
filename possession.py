@@ -120,6 +120,16 @@ def calculer(xml_path, equipes):
     if sans_tag > 30:
         alertes.append(f"Possession : {sans_tag / 60:.1f} min de jeu sans aucun tag de possession (non attribuées)")
     tot = {e: sec[(e, 1)] + sec[(e, 2)] for e in equipes}
+    mesure = sum(tot.values())
+    # un match = 40 min de jeu effectif : le temps mesuré (souvent un peu moins, tags manquants ou vidéo
+    # incomplète) est ramené à 40 min en gardant la part de chaque équipe
+    if mesure:
+        k = 2400 / mesure
+        tot = {e: v * k for e, v in tot.items()}
+    # secondes entières qui font exactement 40:00 au total (sinon 15:48 + 24:11 = 39:59)
+    if mesure and len(equipes) == 2:
+        a = round(tot[equipes[0]])
+        tot = {equipes[0]: a, equipes[1]: 2400 - a}
     eff = sum(tot.values())
     res = {}
     for e in equipes:
@@ -128,7 +138,7 @@ def calculer(xml_path, equipes):
         res[e] = dict(sec=tot[e], pct=round(tot[e] / eff * 100) if eff else 0, n=n,
                       moy=round(tot[e] / n) if n else 0, pct_mt1=round(m[1]), pct_mt2=round(m[2]),
                       mmss=f"{int(tot[e] // 60)} min {int(tot[e] % 60):02d}")
-    if abs(eff / 60 - 40) > 4:
-        alertes.append(f"Possession : {eff / 60:.1f} min de jeu effectif mesurées (40 attendues) : "
+    if abs(mesure / 60 - 40) > 4:
+        alertes.append(f"Possession : {mesure / 60:.1f} min de jeu mesurées, ramenées à 40 min (parts gardées) : "
                        "vérifier les tags de possession et « Sortie de Jeu »")
-    return dict(equipes=res, effectif=eff, alertes=alertes, mt=t2 is not None)
+    return dict(equipes=res, effectif=eff, mesure=mesure, alertes=alertes, mt=t2 is not None)
