@@ -544,6 +544,11 @@ def contexte_v2(ctx, xml_path=None, tdj=None):
     x["buts_chrono"] = chrono_buts(ctx, xml_path, tdj)
     x["occ"] = contexte_occasions(ctx, xml_path, tdj) if xml_path else None
     x["fiches_joueurs"] = pages_joueurs(ctx, x)
+    x["zones"] = x["zones_adv"] = None
+    if xml_path:
+        import zones as Z
+        x["zones"] = Z.lire(xml_path, ctx["club"], [j["nom"] for j in ctx["joueurs"]] + [g["nom"] for g in ctx["gardiens"]])
+        x["zones_adv"] = Z.lire(xml_path, ctx["adv"])
     x["terrain_connu"] = any(b["champ"] for b in x["buts_chrono"])
     # page des buts : cartes compactes au-delà de 2 buts d'un côté, puis frise et tableau à la suite
     n = max(sum(b["pour"] for b in x["buts_chrono"]), sum(not b["pour"] for b in x["buts_chrono"]), 1)

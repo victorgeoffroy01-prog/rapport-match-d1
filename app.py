@@ -110,6 +110,7 @@ CONTENU_CLUB = [("couverture", "Couverture : score, buteurs, passeurs et minutes
                 ("buts", "Les buts : score au fil du match, joueurs sur le terrain", None),
                 ("tirs_duels", "Tirs, duels, ballons perdus et gagnés, possessions par type", None),
                 ("occasions", "Occasions : qui crée, qui finit (bouton Occasions)", "XML"),
+                ("zones", "Pertes de balle par zone du terrain (défense, milieu, attaque)", "XML"),
                 ("possession", "Temps avec le ballon, par mi-temps", "XML"),
                 ("temps_jeu", "Temps de jeu effectif", "temps de jeu (appli ou XML)"),
                 ("joueurs", "Tableau des joueurs et gardien", None),
@@ -139,7 +140,7 @@ if club_actif:
     with cc_:
         with st.expander(f"Rapport {niveau} : contenu et réglages"):
             contenu_club = CONTENU_CLUB + ([("cartes", "Cartes de terrain", "XML avec positions")] if niveau == "Premium" else [])
-            dispo_club = {"possession": bool(xml_file), "occasions": bool(xml_file), "cartes": xml_pos,
+            dispo_club = {"possession": bool(xml_file), "occasions": bool(xml_file), "zones": bool(xml_file), "cartes": xml_pos,
                           "temps_jeu": bool(tj_file or xml_file)}
             sections_club = cocher(contenu_club, dispo_club, "c")
             c_def = rapport_club.couleurs(equipe_analysee)
@@ -315,6 +316,11 @@ if generer:
                         controles_rc = controles_club.tout(ctx_club, raw_path, xml_path, tdj_res, compo_path)
                         occ_ = ctx_club.get("occ") or {}
                         controles_rc += [f"À vérifier : occasion {x_}" for x_ in occ_.get("a_verifier", [])]
+                        zo_ = ctx_club.get("zones") or {}
+                        controles_rc += [f"À vérifier : perte de balle à {t_} (vidéo) sans zone 1, 2 ou 3"
+                                         for t_ in zo_.get("sans_zone", [])]
+                        if zo_.get("n"):
+                            controles_rc.append(f"OK : {zo_['n']} pertes de balle placées par zone")
                         if occ_.get("n"):
                             controles_rc.append(f"OK : {occ_['n']} occasions lues (origine / conclusion)")
                         if controles_rc_premium:
