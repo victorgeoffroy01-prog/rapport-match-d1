@@ -30,7 +30,7 @@ def lire(xml_path, equipe, adv, noms_equipe=None):
     noms = {_sa(n) for n in noms_equipe} if noms_equipe else None
     cs = codes(equipe, adv)
     pertes = [i for i in pages_match._instances(xml_path) if _sa(i["code"]) in cs]
-    zones, sans_zone, par_joueur = {1: 0, 2: 0, 3: 0}, [], {}
+    zones, sans_zone, par_joueur, sans_joueur = {1: 0, 2: 0, 3: 0}, [], {}, 0
     for p in sorted(pertes, key=lambda i: i["t"]):
         z = [int(m.group(1)) for txt, _ in p["labels"] for m in [ZONE.match(str(txt))] if m]
         if len(set(z)) != 1:
@@ -38,7 +38,10 @@ def lire(xml_path, equipe, adv, noms_equipe=None):
             continue
         z = z[0]
         zones[z] += 1
-        for num, nom, _ in _joueurs(p["labels"], noms):
+        js = _joueurs(p["labels"], noms)
+        if not js:
+            sans_joueur += 1
+        for num, nom, _ in js:
             j = par_joueur.setdefault(nom, {"nom": nom, "num": num, 1: 0, 2: 0, 3: 0})
             j[z] += 1
     n = sum(zones.values())
@@ -48,5 +51,5 @@ def lire(xml_path, equipe, adv, noms_equipe=None):
     for j in joueurs:
         j["total"] = j[1] + j[2] + j[3]
     pct = {z: round(100 * v / n) if n else 0 for z, v in zones.items()}
-    return dict(zones=zones, pct=pct, n=n, total=len(pertes), sans_zone=sans_zone, joueurs=joueurs,
+    return dict(zones=zones, pct=pct, n=n, total=len(pertes), sans_joueur=sans_joueur, sans_zone=sans_zone, joueurs=joueurs,
                 noms=NOMS_ZONES, max=max(zones.values()))

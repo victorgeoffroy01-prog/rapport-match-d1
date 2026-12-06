@@ -322,7 +322,10 @@ if generer:
                         if zo_ and zo_.get("total") != zo_.get("collectif"):
                             controles_rc.append(f"À corriger : {zo_.get('total')} ballons perdus dans le XML, "
                                                 f"{zo_.get('collectif')} au collectif (pertes + passes loupées)")
-                        elif zo_.get("n"):
+                        if zo_.get("sans_joueur"):
+                            controles_rc.append(f"À vérifier : {zo_['sans_joueur']} ballons perdus sans joueur "
+                                                f"{equipe_analysee} dans le XML : absents du tableau par joueur")
+                        if zo_ and zo_.get("total") == zo_.get("collectif") and zo_.get("n"):
                             controles_rc.append(f"OK : {zo_['n']} ballons perdus placés par zone sur {zo_['total']}")
                         if occ_.get("n"):
                             controles_rc.append(f"OK : {occ_['n']} occasions lues (origine / conclusion)")

@@ -544,7 +544,6 @@ def contexte_v2(ctx, xml_path=None, tdj=None):
     x["bilan_plus"], x["bilan_moins"] = bilan(ctx)
     x["buts_chrono"] = chrono_buts(ctx, xml_path, tdj)
     x["occ"] = contexte_occasions(ctx, xml_path, tdj) if xml_path else None
-    x["fiches_joueurs"] = pages_joueurs(ctx, x)
     x["zones"] = x["zones_adv"] = None
     if xml_path:
         import zones as Z
@@ -554,6 +553,7 @@ def contexte_v2(ctx, xml_path=None, tdj=None):
         if x["zones"]:
             x["zones"]["collectif"] = ctx["A"]["pertes"] + ctx["A"]["passes_loupees"]
     x["terrain_connu"] = any(b["champ"] for b in x["buts_chrono"])
+    x["fiches_joueurs"] = pages_joueurs(ctx, x)
     # page des buts : cartes compactes au-delà de 2 buts d'un côté, puis frise et tableau à la suite
     n = max(sum(b["pour"] for b in x["buts_chrono"]), sum(not b["pour"] for b in x["buts_chrono"]), 1)
     x["p3_compact"] = n > 2
@@ -565,6 +565,8 @@ def contexte_v2(ctx, xml_path=None, tdj=None):
     x["p3_bas"] = x["p3_axe"] + 26                     # 1re ligne d'étiquettes sous l'axe
     x["p3_echelle"] = x["p3_bas"] + rb * 36 + 2        # 0', Mi-temps, 40' sous les étiquettes
     x["p3_y_terrain"] = x["p3_y_frise"] + 38 + x["p3_echelle"] + 40
+    # tableau « sur le terrain » : ~38 px par but ; s'il dépasse le pied de page, il passe sur une page suivante
+    x["p3_suite"] = x["p3_y_terrain"] + 36 + 34 + 40 * len(x["buts_chrono"]) > 1123 - 80
     return x
 
 
