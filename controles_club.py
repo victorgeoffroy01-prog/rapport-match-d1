@@ -74,20 +74,30 @@ def feuille_vs_xml(raw_path, xml_path, equipes):
     return out
 
 
-def sommes_feuille(raw_path, equipes):
-    """Une action taguée a au plus un joueur : la somme des colonnes joueurs (« 9. NOM ») ne peut pas
-    dépasser le total de la ligne."""
+def sommes_feuille(raw_path, equipes, compo_path=None):
+    """Une action a au plus un joueur de chaque équipe : l'auteur, et parfois l'adversaire concerné
+    (« Interception LAVAL » + le joueur des Artistes qui a perdu le ballon, « Tir Cadré » + le gardien).
+    Pour chaque équipe, la somme de ses colonnes joueurs ne peut pas dépasser le total de la ligne."""
     header, rows = PM.load_raw(raw_path)
-    cols = [k for k, h in enumerate(header) if h and re.fullmatch(r"\d+\.\s*.+", str(h).strip())]
+    groupes = {}
+    if compo_path:
+        compo = PM.load_compo(compo_path)
+        col_map, _, _ = PM.build_column_map(header, {t: compo[t] for t in equipes if t in compo})
+        for k, (team, _) in col_map.items():
+            groupes.setdefault(team, []).append(k)
+    if not groupes:   # sans compo : toutes les colonnes « 9. NOM » ensemble
+        groupes = {None: [k for k, h in enumerate(header) if h and re.fullmatch(r"\d+\.\s*.+", str(h).strip())]}
     out = []
     for label, vals in rows:
         tot = vals[-1]
         if not isinstance(tot, (int, float)):
             continue
-        n = sum(vals[k] for k in cols if k < len(vals) and isinstance(vals[k], (int, float)))
-        if n > tot:
-            out.append(f"À corriger : « {' '.join(str(label).split())} » total {int(tot)} mais {int(n)} attribué(s) "
-                       "aux joueurs (une action avec deux joueurs ?)")
+        for team, cols in groupes.items():
+            n = sum(vals[k] for k in cols if k < len(vals) and isinstance(vals[k], (int, float)))
+            if n > tot:
+                qui = f" de {team}" if team else ""
+                out.append(f"À corriger : « {' '.join(str(label).split())} » total {int(tot)} mais {int(n)} attribué(s) "
+                           f"aux joueurs{qui} (deux joueurs{qui} sur la même action ?)")
     return out
 
 
@@ -219,7 +229,7 @@ def tout(ctx, raw_path, xml_path=None, tdj=None, compo_path=None):
     eqs = [club, adv]
     out = tirs(A, B, club, adv) + buts(A, B, club, adv, ctx.get("buts_club"), ctx.get("buts_adv"), xml_path)
     out += passes(A, B, club, adv, ctx.get("buts_club"), ctx.get("buts_adv"))
-    out += sommes_feuille(raw_path, eqs)
+    out += sommes_feuille(raw_path, eqs, compo_path)
     if compo_path:
         out += regles_site(raw_path, compo_path, eqs)
     if xml_path:

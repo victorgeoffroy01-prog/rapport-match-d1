@@ -206,7 +206,8 @@ def _carte_gardien(nom, carte):
                 g["rel_diff_ko"] = _a_gauche(carte, x, y)
             else:
                 # nouveau modèle : « 6/8 difficiles » (réussies / tentées)
-                c = [o for o in carte if 0 < x - o[0] <= 70 and abs(o[1] - y) <= TOL and re.fullmatch(frac, o[2])]
+                # 110 : la carte du gardien seul (rapport « une équipe ») est en plus gros caractères
+                c = [o for o in carte if 0 < x - o[0] <= 110 and abs(o[1] - y) <= TOL and re.fullmatch(frac, o[2])]
                 f = _fraction(min(c, key=lambda o: x - o[0])[2]) if c else None
                 if f:
                     g["rel_diff_ok"], g["rel_diff_ko"] = f[0], f[1] - f[0]
