@@ -20,9 +20,11 @@ ROLES = {
     "passes": ("Base des passes décisives", False),
     "temps_jeu": ("Temps de jeu (appli)", False),
     "xml": ("Export XML Nacsport", False),
+    "fiches": ("Fiches joueurs (photos des pages joueurs)", False),
 }
 # fichiers du dépôt du site, lus en lecture seule (jamais écrits d'ici)
-DEPOT_SITE = {"compo": "Compo D1 .xlsx", "buteurs": "But_D1_26_27.xlsx", "passes": "PasseD_26_27.xlsx"}
+DEPOT_SITE = {"compo": "Compo D1 .xlsx", "buteurs": "But_D1_26_27.xlsx", "passes": "PasseD_26_27.xlsx",
+              "fiches": "D1_Fiches_Clubs_Joueurs_26_27.xlsx"}
 
 
 class Fichier:
@@ -45,6 +47,9 @@ def role(nom, data):
     except Exception:
         return None
     onglets = [s.strip().upper() for s in wb.sheetnames]
+    if "MODE EMPLOI" in onglets and len(onglets) > 1 and \
+            str(wb[wb.sheetnames[1]]["A1"].value or "").upper().startswith("FICHE CLUB"):
+        return "fiches"
     if "TEMPS DE JEU" in onglets:
         return "temps_jeu"
     if any(s.startswith("PASSE") for s in onglets):
@@ -88,6 +93,19 @@ def depuis_site(jeton, depot="victorgeoffroy01-prog/d1-futsal-2026", branche="ma
         except Exception:
             pass
     return out
+
+
+def photo_site(jeton, fichier, depot="victorgeoffroy01-prog/d1-futsal-2026", branche="main"):
+    """Photo d'un joueur (assets/joueurs/<fichier>) lue sur le dépôt du site, ou None."""
+    url = (f"https://api.github.com/repos/{depot}/contents/"
+           f"{urllib.request.quote('assets/joueurs/' + fichier)}?ref={branche}")
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {jeton}",
+                                               "Accept": "application/vnd.github.raw"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as rep:
+            return rep.read()
+    except Exception:
+        return None
 
 
 def equipes(F):

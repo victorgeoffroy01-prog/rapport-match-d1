@@ -33,6 +33,11 @@ try:
     jeton = st.secrets.get("github_token")
 except Exception:          # pas de secrets.toml : on dépose les bases à la main
     jeton = None
+@st.cache_data(ttl=3600, show_spinner=False)
+def _photo_site(j, fichier):
+    return fichiers.photo_site(j, fichier)
+
+
 @st.cache_data(ttl=120, show_spinner=False)
 def _bases_site(j):
     return {r: (f.name, f.data) for r, f in fichiers.depuis_site(j).items()}
@@ -40,7 +45,7 @@ def _bases_site(j):
 
 if jeton and any(r not in F for r in fichiers.DEPOT_SITE):
     # relu sur GitHub toutes les 2 min au plus ; le bouton force la relecture juste après un Push
-    if st.button("Recharger compo, buteurs et passes depuis le site (après un Push)"):
+    if st.button("Recharger compo, buteurs, passes et fiches depuis le site (après un Push)"):
         _bases_site.clear()
     for r, (n, d) in _bases_site(jeton).items():
         F.setdefault(r, fichiers.Fichier(n, d, "site D1"))
@@ -107,7 +112,8 @@ CONTENU_CLUB = [("couverture", "Couverture : score, buteurs, passeurs et minutes
                 ("occasions", "Occasions : qui crée, qui finit (bouton Occasions)", "XML"),
                 ("possession", "Temps avec le ballon, par mi-temps", "XML"),
                 ("temps_jeu", "Temps de jeu effectif", "temps de jeu (appli ou XML)"),
-                ("joueurs", "Tableau des joueurs et gardien", None)]
+                ("joueurs", "Tableau des joueurs et gardien", None),
+                ("fiches_joueurs", "Une page par joueur : photo, numéro, stats détaillées", None)]
 
 
 def cocher(contenu, dispo, cle):
@@ -284,12 +290,19 @@ if generer:
                 try:
                     with st.spinner("Rapport club en cours..."):
                         chemin_club = os.path.join(tmp, "rapport_club.pdf")
+                        profils = None
+                        if "fiches_joueurs" in (sections_club or set()) and F.get("fiches"):
+                            import fiches, parse_match as PM_
+                            compo_eq = PM_.load_compo(compo_path).get(equipe_analysee, [])
+                            profils = fiches.profils(F["fiches"].data, equipe_analysee,
+                                                     [(p["nom"], p.get("numero")) for p in compo_eq],
+                                                     (lambda n: _photo_site(jeton, n)) if jeton else None)
                         ctx_club = rapport_club.generer(raw_path, compo_path, equipe_analysee, chemin_club,
                                              saison=saison.replace("Saison ", ""), goals_db_path=goals_path,
                                              journee_num=journee_in, competition=competition.title(),
                                              xml_path=xml_path, sortie_html=chemin_club.replace(".pdf", ".html"),
                                              tdj=tdj_res, passes_db_path=passes_path, couleurs_club=couleurs_choisies,
-                                             sections=sections_club)
+                                             sections=sections_club, profils=profils)
                         if niveau == "Premium" and xml_path and "cartes" in (sections_club or set()):
                             try:
                                 rapport_club.ajouter_cartes(chemin_club, xml_path, ctx_club)

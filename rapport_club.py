@@ -77,7 +77,7 @@ def stats_equipe(ri, eq, adv):
 
 def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 Futsal", saison="2026-2027",
             date="", goals_db_path=None, journee_num=None, xml_path=None, sortie_html=None, tdj=None,
-            passes_db_path=None, couleurs_club=None, sections=None):
+            passes_db_path=None, couleurs_club=None, sections=None, profils=None):
     """tdj : temps de jeu au format commun (tdj.depuis_appli / tdj.depuis_nacsport), ou None."""
     header, rows = PM.load_raw(raw_path)
     ps, ts, _, _ = PM.compute(raw_path, compo_path)
@@ -114,7 +114,8 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
             pertes=s["perte_balle"], pl=s["passe_loupee"], recup=s["recuperation"], inter=s["interception"],
             doff=(s["duel_off_gagne"], s["duel_off_gagne"] + s["duel_off_perdu"]),
             ddef=(s["duel_def_gagne"], s["duel_def_gagne"] + s["duel_def_perdu"]),
-            fs=s["faute_subie"], fc=s["faute_commise"], pd=s["passe_decisive"]))
+            fs=s["faute_subie"], fc=s["faute_commise"], pd=s["passe_decisive"],
+            hc=s["tirs_hc"], contres=s["tirs_contres"]))
     joueurs.sort(key=lambda j: (-j["buts"], -j["tirs"], j["nom"]))
     # numéros de maillot (compo)
     nums = {p["nom"]: p.get("numero") for p in PM.load_compo(compo_path).get(club, [])}
@@ -172,6 +173,7 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
     # sections cochées dans l'appli (None = tout) : couverture, essentiel, buts, tirs_duels, possession,
     # temps_jeu, joueurs. Les pages retirées disparaissent, la numérotation se resserre.
     env = jinja2.Environment(loader=jinja2.FileSystemLoader(os.path.join(ICI, "club_v2")))
+    ctx["profils"] = profils or {}
     x2 = contexte_v2(ctx, xml_path, tdj)
     ctx["occ"] = x2["occ"]                       # gardé pour les contrôles de l'appli
     html = env.get_template("base.html.j2").render(**{**ctx, **x2}, vois=lambda k: sections is None or k in sections)
@@ -413,6 +415,92 @@ def contexte_occasions(ctx, xml_path, tdj=None):
     return r
 
 
+def pages_joueurs(ctx, x):
+    """Une page par joueur (et par gardien) : photo, nom, numéro, ses stats détaillées et sa part dans l'équipe."""
+    prof = ctx.get("profils") or {}
+    tj = {p["nom"]: p for p in (ctx.get("tdj") or {}).get("joueurs", [])}
+    occ_n = (x.get("occ") or {}).get("n", 0)
+    occ = {j["nom"]: j for j in ((x.get("occ") or {}).get("joueurs") or [])} if occ_n else {}
+    # passes décisives : base passeurs si elle a servi, sinon le tag Nacsport
+    pd_base = None
+    if any("passeur" in b for b in ctx.get("buts_club") or []):
+        pd_base = {}
+        for b in ctx["buts_club"]:
+            if b.get("passeur"):
+                pd_base[b["passeur"]] = pd_base.get(b["passeur"], 0) + 1
+    tous = ctx["joueurs"]
+
+    def ligne(lib, v, total, sur=None):
+        val = f"{v}/{sur}" if sur is not None else str(v)
+        return dict(lib=lib, val=val, w=round(100 * v / total, 1) if total else 0,
+                    part=f"{round(100 * v / total)} % de l'équipe" if total else "-")
+
+    def tot(cle, i=None):
+        return sum((k[cle][i] if i is not None else (k.get(cle) or 0)) for k in tous)
+
+    def entete(nom, num):
+        p = prof.get(nom, {})
+        infos = [v for v in (p.get("poste"), (f"pied {str(p['pied']).lower()}" if p.get("pied") else None),
+                             p.get("nationalite")) if v]
+        return dict(nom=nom, num=num or "", nom_complet=p.get("nom_complet") or nom, infos=", ".join(infos),
+                    photo=p.get("photo"))
+
+    def terrain(nom):
+        t = tj.get(nom)
+        if not t:
+            return None
+        bm = [b for b in x.get("buts_chrono", []) if b.get("champ") and nom in b["champ"]]
+        return dict(t1=t["t1"], t2=t["t2"], tt=t["tt"], pour=sum(b["pour"] for b in bm),
+                    contre=sum(not b["pour"] for b in bm), connu=x.get("terrain_connu"))
+
+    def pl(n, mot):
+        return mot + ("s" if n > 1 else "")
+
+    pages = []
+    for g in ctx.get("gardiens") or []:
+        t = tj.get(g["nom"])
+        f = entete(g["nom"], g.get("num"))
+        f.update(gardien=True, terrain=terrain(g["nom"]),
+                 tuiles=[dict(v=f"{g['arrets']}/{g['subis']}", l="arrêts"), dict(v=f"{g['pct']} %", l="d'arrêts"),
+                         dict(v=str(g["buts"]), l=pl(g["buts"], "but") + " " + pl(g["buts"], "encaissé")),
+                         dict(v=t["tt"] if t else "-", l="temps de jeu")],
+                 blocs=[("Dans le but", [dict(lib="Tirs cadrés subis", val=str(g["subis"])),
+                                         dict(lib="Arrêts", val=str(g["arrets"])),
+                                         dict(lib="Buts encaissés", val=str(g["buts"]))]),
+                        ("Relances et ballon", [dict(lib="Relances réussies", val=f"{g['rel_ok']}/{g['rel_tot']}"),
+                                                dict(lib="Relances faciles", val=str(g["rel_fac"])),
+                                                dict(lib="Relances difficiles réussies", val=f"{g['rel_dok']}/{g['rel_dtot']}"),
+                                                dict(lib="Passes loupées dans le jeu", val=str(g["pl_jeu"])),
+                                                dict(lib="Pertes de balle", val=str(g["pertes"])),
+                                                dict(lib="Interceptions", val=str(g["inter"])),
+                                                dict(lib="Récupérations", val=str(g["recup"]))])])
+        pages.append(f)
+    for j in sorted(tous, key=lambda k: (int(k["num"]) if str(k.get("num", "")).isdigit() else 999, k["nom"])):
+        pd = pd_base.get(j["nom"], 0) if pd_base is not None else j.get("pd", 0)
+        t = tj.get(j["nom"])
+        f = entete(j["nom"], j.get("num"))
+        attaque = [ligne("Tirs", j["tirs"], tot("tirs")), ligne("Tirs cadrés (buts compris)", j["cadres"], tot("cadres")),
+                   ligne("Tirs hors cadre", j.get("hc", 0), tot("hc")), ligne("Tirs contrés", j.get("contres", 0), tot("contres")),
+                   ligne("Duels offensifs gagnés", j["doff"][0], tot("doff", 0), sur=j["doff"][1]),
+                   ligne("Fautes subies", j["fs"], tot("fs"))]
+        if occ_n:
+            o = occ.get(j["nom"], {})
+            attaque += [ligne("Occasions créées", o.get("origine", 0), occ_n),
+                        ligne("Occasions conclues", o.get("conclusion", 0), occ_n)]
+        defense = [ligne("Récupérations", j["recup"], tot("recup")), ligne("Interceptions", j["inter"], tot("inter")),
+                   ligne("Duels défensifs gagnés", j["ddef"][0], tot("ddef", 0), sur=j["ddef"][1]),
+                   ligne("Pertes de balle", j["pertes"], tot("pertes")), ligne("Passes loupées", j["pl"], tot("pl")),
+                   ligne("Fautes commises", j["fc"], tot("fc"))]
+        f.update(gardien=False, terrain=terrain(j["nom"]),
+                 tuiles=[dict(v=str(j["buts"]), l=pl(j["buts"], "but")),
+                         dict(v=str(pd), l=pl(pd, "passe") + " " + pl(pd, "décisive")),
+                         dict(v=f"{j['cadres']}/{j['tirs']}", l="tirs cadrés"),
+                         dict(v=t["tt"] if t else "-", l="temps de jeu")],
+                 attaque=attaque, defense=defense)
+        pages.append(f)
+    return pages
+
+
 def contexte_v2(ctx, xml_path=None, tdj=None):
     """Valeurs calculées pour la mise en page club_v2 (canevas validé) : espacements selon le nombre de lignes,
     largeurs des barres, textes des points forts et faibles."""
@@ -454,6 +542,7 @@ def contexte_v2(ctx, xml_path=None, tdj=None):
     x["bilan_plus"], x["bilan_moins"] = bilan(ctx)
     x["buts_chrono"] = chrono_buts(ctx, xml_path, tdj)
     x["occ"] = contexte_occasions(ctx, xml_path, tdj) if xml_path else None
+    x["fiches_joueurs"] = pages_joueurs(ctx, x)
     x["terrain_connu"] = any(b["champ"] for b in x["buts_chrono"])
     # page des buts : cartes compactes au-delà de 2 buts d'un côté, puis frise et tableau à la suite
     n = max(sum(b["pour"] for b in x["buts_chrono"]), sum(not b["pour"] for b in x["buts_chrono"]), 1)
