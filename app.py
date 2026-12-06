@@ -33,16 +33,21 @@ try:
     jeton = st.secrets.get("github_token")
 except Exception:          # pas de secrets.toml : on dépose les bases à la main
     jeton = None
+@st.cache_data(ttl=120, show_spinner=False)
+def _bases_site(j):
+    return {r: (f.name, f.data) for r, f in fichiers.depuis_site(j).items()}
+
+
 if jeton and any(r not in F for r in fichiers.DEPOT_SITE):
-    @st.cache_data(ttl=600, show_spinner=False)
-    def _bases_site(j):
-        return {r: (f.name, f.data) for r, f in fichiers.depuis_site(j).items()}
+    # relu sur GitHub toutes les 2 min au plus ; le bouton force la relecture juste après un Push
+    if st.button("Recharger compo, buteurs et passes depuis le site (après un Push)"):
+        _bases_site.clear()
     for r, (n, d) in _bases_site(jeton).items():
         F.setdefault(r, fichiers.Fichier(n, d, "site D1"))
 lignes = []
 for r, (lib, oblig) in fichiers.ROLES.items():
     f = F.get(r)
-    etat = (f"✅ {f.name}" + (" (à jour, site D1)" if f.source == "site D1" else "")
+    etat = (f"✅ {f.name}" + (" (lu sur le site D1, dernière version poussée)" if f.source == "site D1" else "")
             + (" (sans positions : pas de cartes)" if r == "xml" and not f.positions else "")) if f else ("❌ manquant" if oblig else "facultatif")
     lignes.append({"Fichier": lib + (" *" if oblig else ""), "Reconnu": etat})
 st.dataframe(lignes, hide_index=True, use_container_width=True)
