@@ -177,8 +177,30 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
     x2 = contexte_v2(ctx, xml_path, tdj)
     ctx["occ"] = x2["occ"]                       # gardé pour les contrôles de l'appli
     ctx["zones"], ctx["zones_adv"] = x2["zones"], x2["zones_adv"]
-    html = env.get_template("base.html.j2").render(**{**ctx, **x2}, vois=lambda k: sections is None or k in sections)
-    HTML(string=html, base_url=ICI).write_pdf(sortie_pdf)
+    # Ajustement automatique : si un bloc sort du cadre, il passe sur une page suivante ; sinon on resserre les lignes.
+    vois = lambda k: sections is None or k in sections
+    for _ in range(6):
+        html = env.get_template("base.html.j2").render(**{**ctx, **x2}, vois=vois)
+        doc = HTML(string=html, base_url=ICI).render()
+        trop = debordements(doc)
+        if not trop:
+            break
+        pages = {t for _, t in trop}
+        if "P07" in pages and not x2["p7_suite"]:
+            x2["p7_suite"] = True
+        elif "P03" in pages and not x2["p3_suite"]:
+            x2["p3_suite"] = True
+        elif "P07" in pages and x2["pad_pl"] > 3:
+            x2["pad_pl"] -= 1
+            x2["y_note_pl"] = round(180 + 48 + len(ctx["joueurs"]) * (2 * x2["pad_pl"] + 21.4))
+        elif "P06" in pages and x2["pad_tdj"] > 3:
+            nj = len((ctx.get("tdj") or {}).get("joueurs") or [])
+            x2["pad_tdj"] -= 2
+            x2["y_legende_tdj"] = 180 + 34 + nj * (2 * x2["pad_tdj"] + 33) + 28
+        else:
+            break
+    ctx["debordements"] = trop
+    doc.write_pdf(sortie_pdf)
     if sortie_html:
         with open(sortie_html, "w", encoding="utf-8") as f:
             f.write(version_modifiable(html, f"Rapport {club} - {adv}"))
@@ -569,7 +591,38 @@ def contexte_v2(ctx, xml_path=None, tdj=None):
     x["p3_y_terrain"] = x["p3_y_frise"] + 38 + x["p3_echelle"] + 40
     # tableau « sur le terrain » : ~38 px par but ; s'il dépasse le pied de page, il passe sur une page suivante
     x["p3_suite"] = x["p3_y_terrain"] + 36 + 34 + 40 * len(x["buts_chrono"]) > 1123 - 80
+    # gardiens sous le tableau joueurs : 1 carte (~330 px), 2 cartes côte à côte (~330 px), sinon empilées
+    ng = len(ctx.get("gardiens") or [])
+    h_gk = 55 + (340 if ng <= 2 else 340 * ng)
+    x["p7_suite"] = bool(ng) and x["y_note_pl"] + 39 + h_gk > 1123 - 80
     return x
+
+
+def debordements(doc):
+    """Pages où du texte sort du cadre : [(page, repère data-p du modèle)].
+    Texte sous le pied de page, ou page sans modèle (le contenu de la page d'avant a coulé dessus)."""
+    from weasyprint.formatting_structure import boxes as BX
+    out, prec = [], "?"
+    for i, p in enumerate(doc.pages):
+        limite = p.height - 20
+
+        def walk(b, tag=None):
+            el = getattr(b, "element", None)
+            if el is not None and el.get("data-p"):
+                tag = el.get("data-p")
+            if isinstance(b, BX.TextBox) and b.text.strip():
+                yield tag, b.position_y + b.height
+            for c in getattr(b, "children", None) or []:
+                yield from walk(c, tag)
+        textes = list(walk(p._page_box))
+        tags = [t for t, _ in textes if t]
+        if not tags:                                   # page en trop
+            out.append((i + 1, prec))
+            continue
+        prec = max(set(tags), key=tags.count)
+        if any(bas > limite for _, bas in textes):
+            out.append((i + 1, prec))
+    return out
 
 
 def bilan(ctx):

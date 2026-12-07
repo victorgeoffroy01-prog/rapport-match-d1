@@ -339,6 +339,8 @@ if generer:
                             controles_rc.append(f"OK : {zo_['n']} ballons perdus placés par zone sur {zo_['total']}")
                         if occ_.get("n"):
                             controles_rc.append(f"OK : {occ_['n']} occasions lues (origine / conclusion)")
+                        controles_rc += [f"À corriger : texte qui sort du cadre page {p_} du rapport club"
+                                         for p_, _ in ctx_club.get("debordements") or []]
                         if controles_rc_premium:
                             controles_rc = [controles_rc_premium] + controles_rc
                         with open(chemin_club, "rb") as f:
