@@ -264,6 +264,14 @@
 {% endif %}
   /* une seule équipe analysée : son gardien seul, centré et plus gros */
   .gk-seul{ width:74%; margin:{{ 30 * gk_k }}px auto 0; }
+  /* équipe analysée avec 2 gardiens (carré et post) : une carte par gardien, côte à côte */
+  .gk-seul.deux{ width:98%; }
+  .gk-seul.deux .gk-box2{ display:inline-block; vertical-align:top; width:47%; margin:0 1%; box-sizing:border-box; }
+  .gk-seul.deux .gk-box2{ padding:{{ 12 * gk_k }}px {{ 12 * gk_k }}px; }
+  .gk-seul.deux .gk-box2 .grid2 div, .gk-seul.deux .gk-box2 .hc-grid div:not(.hc-lab){ font-size:{{ 13 * gk_k }}px; white-space:nowrap; }
+  .gk-seul.deux .gk-box2 .grid2 b{ font-size:{{ 17 * gk_k }}px; }
+  .gk-seul.deux .gk-box2 .hc-grid b{ font-size:{{ 14 * gk_k }}px; }
+  .gk-seul.deux .gk-box2 .grid2, .gk-seul.deux .gk-box2 .hc-grid{ column-gap:10px; }
   .gk-seul h6{ font-family:'Playfair Display','Lora',serif; font-size:{{ 30 * gk_k }}px; font-weight:800; margin:0 0 10px;
     padding-bottom:10px; border-bottom:2px solid var(--ink); text-align:center; }
   .gk-seul .h6-logo{ height:{{ 34 * gk_k }}px; width:{{ 34 * gk_k }}px; vertical-align:-6px; margin-right:8px; }
@@ -398,7 +406,7 @@
   <hr class="rule">
   <h1 class="title" style="font-size:30px;">Les gardiens au révélateur</h1>
   {% if seule %}{% set gks = gardiens_a if seule == 'a' else gardiens_b %}
-  <div class="gk-seul">
+  <div class="gk-seul{% if gks|length == 2 and not story %} deux{% endif %}">
     <h6>{% if seule == 'a' %}{% if logo_a %}<img class="h6-logo" src="{{ logo_a }}">{% endif %}{{ team_a }}{% else %}{% if logo_b %}<img class="h6-logo" src="{{ logo_b }}">{% endif %}{{ team_b }}{% endif %}</h6>
       {% for gk in gks %}
       <div class="gk-box2">

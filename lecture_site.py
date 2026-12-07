@@ -220,8 +220,20 @@ def _gardiens(mots, equipes, seul=None):
     interdits = {"STATISTIQUES", "INDIVIDUELLES", "TOULOUSE"} | {w for e in equipes for w in _sa(e).split()}
     y_min = min((m[1] for m in mots if _sa(m[2]) == "ARRETS"), default=0) - 80
     out = {0: [], 1: []}
+    zones = []
     for cote in ((seul,) if seul is not None else (0, 1)):
         zone = [m for m in mots if (seul is not None or (m[0] >= 500) == bool(cote)) and y_min <= m[1] < BAS]
+        # rapport « une équipe » avec 2 gardiens côte à côte : deux colonnes, coupées au milieu de la page
+        if seul is not None:
+            ar = sorted(m[0] for m in zone if _sa(m[2]) == "ARRETS"
+                        and not any(0 < m[0] - o[0] <= 70 and abs(o[1] - m[1]) <= TOL and o[2] == "%" for o in zone))
+            if ar and ar[-1] - ar[0] > 250:
+                xs = sorted(m[0] for m in zone)
+                coupe = (xs[0] + xs[-1]) / 2
+                zones += [(cote, [m for m in zone if m[0] < coupe]), (cote, [m for m in zone if m[0] >= coupe])]
+                continue
+        zones.append((cote, zone))
+    for cote, zone in zones:
         noms = [m for m in zone if re.fullmatch(r"[A-ZÀ-Ý][A-ZÀ-Ý.'\-]{1,}", m[2]) and _sa(m[2]) not in interdits]
         lignes_noms = _lignes(noms, 8)
         for i, lg in enumerate(lignes_noms):

@@ -373,12 +373,25 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     context["tsize_post"] = 56 if lg <= 6 else (48 if lg <= 8 else (40 if lg <= 10 else (35 if lg <= 12 else 29)))
     with open(TEMPLATE_PATH, encoding="utf-8") as f:
         template = jinja2.Template(f.read())
-    html_out = template.render(**context)
+    # Ajustement automatique : si un contenu déborde (une page HTML qui en donne deux), on resserre
+    # tailles et marges des cartes gardiens et des lignes joueurs, par paliers, jusqu'à ce que tout tienne.
+    base = {k: context[k] for k in ("gk_k", "pad_story", "pad_post")}
+    base_url = os.path.dirname(os.path.abspath(__file__))
+    for f_ in (1, 0.9, 0.8, 0.7, 0.6, 0.5):
+        context.update(gk_k=base["gk_k"] * (f_ if context["seule"] else max(f_, 0.75)),
+                       pad_story=max(2, int(base["pad_story"] * f_)), pad_post=max(2, int(base["pad_post"] * f_)))
+        html_out = template.render(**context)
+        doc = HTML(string=html_out, base_url=base_url).render()
+        attendues = html_out.count('<div class="card')
+        if len(doc.pages) <= attendues:
+            break
+    if f_ != 1:
+        infos_cartes["infos"].append(f"Mise en page resserrée ({int(f_ * 100)} %) pour que tout tienne sur la page")
 
     with open("rendered_preview.html", "w", encoding="utf-8") as f:
         f.write(html_out)
 
-    HTML(string=html_out, base_url=os.path.dirname(os.path.abspath(__file__))).write_pdf(output_pdf)
+    doc.write_pdf(output_pdf)
 
     if infos_cartes["pdf_tj"]:
         inserer_pages(output_pdf, infos_cartes["pdf_tj"], apres=apres_tj)
