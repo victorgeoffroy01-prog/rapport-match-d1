@@ -163,7 +163,17 @@ if club_actif:
                 except Exception:
                     gardiens_tdj = {}
             if source_tdj.startswith("Nacsport") and len(gardiens_tdj) > 1:
-                gardien_tdj = st.selectbox("Gardien qui a joué (s'il n'a pas de bouton dans Nacsport)", list(gardiens_tdj))
+                gks_ = list(gardiens_tdj)
+                deux_gk = st.radio("Gardiens (s'ils n'ont pas de bouton dans Nacsport)",
+                                   ["Un seul gardien", "Deux gardiens (changement)"], horizontal=True) != "Un seul gardien"
+                if not deux_gk:
+                    gardien_tdj = st.selectbox("Gardien qui a joué", gks_)
+                else:
+                    cg1, cg2, cg3 = st.columns([2, 2, 1])
+                    g1_ = cg1.selectbox("Gardien au début", gks_, key="gk1")
+                    g2_ = cg2.selectbox("Gardien après le changement", [g for g in gks_ if g != g1_], key="gk2")
+                    m_ = cg3.number_input("Minute du changement", 1, 39, 20, help="20 = à la mi-temps")
+                    gardien_tdj = [(g1_, 0, m_), (g2_, m_, 40)]
     if source_tdj == "Aucun":
         sections_club.discard("temps_jeu")
 

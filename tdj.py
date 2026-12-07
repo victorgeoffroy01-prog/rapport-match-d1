@@ -105,7 +105,8 @@ def _lire_instances(xml_path):
 
 def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
     """equipe : nom du club tagué (affichage). gardiens_compo : {nom: numéro} des gardiens de la compo.
-    gardien : gardien qui a joué s'il n'a pas de bouton (sinon le 1er gardien de la compo, avec alerte)."""
+    gardien : gardien qui a joué s'il n'a pas de bouton (sinon le 1er gardien de la compo, avec alerte),
+    ou liste [(nom, minute_debut, minute_fin)] en minutes de match (0-40) s'il y a eu changement de gardien."""
     inst = _lire_instances(xml_path)
     alertes = []
     d1 = next((i for i in inst if i["code"].lower().startswith("debut 1")), None)
@@ -143,6 +144,7 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
     res = {k: {} for k in pres}
     ctrl = dict(k={}, brut={}, power_play={}, pp_moments=[], changements=[], ecarts=[], trous=[], somme=0)
     gk_bouton = any(est_gk[k] for k in pres)
+    gk_plages = []   # [(clé, minute début, minute fin)] quand le gardien n'a pas de bouton
     if not gk_bouton:
         if gardien is None:
             if not gardiens_compo:
@@ -150,9 +152,12 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
             gardien = list(gardiens_compo)[0]
             if len(gardiens_compo) > 1:
                 alertes.append(f"Temps de jeu : pas de bouton gardien, {gardien} compté gardien tout le match (1er gardien de la compo), à changer si besoin")
-        gk_cle = (gardiens_compo.get(gardien.upper(), ""), gardien.upper())
-        res[gk_cle] = {}
-        est_gk[gk_cle] = True
+        plages = [(gardien, 0, 40)] if isinstance(gardien, str) else list(gardien)
+        for nom_g, m0, m1 in plages:
+            cle = (gardiens_compo.get(str(nom_g).upper(), ""), str(nom_g).upper())
+            res.setdefault(cle, {})
+            est_gk[cle] = True
+            gk_plages.append((cle, float(m0), float(m1)))
     champ = [k for k in pres if not est_gk[k]]
 
     # power play du club tagué : ses tags portant le descripteur « Power Play ». S'il y en a, un moment à
@@ -171,6 +176,18 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
             g = sum(1 for c in pres if est_gk[c] and any(p <= m_ < q for p, q in p_mt[c]))
             out.append((x, y, n, g))
         return out
+
+    def t_video(m, mt, jeu, k):
+        """Temps vidéo où l'horloge de match atteint la minute m (dans la mi-temps mt)."""
+        a, b = bornes[mt]
+        reste = (m - (0 if mt == 1 else 20)) * 60 / k
+        if reste <= 0:
+            return a
+        for p, q in jeu:
+            if q - p >= reste:
+                return p + reste
+            reste -= q - p
+        return b
 
     for mt, (a, b) in bornes.items():
         jeu = borner(phases, a, b)
@@ -218,8 +235,14 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
                                                duree=round(q - p), detail="5 joueurs de champ, power play" +
                                                ("" if pp_etiquete else " ?")))
         if not gk_bouton:
-            res[gk_cle][mt] = (brut - duree(pp_jeu)) * k
-            res[gk_cle][f"iv{mt}"] = []
+            for cle, m0, m1 in gk_plages:
+                lo, hi = max(m0, 0 if mt == 1 else 20), min(m1, 20 if mt == 1 else 40)
+                if hi <= lo:
+                    res[cle][mt], res[cle][f"iv{mt}"] = 0, []
+                    continue
+                iv = [(t_video(lo, mt, jeu, k), t_video(hi, mt, jeu, k) if hi < (20 if mt == 1 else 40) else b)]
+                res[cle][mt] = (duree(inter(jeu, iv)) - duree(inter(pp_jeu, iv))) * k
+                res[cle][f"iv{mt}"] = iv if len(gk_plages) > 1 else []
         # écarts regroupés, seulement pendant le jeu
         fus = []
         for x, y, n, g in ecarts:
@@ -256,6 +279,14 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
         for mt in (1, 2):
             for p, q in r.get(f"iv{mt}", []):
                 es.append((minute(p, mt), minute(q, mt)))
+        if est_gk[c] and es:   # gardien : 0-20 puis 20-27 = une seule présence
+            fus_ = [list(es[0])]
+            for e0, e1 in es[1:]:
+                if abs(e0 - fus_[-1][1]) < 0.01:
+                    fus_[-1][1] = e1
+                else:
+                    fus_.append([e0, e1])
+            es = [tuple(x) for x in fus_]
         joueurs.append(dict(num=c[0], nom=c[1], gardien=est_gk[c], mt1=mt1, mt2=mt2, total=tot,
                             entrees=len(es) if es else (1 if est_gk[c] else 0), es=es or None))
     joueurs.sort(key=lambda j: -j["total"])

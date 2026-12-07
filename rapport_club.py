@@ -378,7 +378,8 @@ def chrono_buts(ctx, xml_path=None, tdj=None):
             k[b["pour"]] += 1
             pres = [n for n, p in tdj["presences"].items() if not p["gardien"] and any(a <= t - 0.5 <= z for a, z in p["iv"])]
             b["champ"] = pres
-            b["gardien"] = "Power play" if len(pres) >= 5 else gk
+            gk_iv = [n for n, p in tdj["presences"].items() if p["gardien"] and any(a <= t - 0.5 <= z for a, z in p["iv"])]
+            b["gardien"] = "Power play" if len(pres) >= 5 else (gk_iv[0] if gk_iv else gk)
             if b["pour"] and len(pres) >= 5 and o != "power play" and b["origine_txt"]:
                 b["origine_txt"] += ", en power play"
         # frise : position sur 680 px, étiquette au-dessus (but marqué) ou en dessous (but encaissé)
