@@ -231,7 +231,8 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
                 if duree(inter([(p, q)], jeu)) > 0 and q - p >= ECART_MIN:
                     ctrl["changements"].append(dict(mt=mt, debut=p, fin=q, video=f"{mmss(p)} → {mmss(q)}",
                                                     duree=round(q - p),
-                                                    detail=f"5 joueurs de champ hors power play : {sortant[1]} sorti à {mmss(p)}"))
+                                                    detail=f"5 joueurs de champ hors power play ({', '.join(c_[1] for c_ in fin_iv)}) : "
+                                                           f"un bouton de trop, {sortant[1]} compté sorti à {mmss(p)}"))
         cinq_pp = [(p, q) for p, q in union([(x, y) for x, y, n, g in segments(p_mt, a, b) if len(n) == 5])
                    if est_pp(p, q)] if not gk_bouton else []
         for c in pres:
