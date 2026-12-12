@@ -7,6 +7,8 @@ SOURCE B « Nacsport » (estimée) : export XML Nacsport, boutons joueurs « 13.
   Par mi-temps : temps de jeu brut = union des phases (ATT, Trans OFF, Touche, Coup Franc, Corner,
   Penalty, Jet Franc, les deux équipes) ; TDJ brut joueur = sa présence ∩ jeu brut ;
   recalage k = 1200 / jeu brut de la mi-temps. Gardien sans bouton : jeu brut moins le power play, × k.
+  Power play = 5 joueurs de champ codés (le gardien est sorti). Gardien volant = le gardien monte et reste
+  sur le terrain : rien n'est retiré au gardien. Un gardien par mi-temps : voir gardiens_detectes.
 
 Format commun (dict) :
   equipe, source ("EDF" / "Nacsport"), precision (texte du pied de tableau),
@@ -166,6 +168,10 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
     suffixe = " " + _norm(equipe).upper()
     pp_tags = union([(i["t"], i["fin"]) for i in inst if i["code"].upper().endswith(suffixe) and "power play" in i["labels"]])
     pp_etiquete = any("power play" in i["labels"] for i in inst)
+    # gardien volant ≠ power play : le gardien monte mais reste sur le terrain, rien n'est retiré à son temps.
+    # 5 joueurs de champ codés pendant une phase « Gardien Volant » (sans « Power Play ») = erreur de bouton.
+    gv_tags = union([(i["t"], i["fin"]) for i in inst if i["code"].upper().endswith(suffixe)
+                     and "gardien volant" in i["labels"] and "power play" not in i["labels"]])
 
     def segments(p_mt, a, b):
         pts = sorted({a, b} | {x for c in pres for iv in p_mt[c] for x in iv if a <= x <= b})
@@ -222,7 +228,7 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
         pp, ecarts = [], []
         for x, y, n, g in segments(p_mt, a, b):
             n = len(n)
-            if n == 5 and (not gk_bouton or g == 0):
+            if n == 5 and (not gk_bouton or g == 0) and not any(p <= (x + y) / 2 < q for p, q in gv_tags):
                 pp.append((x, y))
             elif n != 4 or (gk_bouton and g != 1):
                 ecarts.append((x, y, n, g))
@@ -254,6 +260,8 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
         for p, q, n, g in fus:
             if q - p >= ECART_MIN:
                 txt = f"{n} joueurs de champ" + (f", {g} gardien" if gk_bouton and g != 1 else "")
+                if n == 5 and inter([(p, q)], gv_tags):
+                    txt += " pendant un gardien volant (le gardien reste sur le terrain : bouton à vérifier)"
                 ctrl["ecarts"].append(dict(mt=mt, debut=p, fin=q, video=f"{mmss(p)} → {mmss(q)}",
                                            duree=round(q - p), detail=txt))
         # trous sans phase ni Sortie de Jeu
@@ -310,6 +318,27 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
     presences = {c[1]: dict(gardien=est_gk[c], iv=list(r.get("iv1", [])) + list(r.get("iv2", []))) for c, r in res.items()}
     return dict(equipe=equipe, source="Nacsport", precision=PRECISION["Nacsport"], joueurs=joueurs,
                 alertes=alertes, controles=ctrl, presences=presences)
+
+
+def gardiens_detectes(xml_path, gardiens_compo):
+    """Gardien de chaque mi-temps d'après les descripteurs du XML (relances, arrêts...) : {1: nom, 2: nom}.
+    Seuls les gardiens de la compo sont cherchés ; mi-temps sans gardien reconnu = absente du dict."""
+    try:
+        inst = _lire_instances(xml_path)
+    except TdjError:
+        return {}
+    d2 = next((i for i in inst if i["code"].lower().startswith("debut 2")), None)
+    noms = {str(g).upper() for g in (gardiens_compo or {})}
+    if d2 is None or not noms:
+        return {}
+    compte = {1: {}, 2: {}}
+    for i in inst:
+        mt = 1 if i["t"] < d2["t"] else 2
+        for lab in i["labels"]:
+            m = re.fullmatch(r"(?:t_)?\d+\s*\.\s*(.+)", lab)
+            if m and m.group(1).upper() in noms:
+                compte[mt][m.group(1).upper()] = compte[mt].get(m.group(1).upper(), 0) + 1
+    return {mt: max(c, key=c.get) for mt, c in compte.items() if c}
 
 
 # ------------------------------------------------------------------ sortie commune

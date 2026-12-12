@@ -164,14 +164,32 @@ if club_actif:
                     gardiens_tdj = {}
             if source_tdj.startswith("Nacsport") and len(gardiens_tdj) > 1:
                 gks_ = list(gardiens_tdj)
+                # gardien de chaque mi-temps lu dans les descripteurs du XML : 2 gardiens différents = changement à la mi-temps
+                det_ = {}
+                try:
+                    with tempfile.NamedTemporaryFile(suffix=".xml", delete=False) as fx_:
+                        fx_.write(xml_file.getbuffer())
+                    det_ = {mt: next((g for g in gks_ if g.upper() == n), None)
+                            for mt, n in tdj.gardiens_detectes(fx_.name, gardiens_tdj).items()}
+                except Exception:
+                    det_ = {}
+                deux_det = bool(det_.get(1) and det_.get(2) and det_[1] != det_[2])
                 deux_gk = st.radio("Gardiens (s'ils n'ont pas de bouton dans Nacsport)",
-                                   ["Un seul gardien", "Deux gardiens (changement)"], horizontal=True) != "Un seul gardien"
+                                   ["Un seul gardien", "Deux gardiens (changement)"], index=1 if deux_det else 0,
+                                   horizontal=True,
+                                   help="Gardien volant : le gardien reste sur le terrain, son temps n'est pas réduit. "
+                                        "Seul le power play (5 joueurs de champ codés) lui retire du temps.") != "Un seul gardien"
+                if deux_det:
+                    st.caption(f"Détecté dans le XML : {det_[1]} en 1re MT, {det_[2]} en 2e MT.")
                 if not deux_gk:
-                    gardien_tdj = st.selectbox("Gardien qui a joué", gks_)
+                    g0_ = det_.get(1) or det_.get(2)
+                    gardien_tdj = st.selectbox("Gardien qui a joué", gks_, index=gks_.index(g0_) if g0_ in gks_ else 0)
                 else:
                     cg1, cg2, cg3 = st.columns([2, 2, 1])
-                    g1_ = cg1.selectbox("Gardien au début", gks_, key="gk1")
-                    g2_ = cg2.selectbox("Gardien après le changement", [g for g in gks_ if g != g1_], key="gk2")
+                    g1_ = cg1.selectbox("Gardien au début", gks_, index=gks_.index(det_[1]) if deux_det else 0, key="gk1")
+                    autres_ = [g for g in gks_ if g != g1_]
+                    g2_ = cg2.selectbox("Gardien après le changement", autres_,
+                                        index=autres_.index(det_[2]) if deux_det and det_[2] in autres_ else 0, key="gk2")
                     m_ = cg3.number_input("Minute du changement", 1, 39, 20, help="20 = à la mi-temps")
                     gardien_tdj = [(g1_, 0, m_), (g2_, m_, 40)]
     if source_tdj == "Aucun":
