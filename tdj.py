@@ -9,6 +9,8 @@ SOURCE B « Nacsport » (estimée) : export XML Nacsport, boutons joueurs « 13.
   recalage k = 1200 / jeu brut de la mi-temps. Gardien sans bouton : jeu brut moins le power play, × k.
   Power play = 5 joueurs de champ codés (le gardien est sorti). Gardien volant = le gardien monte et reste
   sur le terrain : rien n'est retiré au gardien. Un gardien par mi-temps : voir gardiens_detectes.
+  Gardien = exactement 20:00 par MT (moins le power play) ; joueurs de champ affinés par k_champ pour que
+  gardien + champ = 100:00 par MT (somme du match = 200:00).
 
 Format commun (dict) :
   equipe, source ("EDF" / "Nacsport"), precision (texte du pied de tableau),
@@ -28,6 +30,7 @@ PHASES = ("att", "trans off", "touche", "coup franc", "corner", "penalty", "jet 
 MT_SEC = 1200
 TROU_MAX = 5          # s : trou sans phase ni Sortie de Jeu signalé au-delà
 ECART_MIN = 1         # s : moments à ≠ 4 joueurs de champ plus courts ignorés (clics décalés)
+PP_MIN = 2            # s : 5 joueurs de champ moins longtemps = chevauchement de clics, pas un power play
 
 
 class TdjError(Exception):
@@ -144,7 +147,7 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
     bornes = {1: (t1, min(fin1, d2["t"])), 2: (d2["t"], fin2)}
 
     res = {k: {} for k in pres}
-    ctrl = dict(k={}, brut={}, power_play={}, pp_moments=[], changements=[], ecarts=[], trous=[], somme=0)
+    ctrl = dict(k={}, k_champ={}, brut={}, power_play={}, pp_moments=[], changements=[], ecarts=[], trous=[], somme=0)
     gk_bouton = any(est_gk[k] for k in pres)
     gk_plages = []   # [(clé, minute début, minute fin)] quand le gardien n'a pas de bouton
     if not gk_bouton:
@@ -232,7 +235,7 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
                 pp.append((x, y))
             elif n != 4 or (gk_bouton and g != 1):
                 ecarts.append((x, y, n, g))
-        pp_jeu = inter(union(pp), jeu)
+        pp_jeu = inter([(p, q) for p, q in union(pp) if q - p >= PP_MIN], jeu)
         ctrl["power_play"][mt] = duree(pp_jeu) * k
         # 5 joueurs de champ = power play ou bouton oublié ouvert : listés pour vérification
         for p, q in union(pp):
@@ -247,8 +250,16 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
                     res[cle][mt], res[cle][f"iv{mt}"] = 0, []
                     continue
                 iv = [(t_video(lo, mt, jeu, k), t_video(hi, mt, jeu, k) if hi < (20 if mt == 1 else 40) else b)]
-                res[cle][mt] = (duree(inter(jeu, iv)) - duree(inter(pp_jeu, iv))) * k
+                res[cle][mt] = round((duree(inter(jeu, iv)) - duree(inter(pp_jeu, iv))) * k, 6)
                 res[cle][f"iv{mt}"] = iv if len(gk_plages) > 1 else []
+        # gardien(s) fixés (20:00 moins le power play) ; joueurs de champ affinés par un 2e coefficient pour que
+        # gardien + champ = 5 × 20:00 : les trous de rotation (3 joueurs codés) sont répartis au prorata
+        gk_mt = sum(res[c].get(mt, 0) for c in res if est_gk[c])
+        champ_mt = sum(res[c].get(mt, 0) for c in champ)
+        kc = (5 * MT_SEC - gk_mt) / champ_mt if champ_mt > 0 else 1
+        ctrl["k_champ"][mt] = kc
+        for c in champ:
+            res[c][mt] = res[c].get(mt, 0) * kc
         # écarts regroupés, seulement pendant le jeu
         fus = []
         for x, y, n, g in ecarts:
