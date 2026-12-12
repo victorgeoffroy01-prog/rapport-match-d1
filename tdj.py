@@ -7,7 +7,8 @@ SOURCE B « Nacsport » (estimée) : export XML Nacsport, boutons joueurs « 13.
   Par mi-temps : temps de jeu brut = union des phases (ATT, Trans OFF, Touche, Coup Franc, Corner,
   Penalty, Jet Franc, les deux équipes) ; TDJ brut joueur = sa présence ∩ jeu brut ;
   recalage k = 1200 / jeu brut de la mi-temps. Gardien sans bouton : jeu brut moins le power play, × k.
-  Power play = 5 joueurs de champ codés (le gardien est sorti). Gardien volant = le gardien monte et reste
+  Power play = 5 joueurs de champ codés près d'un tag « Power Play » du club (le gardien est sorti) ;
+  5 joueurs ailleurs = chevauchement de boutons, le sortant est retiré, le gardien garde 20:00. Gardien volant = le gardien monte et reste
   sur le terrain : rien n'est retiré au gardien. Un gardien par mi-temps : voir gardiens_detectes.
   Gardien = exactement 20:00 par MT (moins le power play) ; joueurs de champ affinés par k_champ pour que
   gardien + champ = 100:00 par MT (somme du match = 200:00).
@@ -31,6 +32,7 @@ MT_SEC = 1200
 TROU_MAX = 5          # s : trou sans phase ni Sortie de Jeu signalé au-delà
 ECART_MIN = 1         # s : moments à ≠ 4 joueurs de champ plus courts ignorés (clics décalés)
 CLIC_MIN = 10         # s : présence plus courte = clic parasite, pas une entrée
+PP_MARGE = 60         # s : un moment à 5 joueurs à moins de 60 s d'un tag « Power Play » = power play
 PP_MIN = 2            # s : 5 joueurs de champ moins longtemps = chevauchement de clics, pas un power play
 
 
@@ -172,6 +174,12 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
     suffixe = " " + _norm(equipe).upper()
     pp_tags = union([(i["t"], i["fin"]) for i in inst if i["code"].upper().endswith(suffixe) and "power play" in i["labels"]])
     pp_etiquete = any("power play" in i["labels"] for i in inst)
+    # zone de power play : tags « Power Play » du club élargis de PP_MARGE s (les phases adverses ne portent pas
+    # le descripteur). Sans descripteur Power Play : aucun power play, le gardien garde 20:00 par mi-temps.
+    pp_zone = union([(a_ - PP_MARGE, b_ + PP_MARGE) for a_, b_ in pp_tags])
+
+    def est_pp(p, q):
+        return bool(inter([(p, q)], pp_zone))
     # gardien volant ≠ power play : le gardien monte mais reste sur le terrain, rien n'est retiré à son temps.
     # 5 joueurs de champ codés pendant une phase « Gardien Volant » (sans « Power Play ») = erreur de bouton.
     gv_tags = union([(i["t"], i["fin"]) for i in inst if i["code"].upper().endswith(suffixe)
@@ -209,10 +217,10 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
         p_mt = {c: borner(pres[c], a, b) for c in pres}
 
         # chevauchements aux changements (5 joueurs de champ hors power play étiqueté) : corrigés
-        if pp_etiquete and not gk_bouton:
+        if not gk_bouton:   # power play uniquement sur les tags « Power Play » du club : sinon chevauchement
             cinq = union([(x, y) for x, y, n, g in segments(p_mt, a, b) if len(n) == 5])
             for p, q in cinq:
-                if inter([(p, q)], pp_tags):
+                if est_pp(p, q):
                     continue
                 m_ = (p + q) / 2
                 fin_iv = {c: next(e for s_, e in p_mt[c] if s_ <= m_ < e) for c in champ
@@ -224,6 +232,8 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
                     ctrl["changements"].append(dict(mt=mt, debut=p, fin=q, video=f"{mmss(p)} → {mmss(q)}",
                                                     duree=round(q - p),
                                                     detail=f"5 joueurs de champ hors power play : {sortant[1]} sorti à {mmss(p)}"))
+        cinq_pp = [(p, q) for p, q in union([(x, y) for x, y, n, g in segments(p_mt, a, b) if len(n) == 5])
+                   if est_pp(p, q)] if not gk_bouton else []
         for c in pres:
             res[c][mt] = duree(inter(p_mt[c], jeu)) * k
             res[c][f"iv{mt}"] = p_mt[c]
@@ -232,7 +242,8 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
         pp, ecarts = [], []
         for x, y, n, g in segments(p_mt, a, b):
             n = len(n)
-            if n == 5 and (not gk_bouton or g == 0) and not any(p <= (x + y) / 2 < q for p, q in gv_tags):
+            if (n == 5 and (not gk_bouton or g == 0) and not any(p <= (x + y) / 2 < q for p, q in gv_tags)
+                    and (gk_bouton or any(p <= (x + y) / 2 < q for p, q in cinq_pp))):
                 pp.append((x, y))
             elif n != 4 or (gk_bouton and g != 1):
                 ecarts.append((x, y, n, g))
