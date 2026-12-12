@@ -33,6 +33,7 @@ TROU_MAX = 5          # s : trou sans phase ni Sortie de Jeu signalé au-delà
 ECART_MIN = 1         # s : moments à ≠ 4 joueurs de champ plus courts ignorés (clics décalés)
 CLIC_MIN = 10         # s : présence plus courte = clic parasite, pas une entrée
 PP_MARGE = 60         # s : un moment à 5 joueurs à moins de 60 s d'un tag « Power Play » = power play
+AUTO_MAX = 5          # s : écart de rotation plus court = départagé automatiquement, sans alerte
 PP_MIN = 2            # s : 5 joueurs de champ moins longtemps = chevauchement de clics, pas un power play
 
 
@@ -150,7 +151,7 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
     bornes = {1: (t1, min(fin1, d2["t"])), 2: (d2["t"], fin2)}
 
     res = {k: {} for k in pres}
-    ctrl = dict(k={}, k_champ={}, brut={}, power_play={}, pp_moments=[], changements=[], ecarts=[], trous=[], somme=0)
+    ctrl = dict(auto=[], k={}, k_champ={}, brut={}, power_play={}, pp_moments=[], changements=[], ecarts=[], trous=[], somme=0)
     gk_bouton = any(est_gk[k] for k in pres)
     gk_plages = []   # [(clé, minute début, minute fin)] quand le gardien n'a pas de bouton
     if not gk_bouton:
@@ -216,6 +217,23 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
         ctrl["k"][mt], ctrl["brut"][mt] = k, brut
         p_mt = {c: borner(pres[c], a, b) for c in pres}
 
+        # trous de rotation de quelques secondes (< 4 joueurs de champ, ≤ AUTO_MAX s) : départagés tout seuls.
+        # L'entrant qui arrive juste après est avancé, sinon le sortant qui vient de partir est prolongé.
+        if not gk_bouton:
+            for x, y, n, g in segments(p_mt, a, b):
+                if len(n) >= 4 or y - x > AUTO_MAX or not inter([(x, y)], jeu):
+                    continue
+                manque = 4 - len(n)
+                entrants = sorted((s_, c) for c in champ if c not in n for s_, e in p_mt[c] if y - 0.01 <= s_ <= y + AUTO_MAX)
+                sortants = sorted(((x - e, c) for c in champ if c not in n for s_, e in p_mt[c] if x - AUTO_MAX <= e <= x + 0.01))
+                choix = [c for _, c in entrants][:manque]
+                choix += [c for _, c in sortants if c not in choix][:manque - len(choix)]
+                for c in choix:
+                    p_mt[c] = union(p_mt[c] + [(x, y)])
+                if choix:
+                    ctrl["auto"].append(dict(mt=mt, debut=x, fin=y, video=f"{mmss(x)} → {mmss(y)}", duree=round(y - x, 1),
+                                             detail=f"{len(n)} joueurs de champ : temps donné à {', '.join(c[1] for c in choix)}"))
+
         # chevauchements aux changements (5 joueurs de champ hors power play étiqueté) : corrigés
         if not gk_bouton:   # power play uniquement sur les tags « Power Play » du club : sinon chevauchement
             cinq = union([(x, y) for x, y, n, g in segments(p_mt, a, b) if len(n) == 5])
@@ -229,7 +247,7 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
                 p_mt[sortant] = [(s_, e) for x, y in p_mt[sortant] for s_, e in
                                  ([(x, min(y, p)), (max(x, q), y)]) if e > s_]
                 if duree(inter([(p, q)], jeu)) > 0 and q - p >= ECART_MIN:
-                    ctrl["changements"].append(dict(mt=mt, debut=p, fin=q, video=f"{mmss(p)} → {mmss(q)}",
+                    ctrl["changements" if q - p > AUTO_MAX else "auto"].append(dict(mt=mt, debut=p, fin=q, video=f"{mmss(p)} → {mmss(q)}",
                                                     duree=round(q - p),
                                                     detail=f"5 joueurs de champ hors power play ({', '.join(c_[1] for c_ in fin_iv)}) : "
                                                            f"un bouton de trop, {sortant[1]} compté sorti à {mmss(p)}"))
@@ -286,8 +304,12 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
                 txt = f"{n} joueurs de champ" + (f", {g} gardien" if gk_bouton and g != 1 else "")
                 if n == 5 and inter([(p, q)], gv_tags):
                     txt += " pendant un gardien volant (le gardien reste sur le terrain : bouton à vérifier)"
-                ctrl["ecarts"].append(dict(mt=mt, debut=p, fin=q, video=f"{mmss(p)} → {mmss(q)}",
-                                           duree=round(q - p), detail=txt))
+                if q - p <= AUTO_MAX:   # quelques secondes : réparti par le coefficient, pas d'alerte
+                    ctrl["auto"].append(dict(mt=mt, debut=p, fin=q, video=f"{mmss(p)} → {mmss(q)}", duree=round(q - p, 1),
+                                             detail=txt + " : réparti entre les joueurs par le coefficient"))
+                else:
+                    ctrl["ecarts"].append(dict(mt=mt, debut=p, fin=q, video=f"{mmss(p)} → {mmss(q)}",
+                                               duree=round(q - p), detail=txt))
         # trous sans phase ni Sortie de Jeu
         couvert = borner(phases + arrets, a, b)
         prec = a

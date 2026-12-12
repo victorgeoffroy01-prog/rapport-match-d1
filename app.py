@@ -487,13 +487,22 @@ if res:
                     st.caption(f"Somme des joueurs : {tdj.mmss(c['somme'])} (200:00 attendu), jeu brut 1re MT "
                                f"{tdj.mmss(c['brut'][1])} (k = {c['k'][1]:.3f}), 2e MT {tdj.mmss(c['brut'][2])} "
                                f"(k = {c['k'][2]:.3f})")
-                    a_corriger = [dict(MT=x["mt"], **{"Temps vidéo": x["video"], "Durée (s)": x["duree"],
-                                                      "Problème": x.get("detail", "trou sans phase ni Sortie de Jeu")})
-                                  for x in sorted(c["changements"] + c["ecarts"] + c["pp_moments"] + c["trous"],
-                                                  key=lambda x: x["debut"])]
+                    def lignes_(xs):
+                        return [dict(MT=x["mt"], **{"Temps vidéo": x["video"], "Durée (s)": x["duree"],
+                                                    "Problème": x.get("detail", "trou sans phase ni Sortie de Jeu")})
+                                for x in sorted(xs, key=lambda x: x["debut"])]
+                    a_corriger = lignes_(c["changements"] + c["ecarts"] + c["trous"])
                     if a_corriger:
                         st.markdown("**À vérifier dans Nacsport**")
                         st.dataframe(a_corriger, hide_index=True, use_container_width=True)
+                    else:
+                        st.success("Rien à corriger dans Nacsport.")
+                    if c.get("pp_moments"):
+                        with st.expander(f"Power play compté au gardien ({len(c['pp_moments'])} moment(s))"):
+                            st.dataframe(lignes_(c["pp_moments"]), hide_index=True, use_container_width=True)
+                    if c.get("auto"):
+                        with st.expander(f"Départagé automatiquement, quelques secondes ({len(c['auto'])})"):
+                            st.dataframe(lignes_(c["auto"]), hide_index=True, use_container_width=True)
                 st.download_button("Temps de jeu (CSV)", data=tdj.csv(TJ).encode("utf-8"),
                                    file_name=f"TDJ_{TJ['equipe']}_{TJ['source']}.csv", mime="text/csv")
 
