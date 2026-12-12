@@ -30,6 +30,7 @@ PHASES = ("att", "trans off", "touche", "coup franc", "corner", "penalty", "jet 
 MT_SEC = 1200
 TROU_MAX = 5          # s : trou sans phase ni Sortie de Jeu signalé au-delà
 ECART_MIN = 1         # s : moments à ≠ 4 joueurs de champ plus courts ignorés (clics décalés)
+CLIC_MIN = 10         # s : présence plus courte = clic parasite, pas une entrée
 PP_MIN = 2            # s : 5 joueurs de champ moins longtemps = chevauchement de clics, pas un power play
 
 
@@ -294,15 +295,20 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
     for c, r in res.items():
         mt1, mt2 = r.get(1, 0), r.get(2, 0)   # secondes exactes, sans arrondi
         tot = mt1 + mt2
+        # entrées : clics de moins de CLIC_MIN s (vidéo) ignorés ; deux passages sans temps de jeu entre eux
+        # (sortie et retour pendant le même arrêt, ou reprise de la 2e MT) = une seule entrée
         es = []
         for mt in (1, 2):
             for p, q in r.get(f"iv{mt}", []):
+                if q - p < CLIC_MIN and not est_gk[c]:
+                    continue
                 es.append((minute(p, mt), minute(q, mt)))
-        if est_gk[c] and es:   # gardien : 0-20 puis 20-27 = une seule présence
+        if es:
             fus_ = [list(es[0])]
             for e0, e1 in es[1:]:
-                if abs(e0 - fus_[-1][1]) < 0.01:
-                    fus_[-1][1] = e1
+                mi_temps = fus_[-1][1] >= 19.5 and 20 <= e0 <= 20.5   # sur le terrain à la fin de MT1 et à la reprise
+                if e0 - fus_[-1][1] < 1 / 60 or mi_temps:
+                    fus_[-1][1] = max(fus_[-1][1], e1)
                 else:
                     fus_.append([e0, e1])
             es = [tuple(x) for x in fus_]
