@@ -219,7 +219,7 @@ def passeurs(passes_db_path, equipe, journee, noms_compo):
     passes décisives (PasseD). « x » = but sans passeur. Nom affiché : celui de la compo s'il est
     contenu dans le nom complet, sinon le nom complet sans le prénom."""
     import openpyxl, re
-    wb = openpyxl.load_workbook(passes_db_path, data_only=True)
+    wb = PM.charger_classeur(passes_db_path)
     onglet = next((s for s in wb.sheetnames if s.strip().upper() == equipe.upper()), None)
     if onglet is None:
         return {}

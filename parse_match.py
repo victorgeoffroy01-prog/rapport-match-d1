@@ -34,6 +34,50 @@ KNOWN_CATEGORIES = sorted([
     "Passe Désicive", "Passe Décisive", "Poteau",
 ], key=len, reverse=True)
 
+
+_CACHE_CLASSEURS = {}
+
+
+def charger_classeur(path, data_only=True):
+    """Ouvre un classeur Excel en ne gardant que la zone réellement remplie.
+    Certains fichiers déclarent 16 384 colonnes et des milliers de lignes vides (mise en forme
+    étendue dans LibreOffice) : les lire tels quels prend plusieurs Go de mémoire et fait planter
+    l'appli. On recopie seulement les cellules utiles dans un classeur en mémoire (mis en cache)."""
+    import os
+    cle = (os.path.abspath(path), os.path.getmtime(path), os.path.getsize(path), data_only)
+    if cle in _CACHE_CLASSEURS:
+        return _CACHE_CLASSEURS[cle]
+    src = openpyxl.load_workbook(path, read_only=True, data_only=data_only)
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    for ws in src.worksheets:
+        dst = wb.create_sheet(ws.title)
+        lignes, vides, larg = [], 0, 0
+        ws.reset_dimensions()            # la taille déclarée dans le fichier est parfois fausse (Nacsport)
+        for row in ws.iter_rows(values_only=True):
+            row = row[:2000]
+            fin = len(row)
+            while fin and (row[fin - 1] is None or row[fin - 1] == ""):
+                fin -= 1
+            if fin == 0:
+                vides += 1
+                if vides > 200:          # 200 lignes vides de suite : fin des données
+                    break
+                lignes.append(())
+                continue
+            vides = 0
+            larg = max(larg, fin)
+            lignes.append(row[:fin])
+        while lignes and not lignes[-1]:
+            lignes.pop()
+        for row in lignes:
+            dst.append(list(row) if row else [None])
+    src.close()
+    if len(_CACHE_CLASSEURS) > 8:
+        _CACHE_CLASSEURS.clear()
+    _CACHE_CLASSEURS[cle] = wb
+    return wb
+
 def colonne_descripteur(h):
     """Colonnes de descripteurs qui ne sont pas des joueurs : joueurs sur le terrain aux buts (T_9.LUTIN),
     entrées dans la moitié adverse (Entrée_gauche, Sans_entrée...), repères de chrono (2, 4 ... 40)."""
@@ -49,7 +93,7 @@ def load_compo(path):
     """Colonnes attendues : Nom / Gardien / Numéro / Alias (optionnelle).
     Alias sert uniquement pour rattacher un buteur de la base buts quand son nom y est écrit
     différemment que dans la feuille de tag (ex. compo='DONGO', base buts='DONGMO')."""
-    wb = openpyxl.load_workbook(path, data_only=True)
+    wb = charger_classeur(path)
     compo = {}  # team -> list of dict(nom, numero, gardien, alias)
     for sheet_name in wb.sheetnames:
         ws = wb[sheet_name]
@@ -84,7 +128,7 @@ def load_compo(path):
 
 
 def load_raw(path):
-    wb = openpyxl.load_workbook(path, data_only=True)
+    wb = charger_classeur(path)
     ws = wb["Sheet1"]
     header = [c.value for c in ws[1]]
     rows = []
@@ -223,7 +267,7 @@ def resolve_journee(goals_db_path, team_a, team_b, journee=None):
     """Retourne la valeur exacte de la colonne 'journee' de la base pour ce match.
     journee=None -> déduit automatiquement depuis le couple d'équipes (erreur s'il y a plusieurs matchs)."""
     off = {official(team_a), official(team_b)}
-    wb = openpyxl.load_workbook(goals_db_path, data_only=True)
+    wb = charger_classeur(goals_db_path)
     sheet_name = next((s for s in wb.sheetnames if s.strip().upper().startswith("BUT D1")), None)
     if sheet_name is None:
         raise GoalsDbError("Onglet maître 'BUT D1' introuvable dans le fichier buteurs.")
@@ -343,7 +387,7 @@ def get_home_away(goals_db_path, team_a, team_b, journee):
     (colonnes equipe_domicile/equipe_exterieure). Repli sur (team_a, team_b) tel quel si le match
     n'y est pas trouvé (base pas encore à jour, etc.)."""
     off_a, off_b = official(team_a), official(team_b)
-    wb = openpyxl.load_workbook(goals_db_path, data_only=True)
+    wb = charger_classeur(goals_db_path)
     sheet_name = next((s for s in wb.sheetnames if s.strip().upper().startswith("BUT D1")), None)
     if sheet_name is None:
         return team_a, team_b
@@ -366,7 +410,7 @@ def load_goals_for_match(goals_db_path, team_a, team_b, journee, compo, souples=
     rattache chaque buteur à un nom de la compo, et retourne (buteurs_a, buteurs_b) triés par minute."""
     off_a, off_b = official(team_a), official(team_b)
 
-    wb = openpyxl.load_workbook(goals_db_path, data_only=True)
+    wb = charger_classeur(goals_db_path)
     sheet_name = next((s for s in wb.sheetnames if s.strip().upper().startswith("BUT D1")), None)
     if sheet_name is None:
         raise GoalsDbError("Onglet maître 'BUT D1' introuvable dans le fichier buteurs.")

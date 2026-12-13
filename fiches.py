@@ -22,7 +22,10 @@ def lire(data):
     for s in wb.sheetnames:
         if s.lower().startswith("mode"):
             continue
-        lignes = [list(r) for r in wb[s].iter_rows(values_only=True)]
+        ws_ = wb[s]
+        ws_.reset_dimensions()
+        lignes = [list(r[:60]) for r in ws_.iter_rows(values_only=True)
+                  if any(v not in (None, "") for v in r[:60])]
         h = next((i for i, r in enumerate(lignes) if r and str(r[0] or "").strip() == "id_joueur"), None)
         if h is None:
             continue

@@ -43,7 +43,8 @@ def mmss(s):
 def lire(path):
     """Renvoie dict(equipe, adversaire, joueurs=[...], alertes=[...])."""
     try:
-        wb = openpyxl.load_workbook(path, data_only=True)
+        import parse_match as PM_
+        wb = PM_.charger_classeur(path)
     except Exception as e:
         raise TempsJeuError(f"fichier illisible : {e}")
     if "Temps de jeu" not in wb.sheetnames:
