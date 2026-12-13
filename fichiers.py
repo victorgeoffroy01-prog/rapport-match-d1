@@ -129,6 +129,9 @@ def equipes(F):
             equipes.raison = ("Aucune équipe de la compo n'est reconnue dans la feuille brute. "
                               "Vérifie que les noms d'équipe des codes Nacsport (ex. « PERTE DE BALLE LAVAL ») "
                               "sont écrits comme dans la compo : " + ", ".join(sorted(compo)) + ".")
+            if getattr(F["compo"], "source", "") == "site D1":
+                equipes.raison += (" La compo utilisée est celle de la D1 (site) : pour un match de l'équipe de France, "
+                                   "ajoute ta « Compo EDF.xlsx » (et ta base buteurs EDF).")
         return sorted(avec) + sorted(sans)
     except Exception as e:
         equipes.raison = f"Lecture impossible de la feuille brute ou de la compo ({type(e).__name__} {e})".replace(" )", ")")

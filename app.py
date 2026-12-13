@@ -71,6 +71,13 @@ elif raw_file or compo_file:
 # ------------------------------------------------------------------ 2. le rapport
 st.subheader("2. Le rapport")
 edf = any(e.upper() == "FRANCE" for e in equipes_match)
+if edf:
+    # bases D1 lues sur le site : sans objet pour un match de l'équipe de France
+    retires = [F.pop(r).name for r in ("buteurs", "passes", "fiches") if F.get(r) and F[r].source == "site D1"]
+    if retires:
+        st.info("Match de l'équipe de France : bases D1 du site ignorées (" + ", ".join(retires) + "). "
+                "Ajoute ta base buteurs EDF si tu veux les buteurs.")
+    goals_file, passes_file = F.get("buteurs"), F.get("passes")
 competition = "ÉQUIPE DE FRANCE" if edf else "D1 FUTSAL"
 k1, k2, k3 = st.columns([1.3, 1.3, 1])
 with k1:
