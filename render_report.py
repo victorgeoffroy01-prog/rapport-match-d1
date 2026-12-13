@@ -241,7 +241,12 @@ def ecarts_duels(player_stats, team_a, team_b, compo=None):
 
 
 # Comptes Instagram à taguer sur la ligne du score (équipe sans compte connu : nom en majuscules)
-COMPTES_INSTA = {"FRANCE": "@equipedefrance", "MONTENEGRO": "@fscg_official", "LAVAL": "@etoilelavalloisefutsal"}
+COMPTES_INSTA = {"FRANCE": "@equipedefrance", "MONTENEGRO": "@fscg_official", "MOLDAVIE": "@fmfmoldova",
+                 "LAVAL": "@etoilelavalloisefutsal"}
+# comptes des joueurs (tagués dans l'accroche quand ils font un doublé ou plus)
+JOUEURS_INSTA = {"MOHAMMED": "@am10futsal", "MOUHOUDINE": "@souheilofutsal"}
+# adjectifs pour « 60 pertes de balle moldaves (38 françaises) » ; sinon « pour ÉQUIPE »
+ADJ_EQUIPE = {"FRANCE": "françaises", "MOLDAVIE": "moldaves", "MONTENEGRO": "monténégrines"}
 
 # titre de page dans le PDF -> mot de la phrase « N slides pour tout revoir », dans l'ordre de la légende
 CONTENU_PAGES = [("Où l'on frappe", "tirs"), ("Où l'on récupère", "récupérations"), ("Où l'on rend le ballon", "pertes"),
@@ -269,13 +274,22 @@ def legende_insta(ctx, buteurs_a, buteurs_b, nb_pages, pdf_path=None):
     # accroche : tirs du vainqueur face au gardien adverse, puis le résultat
     ta, tb = _stat(ctx, "TIRS TOTAUX", "a") or 0, _stat(ctx, "TIRS TOTAUX", "b") or 0
     gk = lambda c: max(ctx.get("gardiens_" + c) or [{}], key=lambda g: g.get("arrets", 0))
+    nom_pays = lambda e: {"MOLDAVIE": "la MOLDAVIE", "FRANCE": "LA FRANCE"}.get(e.upper(), e.upper())
     if sa != sb:
         gag, per, sg, sp, tg, cg = (a, b, sa, sb, ta, "a") if sa > sb else (b, a, sb, sa, tb, "b")
         g_adv = gk("b" if cg == "a" else "a")
-        accroche = (f"{tg} tirs pour faire céder {g_adv['nom']}. " if g_adv.get("arrets", 0) >= 10 and g_adv.get("nom")
-                    else f"{tg} tirs à {tb if cg == 'a' else ta}. ")
+        from collections import Counter
+        cpt = Counter(g["joueur"] for g in (buteurs_a if cg == "a" else buteurs_b))
+        mots = {2: "doublé", 3: "triplé", 4: "quadruplé"}
+        faits = [f"un {mots.get(n, str(n) + ' buts')} de {JOUEURS_INSTA.get(j.upper(), j)}"
+                 for j, n in sorted(cpt.items(), key=lambda x: -x[1]) if n >= 2]
+        if faits:
+            accroche = "Grâce notamment à " + (", ".join(faits[:-1]) + " et " + faits[-1] if len(faits) > 1 else faits[0]) + ". "
+        else:
+            accroche = (f"{tg} tirs pour faire céder {g_adv['nom']}. " if g_adv.get("arrets", 0) >= 10 and g_adv.get("nom")
+                        else f"{tg} tirs à {tb if cg == 'a' else ta}. ")
         accroche += (f"{nom(gag)} s'impose {sg}-{sp} et repart avec une cage inviolée." if sp == 0
-                     else f"{nom(gag)} s'impose {sg}-{sp} face à {nom(per)}.")
+                     else f"{nom(gag)} s'impose {sg}-{sp} face à {nom_pays(per)}.")
     else:
         accroche = f"{ta} tirs à {tb}, et un match nul {sa}-{sb} entre {nom(a)} et {nom(b)}."
     # buteurs : NOM minute, regroupés par équipe ; ⚽ devant la 1re ligne
@@ -288,15 +302,19 @@ def legende_insta(ctx, buteurs_a, buteurs_b, nb_pages, pdf_path=None):
     # 3 chiffres : gardien le plus décisif, interceptions, duels offensifs du vainqueur (ou de l'équipe A)
     gs = [g for c in ("a", "b") for g in (ctx.get("gardiens_" + c) or []) if g.get("tirs_cadres_subis")]
     chiffres = []
-    if gs:
-        g = max(gs, key=lambda g: g.get("arrets", 0))
-        chiffres.append(f"{g['arrets']} arrêt{'s' if g['arrets'] > 1 else ''} pour {g['nom']} ({g.get('pct_arrets', 0)} %)")
     cv = "a" if sa >= sb else "b"
-    ev = a if cv == "a" else b
-    it = _stat(ctx, "INTERCEPTION", cv)
-    if it is not None:
-        chiffres.append(f"{it} interception{'s' if it != 1 else ''} pour {ev}" if ev.upper() != "FRANCE"
-                        else f"{it} interception{'s' if it != 1 else ''} française{'s' if it != 1 else ''}")
+    ev, ep = (a, b) if cv == "a" else (b, a)
+    g = max(gs, key=lambda g: g.get("arrets", 0)) if gs else None
+    if g and g.get("arrets", 0) >= 10:
+        chiffres.append(f"{g['arrets']} arrêts pour {g['nom']} ({g.get('pct_arrets', 0)} %)")
+    else:
+        chiffres.append(f"{ta if cv == 'a' else tb} tirs à {tb if cv == 'a' else ta}")
+    pv, pp = _stat(ctx, "PERTES DE BALLE", cv), _stat(ctx, "PERTES DE BALLE", "b" if cv == "a" else "a")
+    if pv is not None and pp is not None:
+        if ep.upper() in ADJ_EQUIPE and ev.upper() in ADJ_EQUIPE:
+            chiffres.append(f"{pp} pertes de balle {ADJ_EQUIPE[ep.upper()]} ({pv} {ADJ_EQUIPE[ev.upper()]})")
+        else:
+            chiffres.append(f"{pp} pertes de balle pour {nom_pays(ep)} ({pv} pour {nom_pays(ev)})")
     du = _stat(ctx, "DUELS", cv)
     if du and "/" in str(du):
         g_, t_ = (int(x) for x in str(du).split("/"))
