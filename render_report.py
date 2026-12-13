@@ -390,10 +390,10 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
                              ("fa", inc("feuilles") and seule != "b")) if ok]
     if inc("feuilles") and seule != "a":
         ordre.append("fb")
-    if apres_tj is not None:          # temps de jeu toujours après les deux feuilles de stats
-        ordre.append("tj")
     if inc("gardiens"):
         ordre.append("gk")
+    if apres_tj is not None:          # temps de jeu après les feuilles de stats et les gardiens
+        ordre.append("tj")
     num = {k: f"{i + 1:02d}" for i, k in enumerate(ordre)}
     context.update(num_cov=num.get("cov"), num_col=num.get("col"), num_a=num.get("fa"), num_b=num.get("fb"),
                    num_gk=num.get("gk"))
