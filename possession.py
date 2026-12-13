@@ -13,6 +13,12 @@ MAX_TAG = 120
 TROU = 90   # s sans aucun tag : le jeu est arrêté (mi-temps, coupure)
 
 
+def _vid(t):
+    """Temps vidéo comme la timeline Nacsport (1:17:17 au-delà d'une heure)."""
+    t = int(t)
+    return f"{t // 3600}:{t % 3600 // 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60:02d}:{t % 60:02d}"
+
+
 def _union(iv):
     out = []
     for a, b in sorted(iv):
@@ -54,8 +60,8 @@ def calculer(xml_path, equipes):
         if not any(base == pre for pre, _ in TYPES):
             continue
         if i["fin"] - i["t"] > MAX_TAG:
-            alertes.append(f"Possession : tag ID {i['id']} « {c} » de {(i['fin'] - i['t']) / 60:.0f} min écarté "
-                           "(tag resté ouvert ?)")
+            alertes.append(f"Possession : tag ID {i['id']} « {c} » à {_vid(i['t'])} (vidéo) dure "
+                           f"{(i['fin'] - i['t']) / 60:.0f} min, écarté : ferme-le à la fin de l'action dans Nacsport")
             continue
         poss.append((e, i["t"], i["fin"]))
     arrets = sorted((i["t"], i["fin"]) for i in inst if " ".join(i["code"].split()).lower() == "sortie de jeu")
@@ -80,6 +86,7 @@ def calculer(xml_path, equipes):
     sec = {(e, mt): 0.0 for e in equipes for mt in (1, 2)}
     sans_tag = 0.0
     trous = [0.0]
+    liste_trous = []
     for mt, a0, b0 in bornes:
         sorties = [(p, q) for p, q in arrets if a0 <= p < b0]
         segs, cur = [], a0
@@ -98,6 +105,7 @@ def calculer(xml_path, equipes):
             debut_s = sa
             for u, v in zip(p_, p_[1:]):
                 if v - u > TROU:
+                    liste_trous.append((u, v))
                     if u > debut_s:
                         segs2.append((debut_s, u))
                     trous[0] += v - u
@@ -115,8 +123,9 @@ def calculer(xml_path, equipes):
                 fn = dans[k + 1][0] if k + 1 < len(dans) else sb
                 sec[(e, mt)] += max(0.0, min(fn, sb) - deb)
     if trous[0] > 60:
-        alertes.append(f"Possession : {trous[0] / 60:.1f} min sans aucun tag écartées (mi-temps sans « Debut 2eme MT » "
-                       "ou coupure vidéo ?)")
+        alertes.append(f"Possession : {trous[0] / 60:.1f} min sans aucun tag écartées ("
+                       + ", ".join(f"{_vid(u)} → {_vid(v)}" for u, v in liste_trous) +
+                       " vidéo) : normal si c'est la mi-temps ou une coupure, sinon tague les actions manquantes")
     if sans_tag > 30:
         alertes.append(f"Possession : {sans_tag / 60:.1f} min de jeu sans aucun tag de possession (non attribuées)")
     tot = {e: sec[(e, 1)] + sec[(e, 2)] for e in equipes}

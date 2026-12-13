@@ -205,9 +205,21 @@ def validate_compo_vs_raw(header, compo):
 
     if raw_absents:
         msg = ["Joueur(s) tagué(s) dans la feuille brute mais absent(s) de la compo :"]
+        import difflib
         for (numero, nom), label in raw_absents:
-            msg.append(f"  - La feuille brute contient la colonne '{label}' mais ce joueur"
-                       f" n'est dans aucune des feuilles de la compo (joueur à ajouter).")
+            meme_nom = [(n_, t) for (n_, nm), (t, _) in compo_keys.items() if nm == nom]
+            meme_num = {nm: t for (n_, nm), (t, _) in compo_keys.items() if n_ == numero}
+            proche = difflib.get_close_matches(nom, list(meme_num), n=1, cutoff=0.6)
+            if meme_nom:
+                quoi = (f"dans la compo {meme_nom[0][1]}, {nom} a le n°{meme_nom[0][0]} : corrige le numéro "
+                        "(bouton Nacsport ou colonne Numéro de la compo)")
+            elif proche:
+                quoi = (f"dans la compo {meme_num[proche[0]]}, le n°{numero} s'appelle {proche[0]} : mets la même "
+                        "orthographe dans Nacsport et dans la compo")
+            else:
+                quoi = (f"ajoute une ligne dans la feuille de son équipe de la compo : Nom {nom}, Gardien NON "
+                        f"(OUI si gardien), Numéro {numero}")
+            msg.append(f"  - Colonne « {label} » de la feuille brute : joueur absent de la compo, {quoi}.")
         raise CompoError("\n".join(msg))
     return True
 

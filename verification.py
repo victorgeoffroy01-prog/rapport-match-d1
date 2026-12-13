@@ -128,7 +128,9 @@ def verifier(pdf_path, ctx, nb_pages_attendu, buts_chrono=None):
         but = ctx.get(f"buteurs_{cote}") or []
         score = int(ctx[f"score_{cote}"])
         if but and len(but) != score:
-            erreurs.append(f"{nom_eq} : {len(but)} buteur(s) en couverture pour {score} but(s)")
+            liste = ", ".join(str(b["minute"]).rstrip("'") + "' " + str(b["joueur"]) for b in but)
+            erreurs.append(f"{nom_eq} : {len(but)} buteur(s) dans la base buteurs ({liste}) pour {score} but(s) au "
+                           "score : ajoute ou retire la ligne dans la base buteurs")
         if buts_chrono and but:
             base = sorted(int(str(b["minute"]).rstrip("'")) for b in but)
             chrono = sorted(int(m) + 1 for e, m in buts_chrono if e == nom_eq)
@@ -136,9 +138,11 @@ def verifier(pdf_path, ctx, nb_pages_attendu, buts_chrono=None):
                 for mb, mc in zip(base, chrono):
                     if abs(mb - mc) > 1:
                         alertes.append(f"{nom_eq} : but à la {mb}' dans la base buteurs, {mc}' d'après le chrono "
-                                       f"du XML (vérifier le chrono ou la base)")
+                                       f"du XML : la base fait foi, vérifie juste qu'il n'y a pas d'erreur de saisie")
             else:
-                alertes.append(f"{nom_eq} : {len(base)} buts dans la base buteurs, {len(chrono)} tags But dans le XML")
+                alertes.append(f"{nom_eq} : {len(base)} buts dans la base buteurs ({', '.join(str(m) + chr(39) for m in base)}), "
+                               f"{len(chrono)} tags « But {nom_eq} » dans le XML ({', '.join(str(m) + chr(39) for m in chrono) or 'aucun'}, "
+                               "minutes de jeu) : ajoute ou retire le tag But dans Nacsport")
     return erreurs, alertes
 
 

@@ -41,6 +41,12 @@ class TdjError(Exception):
     """Source de temps de jeu inutilisable."""
 
 
+def vid(t):
+    """Temps vidéo comme la timeline Nacsport : 12:05, ou 1:17:17 au-delà d'une heure."""
+    t = int(t)
+    return f"{t // 3600}:{t % 3600 // 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60:02d}:{t % 60:02d}"
+
+
 def mmss(s):
     """Format 00:00 (minutes et secondes sur 2 chiffres), secondes tronquées, jamais arrondies."""
     s = int(s)
@@ -247,10 +253,10 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
                 p_mt[sortant] = [(s_, e) for x, y in p_mt[sortant] for s_, e in
                                  ([(x, min(y, p)), (max(x, q), y)]) if e > s_]
                 if duree(inter([(p, q)], jeu)) > 0 and q - p >= ECART_MIN:
-                    ctrl["changements" if q - p > AUTO_MAX else "auto"].append(dict(mt=mt, debut=p, fin=q, video=f"{mmss(p)} → {mmss(q)}",
+                    ctrl["changements" if q - p > AUTO_MAX else "auto"].append(dict(mt=mt, debut=p, fin=q, video=f"{vid(p)} → {vid(q)}",
                                                     duree=round(q - p),
                                                     detail=f"5 joueurs de champ hors power play ({', '.join(c_[1] for c_ in fin_iv)}) : "
-                                                           f"un bouton de trop, {sortant[1]} compté sorti à {mmss(p)}"))
+                                                           f"un bouton de trop, {sortant[1]} compté sorti à {vid(p)}"))
         cinq_pp = [(p, q) for p, q in union([(x, y) for x, y, n, g in segments(p_mt, a, b) if len(n) == 5])
                    if est_pp(p, q)] if not gk_bouton else []
         for c in pres:
@@ -260,18 +266,19 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
         # nombre de joueurs de champ (et gardien s'il a un bouton) sur le terrain, segment par segment
         pp, ecarts = [], []
         for x, y, n, g in segments(p_mt, a, b):
+            noms_ = tuple(f"{c_[0]}. {c_[1]}" for c_ in n)
             n = len(n)
             if (n == 5 and (not gk_bouton or g == 0) and not any(p <= (x + y) / 2 < q for p, q in gv_tags)
                     and (gk_bouton or any(p <= (x + y) / 2 < q for p, q in cinq_pp))):
                 pp.append((x, y))
             elif n != 4 or (gk_bouton and g != 1):
-                ecarts.append((x, y, n, g))
+                ecarts.append((x, y, n, g, noms_))
         pp_jeu = inter([(p, q) for p, q in union(pp) if q - p >= PP_MIN], jeu)
         ctrl["power_play"][mt] = duree(pp_jeu) * k
         # 5 joueurs de champ = power play ou bouton oublié ouvert : listés pour vérification
         for p, q in union(pp):
             if q - p >= ECART_MIN and duree(inter([(p, q)], jeu)) > 0:
-                ctrl["pp_moments"].append(dict(mt=mt, debut=p, fin=q, video=f"{mmss(p)} → {mmss(q)}",
+                ctrl["pp_moments"].append(dict(mt=mt, debut=p, fin=q, video=f"{vid(p)} → {vid(q)}",
                                                duree=round(q - p), detail="5 joueurs de champ, power play" +
                                                ("" if pp_etiquete else " ?")))
         if not gk_bouton:
@@ -293,29 +300,34 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
             res[c][mt] = res[c].get(mt, 0) * kc
         # écarts regroupés, seulement pendant le jeu
         fus = []
-        for x, y, n, g in ecarts:
+        for x, y, n, g, noms_ in ecarts:
             for p, q in inter([(x, y)], jeu):
-                if fus and abs(fus[-1][1] - p) < 0.01 and tuple(fus[-1][2:]) == (n, g):
+                if fus and abs(fus[-1][1] - p) < 0.01 and tuple(fus[-1][2:]) == (n, g, noms_):
                     fus[-1][1] = q
                 else:
-                    fus.append([p, q, n, g])
-        for p, q, n, g in fus:
+                    fus.append([p, q, n, g, noms_])
+        for p, q, n, g, noms_ in fus:
             if q - p >= ECART_MIN:
                 txt = f"{n} joueurs de champ" + (f", {g} gardien" if gk_bouton and g != 1 else "")
+                txt += f" ({', '.join(noms_) or 'aucun'})"
+                if n < 4:
+                    txt += " : il manque un bouton joueur (bouton fermé trop tôt ou ouvert trop tard)"
+                elif n > 4:
+                    txt += " : un bouton de trop (bouton resté ouvert après la sortie)"
                 if n == 5 and inter([(p, q)], gv_tags):
                     txt += " pendant un gardien volant (le gardien reste sur le terrain : bouton à vérifier)"
                 if q - p <= AUTO_MAX:   # quelques secondes : réparti par le coefficient, pas d'alerte
-                    ctrl["auto"].append(dict(mt=mt, debut=p, fin=q, video=f"{mmss(p)} → {mmss(q)}", duree=round(q - p, 1),
+                    ctrl["auto"].append(dict(mt=mt, debut=p, fin=q, video=f"{vid(p)} → {vid(q)}", duree=round(q - p, 1),
                                              detail=txt + " : réparti entre les joueurs par le coefficient"))
                 else:
-                    ctrl["ecarts"].append(dict(mt=mt, debut=p, fin=q, video=f"{mmss(p)} → {mmss(q)}",
+                    ctrl["ecarts"].append(dict(mt=mt, debut=p, fin=q, video=f"{vid(p)} → {vid(q)}",
                                                duree=round(q - p), detail=txt))
         # trous sans phase ni Sortie de Jeu
         couvert = borner(phases + arrets, a, b)
         prec = a
         for p, q in couvert + [(b, b)]:
             if p - prec > TROU_MAX:
-                ctrl["trous"].append(dict(mt=mt, debut=prec, fin=p, video=f"{mmss(prec)} → {mmss(p)}",
+                ctrl["trous"].append(dict(mt=mt, debut=prec, fin=p, video=f"{vid(prec)} → {vid(p)}",
                                           duree=round(p - prec)))
             prec = max(prec, q)
 
@@ -354,14 +366,16 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
     if abs(ctrl["somme"] - 12000) > 60:
         alertes.append(f"Temps de jeu : somme des joueurs = {mmss(ctrl['somme'])} (200:00 attendu)")
     if ctrl["ecarts"]:
-        alertes.append(f"Temps de jeu : {len(ctrl['ecarts'])} moment(s) avec ≠ 4 joueurs de champ hors power play "
-                       "(bouton oublié ouvert ou fermé), détail dans le tableau des contrôles")
+        for e in ctrl["ecarts"]:
+            alertes.append(f"Temps de jeu, {e['video']} (vidéo, {e['duree']} s) : {e['detail']}")
     if ctrl["changements"]:
-        alertes.append(f"Temps de jeu : {len(ctrl['changements'])} chevauchement(s) aux changements corrigé(s) "
-                       "(joueur sortant retiré), détail dans le tableau des contrôles")
+        for e in ctrl["changements"]:
+            alertes.append(f"Temps de jeu, {e['video']} (vidéo, {e['duree']} s) : {e['detail']} "
+                           "(corrigé automatiquement, à fermer dans Nacsport si c'est faux)")
     if ctrl["pp_moments"] and not pp_etiquete:
-        alertes.append(f"Temps de jeu : {len(ctrl['pp_moments'])} moment(s) à 5 joueurs de champ comptés en power play "
-                       "(à vérifier : un bouton oublié ouvert donne la même chose)")
+        for e in ctrl["pp_moments"]:
+            alertes.append(f"Temps de jeu, {e['video']} (vidéo, {e['duree']} s) : 5 joueurs de champ comptés en power play "
+                           "(si ce n'est pas un power play, un bouton est resté ouvert)")
     # trous sans phase ni Sortie de Jeu : rien ne se passe = arrêt de jeu, aucune alerte (gardés dans ctrl["trous"])
     # présences en temps vidéo (qui est sur le terrain à un instant donné, ex. au moment d'un but)
     presences = {c[1]: dict(gardien=est_gk[c], iv=list(r.get("iv1", [])) + list(r.get("iv2", []))) for c, r in res.items()}

@@ -19,6 +19,7 @@ import pages_match
 import temps_jeu
 import logos
 import verification
+import localiser
 import export_site
 from matplotlib.backends.backend_pdf import PdfPages
 from nacsport_xml import XmlError
@@ -380,17 +381,11 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     # Analyse d'une seule équipe : l'adversaire n'a pas de colonnes joueurs, ses stats collectives
     # sont lues dans la colonne Total de la feuille brute ; pas de feuille ni de gardien pour lui.
     seule = None
-    egares = []
     if equipe_analysee:
         if equipe_analysee not in teams:
             raise ValueError(f"Équipe analysée « {equipe_analysee} » absente de la feuille brute ({', '.join(teams)})")
         adv = next(t for t in teams if t != equipe_analysee)
         team_stats[adv].update(stats_totaux(raw_path, adv, equipe_analysee, teams))
-        # seuls les joueurs de l'équipe analysée sont tagués : un joueur coché absent de sa compo est rangé
-        # d'office chez l'adversaire et ses stats disparaîtraient sans bruit
-        if adv not in load_compo(compo_path):
-            egares = [f"{v.get('numero', '')}. {n}".lstrip(". ") for (e, n), v in player_stats.items()
-                      if e == adv and not v.get("gardien")]
         player_stats = {k: v for k, v in player_stats.items() if v["equipe"] == equipe_analysee}
     team_a, team_b = teams[0], teams[1]
     if goals_db_path:
@@ -561,10 +556,6 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
         inserer_pages(output_pdf, infos_cartes["pdf_extras"], apres=avant_cartes + infos_cartes["pages"])
 
     alertes = controler(context)
-    if egares:
-        alertes.insert(0, f"À corriger : {', '.join(egares)} coché(s) dans le XML mais absent(s) de la compo "
-                       f"{equipe_analysee} : ses stats sont perdues (duels, fautes…). Ajoute-le à la compo "
-                       f"{equipe_analysee}, ou décoche-le si c'est un joueur adverse.")
     context["ecarts_duels"] = [] if seule else ecarts_duels(player_stats, team_a, team_b, load_compo(compo_path))
     alertes += context["ecarts_duels"]
     for a in alertes:
@@ -589,6 +580,43 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     nb_pages = avant_cartes + infos_cartes["pages"] + infos_cartes["pages_extras"]
     infos_cartes["verif_erreurs"], infos_cartes["verif_alertes"] = verification.verifier(
         output_pdf, context, nb_pages, buts_chrono)
+    # localisation : quel tag, à quel moment vidéo, quoi changer
+    try:
+        compo_ = load_compo(compo_path)
+        absents = localiser.absents_compo(raw_path, xml_path, compo_, [team_a, team_b], equipe_analysee,
+                                          match_info.get("nom_compo") or os.path.basename(compo_path))
+        precis = []
+        if xml_path and not seule:
+            txt = " ".join(infos_cartes["verif_erreurs"]).lower()
+            themes = {t for t, mots in (("duels", ("duel",)), ("fautes", ("faute",)), ("tirs", ("cadré", "subis")),
+                                         ("buts", ("buts subis", "buts,")), ("pertes", ("pertes", "récupération")),
+                                         ("passes", ("passes loupées", "interception"))) if any(m in txt for m in mots)}
+            if themes:
+                precis = localiser.croises(xml_path, compo_, [team_a, team_b], themes)
+        if absents:   # joueur hors compo : c'est la cause des écarts de duels / fautes / tirs lus par le site
+            infos_cartes["verif_erreurs"] = [
+                e + " (cause : joueur absent de la compo, voir la 1re erreur)"
+                if any(m in e for m in ("duel", "faute", "cadré", "subis", "somme des joueurs")) else e
+                for e in infos_cartes["verif_erreurs"]]
+            infos_cartes["alertes_tags"] = [
+                a + " : il est absent de la compo, voir la 1re erreur" if "n'a aucune colonne dans la feuille brute" in a
+                else a for a in infos_cartes["alertes_tags"]]
+        infos_cartes["verif_erreurs"] = absents + infos_cartes["verif_erreurs"] + precis
+        # coups francs ≠ fautes subies : écart expliqué par un jet franc ou un penalty après la faute = rien à
+        # vérifier ; sinon la faute ou le coup franc en cause, au temps vidéo
+        if xml_path:
+            import controles_club
+            reste = []
+            for a in infos_cartes["verif_alertes"]:
+                m = re.match(r"contrôle du site : (.+?) : \d+ coups francs pour \d+ fautes subies", a)
+                if not m:
+                    reste.append(a)
+                    continue
+                reste += [x.replace("À vérifier : ", "Coups francs : ") for x in
+                          controles_club.coups_francs(xml_path, [m.group(1)])]
+            infos_cartes["verif_alertes"] = reste
+    except Exception as e_:
+        infos_cartes["alertes"].append(f"Localisation des erreurs impossible : {e_}")
     infos_cartes["nb_pages"] = nb_pages
     return output_pdf, alertes, infos_cartes
 

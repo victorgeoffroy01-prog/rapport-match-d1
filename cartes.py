@@ -37,6 +37,12 @@ POST = False
 LARG_IN = 7.874
 
 
+
+def _vid_(t):
+    """Temps vidéo comme la timeline Nacsport (1:17:17 au-delà d'une heure)."""
+    t = int(t)
+    return f"{t // 3600}:{t % 3600 // 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60:02d}:{t % 60:02d}"
+
 def haut_in():
     """Hauteur de la page en pouces : 7,874 (carré 20 cm) ou 14 (story 9:16)."""
     return LARG_IN * 16 / 9 if STORY else (LARG_IN * 5 / 4 if POST else LARG_IN)
@@ -271,7 +277,7 @@ def controler(df):
     for _, r in df[df.action.isin(actions)].iterrows():
         mn, sec = divmod(int(r.t), 60)
         if r.equipe is None:
-            err.append(f"ID {r.id} « {r.code} » ({mn:02d}:{sec:02d} vidéo) : équipe non reconnue")
+            err.append(f"ID {r.id} « {r.code} » ({_vid_(r.t)} vidéo) : équipe non reconnue")
         elif r.px is None or r.px != r.px:
             err.append(f"ID {r.id} « {r.code} » ({mn:02d}:{sec:02d} vidéo, {r.mt}e MT) : pas de position")
     return err
@@ -505,7 +511,7 @@ def suspects(df, eq, opp, cle, joueurs_equipe):
             if k != 1:
                 mn, sec = divmod(int(r.t), 60)
                 qui_coche = ", ".join(r.labels) or "aucun joueur"
-                out.append(f"ID {r.id} « {r.code} » ({mn:02d}:{sec:02d} vidéo) : {k} joueur(s) {eq} coché(s) ({qui_coche})")
+                out.append(f"ID {r.id} « {r.code} » ({_vid_(r.t)} vidéo) : {k} joueur(s) {eq} coché(s) ({qui_coche})")
     return out
 
 

@@ -10,6 +10,7 @@ import unicodedata
 
 import parse_match as PM
 import pages_match as P
+import localiser as LZ
 
 
 
@@ -19,7 +20,14 @@ def _n(s):
 
 
 def _vid(t):
-    return f"{int(t // 60)}:{int(t % 60):02d}"
+    """Temps vidéo comme la timeline Nacsport (1:17:17 au-delà d'une heure)."""
+    t = int(t)
+    return f"{t // 3600}:{t % 3600 // 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60:02d}:{t % 60:02d}"
+
+
+def _mn(b):
+    """Minute d'un but de la base (« 14' »)."""
+    return str(b.get("minute", "?")).rstrip("'") + "'"
 
 
 def _instances(xml_path, equipe, categorie):
@@ -73,11 +81,11 @@ def feuille_vs_xml(raw_path, xml_path, equipes):
         x = compte.get(_n(cat + " " + eq), 0)
         if x and tot != x:
             out.append(f"À corriger : « {cat} {eq} » {int(tot)} dans la feuille brute, {x} dans le XML "
-                       "(exports pas faits au même moment ?)")
+                       "(exports pas faits au même moment) : réexporte les deux après la dernière modif dans Nacsport")
     return out
 
 
-def sommes_feuille(raw_path, equipes, compo_path=None):
+def sommes_feuille(raw_path, equipes, compo_path=None, xml_path=None):
     """Une action a au plus un joueur de chaque équipe : l'auteur, et parfois l'adversaire concerné
     (« Interception LAVAL » + le joueur des Artistes qui a perdu le ballon, « Tir Cadré » + le gardien).
     Pour chaque équipe, la somme de ses colonnes joueurs ne peut pas dépasser le total de la ligne."""
@@ -99,8 +107,12 @@ def sommes_feuille(raw_path, equipes, compo_path=None):
             n = sum(vals[k] for k in cols if k < len(vals) and isinstance(vals[k], (int, float)))
             if n > tot:
                 qui = f" de {team}" if team else ""
-                out.append(f"À corriger : « {' '.join(str(label).split())} » total {int(tot)} mais {int(n)} attribué(s) "
-                           f"aux joueurs{qui} (deux joueurs{qui} sur la même action ?)")
+                lib = ' '.join(str(label).split())
+                ou = LZ.double_coches(xml_path, PM.load_compo(compo_path) if compo_path else {}, equipes, lib, team) \
+                    if xml_path else []
+                out.append(f"À corriger : « {lib} » total {int(tot)} mais {int(n)} attribué(s) aux joueurs{qui} : "
+                           + (" ; ".join(o.lstrip("↳ ") for o in ou) if ou else
+                              f"deux joueurs{qui} cochés sur une même action, à retrouver sur la ligne « {lib} »"))
     return out
 
 
@@ -118,12 +130,16 @@ def tirs(A, B, club, adv):
 def buts(A, B, club, adv, buts_club, buts_adv, xml_path):
     out = []
     for nom, S, liste in ((club, A, buts_club), (adv, B, buts_adv)):
+        tags_ = LZ.tags(xml_path, "But", nom) if xml_path else []
         if liste is not None and len(liste) != S["buts"]:
-            out.append(f"À corriger : {nom} {S['buts']} buts tagués, {len(liste)} dans la base buteurs")
+            base = ", ".join(f"{_mn(b)} {b.get('joueur', '?')}" for b in liste) or "aucun"
+            out.append(f"À corriger : {nom} {S['buts']} buts tagués, {len(liste)} dans la base buteurs. Base : {base}. "
+                       f"Tags But : {' ; '.join(tags_) or 'aucun'}. Corrige la base buteurs ou ajoute / retire le tag")
         if xml_path:
-            x = len(_instances(xml_path, nom, "But"))
+            x = len(tags_)
             if x != S["buts"]:
-                out.append(f"À corriger : {nom} {x} tags « But » dans le XML, {S['buts']} dans la feuille brute")
+                out.append(f"À corriger : {nom} {x} tags « But » dans le XML, {S['buts']} dans la feuille brute : "
+                           f"réexporte la feuille brute et le XML après la dernière modif. Tags : {' ; '.join(tags_) or 'aucun'}")
     return out
 
 
@@ -134,8 +150,10 @@ def passes(A, B, club, adv, buts_club, buts_adv):
             continue
         base = sum(1 for b in liste if b.get("passeur"))
         if base != S["passes_dec"]:
+            dans_base = ", ".join(f"{_mn(b)} {b['passeur']}" for b in liste if b.get("passeur"))
             out.append(f"À vérifier : {nom} {S['passes_dec']} passe(s) décisive(s) taguée(s), {base} dans la base "
-                       "passes décisives")
+                       f"passes décisives ({dans_base or 'aucune'}). Ajoute le tag « Passe Décisive {nom} » sur le "
+                       "passeur ou corrige la base")
     return out
 
 
@@ -153,10 +171,9 @@ def temps_de_jeu(tdj):
         return []
     out = [f"À vérifier : {a}" for a in tdj.get("alertes", [])]
     c = tdj.get("controles") or {}
-    for x in c.get("ecarts", []):
-        out.append(f"À vérifier : {x['detail']} à {x['video']} (vidéo, {x['mt']}e MT)".replace("1e MT", "1re MT"))
     for x in c.get("trous", []):
-        out.append(f"À vérifier : trou de {x['duree']} s sans phase ni Sortie de Jeu à {x['video']} (vidéo)")
+        out.append(f"À vérifier : Temps de jeu, {x['video']} (vidéo, {x['duree']} s) : aucune phase ni « Sortie de Jeu » "
+                   "taguée, compté comme arrêt de jeu (ajoute la phase si le jeu continuait)")
     return out
 
 
@@ -194,22 +211,14 @@ def gardiens(ps, club):
     return out
 
 
-def regles_site(raw_path, compo_path, equipes):
+def regles_site(raw_path, compo_path, equipes, xml_path=None):
     """Les règles de cohérence du site (controles.controler), appliquées aux stats de parse_match."""
     ps, ts, _, _ = PM.compute(raw_path, compo_path)
     compo = PM.load_compo(compo_path)
     out = []
     for eq in equipes:
         if eq not in compo:
-            # adversaire non tagué (rapport d'une seule équipe) : un joueur coché ici est un joueur de
-            # l'équipe analysée oublié dans sa compo, ses stats sont perdues
-            perdus = [f"{s.get('numero', '')}. {s['nom']}".lstrip(". ") for s in ps.values()
-                      if s["equipe"] == eq and not s["gardien"]]
-            if perdus:
-                autre = next(e for e in equipes if e != eq)
-                out.append(f"À corriger : {', '.join(perdus)} coché(s) mais absent(s) de la compo {autre} : "
-                           f"ses stats sont perdues. Ajoute-le à la compo {autre}")
-            continue
+            continue   # adversaire non tagué (rapport d'une seule équipe) ; joueurs hors compo : localiser.absents_compo
         adv = next(e for e in equipes if e != eq)
         J = [s for s in ps.values() if s["equipe"] == eq]
         G = [s for s in J if s["gardien"]]
@@ -221,19 +230,29 @@ def regles_site(raw_path, compo_path, equipes):
             continue
         for g in G:
             if g.get("relance_diff_ko", 0) > g["passe_loupee"]:
+                ou = LZ.relances_sans_perte(xml_path, eq, adv, g["nom"]) if xml_path else []
                 out.append(f"À corriger : {eq} / {g['nom']} : {g['relance_diff_ko']} relance(s) loupée(s) mais "
-                           f"{g['passe_loupee']} passe(s) loupée(s) ou interception(s) adverse(s)")
+                           f"{g['passe_loupee']} passe(s) loupée(s) ou interception(s) adverse(s) avec lui coché. "
+                           + (" ; ".join(o.lstrip("↳ ") for o in ou) if ou else
+                              "Chaque relance loupée doit avoir un tag Passe Loupée ou Interception adverse avec le gardien"))
         for p in J:
             if p["tirs_cadres"] < p["buts"]:
-                out.append(f"À corriger : {eq} / {p['nom']} : {p['buts']} but(s) pour {p['tirs_cadres']} tir(s) cadré(s)")
+                out.append(f"À corriger : {eq} / {p['nom']} : {p['buts']} but(s) pour {p['tirs_cadres']} tir(s) cadré(s). "
+                           f"Tags But : {' ; '.join(LZ.tags(xml_path, 'But', eq)) if xml_path else '-'}")
         cadres = sum(p["tirs_cadres"] for p in J)
         subis = sum(g["tirs_cadres_subis"] for g in Gadv)
         if Gadv and cadres != subis:
-            out.append(f"À corriger : {eq} {cadres} tirs cadrés mais {subis} tirs subis par les gardiens adverses")
+            ou = LZ.croises(xml_path, compo, equipes, {"tirs", "buts"}) if xml_path else []
+            out.append(f"À corriger : {eq} {cadres} tirs cadrés mais {subis} tirs subis par les gardiens adverses. "
+                       + (" ; ".join(o.lstrip("↳ ") for o in ou if f" {eq}" in o.split("»")[0]) or
+                          "Chaque tir cadré doit avoir le tireur et le gardien adverse cochés"))
         buts = sum(p["buts"] for p in J)
         bs = sum(g["buts_subis"] for g in Gadv)
         if Gadv and buts != bs:
-            out.append(f"À corriger : {eq} {buts} buts joueurs mais {bs} buts subis par les gardiens adverses")
+            ou = LZ.croises(xml_path, compo, equipes, {"buts"}) if xml_path else []
+            out.append(f"À corriger : {eq} {buts} buts joueurs mais {bs} buts subis par les gardiens adverses. "
+                       + (" ; ".join(o.lstrip("↳ ") for o in ou if f" {eq}" in o.split("»")[0]) or
+                          "Chaque but doit avoir le buteur et le gardien adverse cochés"))
         for g in G:
             if g["arrets"] != g["tirs_cadres_subis"] - g["buts_subis"]:
                 out.append(f"À corriger : {g['nom']} {g['arrets']} arrêts ≠ {g['tirs_cadres_subis']} subis - {g['buts_subis']} buts")
@@ -246,9 +265,11 @@ def tout(ctx, raw_path, xml_path=None, tdj=None, compo_path=None):
     eqs = [club, adv]
     out = tirs(A, B, club, adv) + buts(A, B, club, adv, ctx.get("buts_club"), ctx.get("buts_adv"), xml_path)
     out += passes(A, B, club, adv, ctx.get("buts_club"), ctx.get("buts_adv"))
-    out += sommes_feuille(raw_path, eqs, compo_path)
     if compo_path:
-        out += regles_site(raw_path, compo_path, eqs)
+        out += LZ.absents_compo(raw_path, xml_path, PM.load_compo(compo_path), eqs, club, ctx.get("nom_compo") or "Compo D1 .xlsx")
+    out += sommes_feuille(raw_path, eqs, compo_path, xml_path)
+    if compo_path:
+        out += regles_site(raw_path, compo_path, eqs, xml_path)
     if xml_path:
         out += feuille_vs_xml(raw_path, xml_path, eqs) + coups_francs(xml_path, eqs) + doubles_comptes(xml_path, eqs)
     out += possession(ctx.get("poss")) + temps_de_jeu(tdj)

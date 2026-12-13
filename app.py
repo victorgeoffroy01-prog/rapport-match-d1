@@ -260,7 +260,8 @@ if generer:
         os.makedirs(dossier_png)
 
         output_pdf = os.path.join(tmp, "rapport.pdf")
-        match_info = {"saison": saison, "journee": journee_label, "competition": competition}
+        match_info = {"saison": saison, "journee": journee_label, "competition": competition,
+                      "nom_compo": compo_file.name}
 
         # version complète = tout ce que les fichiers permettent (sans cartes si le XML n'a pas de positions)
         tout_basic = {k for k, _, _ in CONTENU_BASIC if dispo_basic.get(k, True)}
@@ -368,6 +369,7 @@ if generer:
                                 controles_rc_premium = None
                         else:
                             controles_rc_premium = None
+                        ctx_club["nom_compo"] = compo_file.name
                         controles_rc = controles_club.tout(ctx_club, raw_path, xml_path, tdj_res, compo_path)
                         occ_ = ctx_club.get("occ") or {}
                         controles_rc += [f"À vérifier : occasion {x_}" for x_ in occ_.get("a_verifier", [])]

@@ -39,6 +39,12 @@ POIDS = [
 
 
 # ------------------------------------------------------------------ lecture
+
+def _vid_(t):
+    """Temps vidéo comme la timeline Nacsport (1:17:17 au-delà d'une heure)."""
+    t = int(t)
+    return f"{t // 3600}:{t % 3600 // 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60:02d}:{t % 60:02d}"
+
 def _instances(xml_path):
     out = []
     for i in ET.parse(xml_path).getroot().find("ALL_INSTANCES"):
@@ -136,7 +142,8 @@ def sur_le_terrain(inst, equipes, roster, reperes, buteurs_base=None):
                 if e:
                     presents[e].append(nom)
                 else:
-                    alertes.append(f"But ID {i['id']} : « {txt} » ne correspond à aucun joueur de la compo")
+                    alertes.append(f"But ID {i['id']} ({_vid_(i['t'])} vidéo) : « {txt} » coché sur le terrain ne correspond à "
+                                   "aucun joueur de la compo (nom ou numéro à corriger dans Nacsport ou dans la compo)")
         for txt, _ in i["labels"]:
             if txt and not txt.upper().startswith("T_"):
                 e, nom = _joueur_T("T_" + txt, roster)
@@ -151,9 +158,12 @@ def sur_le_terrain(inst, equipes, roster, reperes, buteurs_base=None):
         buts.append(dict(id=i["id"], t=i["t"], equipe=eq, buteur=buteur, minute=mn, presents=presents))
         n = len(presents[eq])
         if n and n != 5:
-            alertes.append(f"But {eq} ID {i['id']} : {n} joueurs {eq} cochés sur le terrain (5 attendus, gardien compris)")
+            alertes.append(f"But {eq} ID {i['id']} ({_vid_(i['t'])} vidéo) : {n} joueurs {eq} cochés sur le terrain "
+                           f"({', '.join(presents[eq])}), 5 attendus gardien compris : "
+                           + ("il en manque" if n < 5 else "un de trop"))
         if n and buteur and buteur not in presents[eq]:
-            alertes.append(f"But {eq} ID {i['id']} : le buteur {buteur} n'est pas coché sur le terrain")
+            alertes.append(f"But {eq} ID {i['id']} ({_vid_(i['t'])} vidéo) : le buteur {buteur} n'est pas coché "
+                           f"sur le terrain (coche T_{buteur})")
     # Buteur non coché sur le clip « But » du XML : on le prend dans la base des buteurs,
     # dans l'ordre des buts de l'équipe (même nombre de buts des deux côtés requis).
     for e in equipes:
@@ -208,7 +218,7 @@ def entrees(inst, equipes, df):
                 poss.append((i["t"], i["fin"], labs[0]))
             elif base in ENTREE_OBLIGATOIRE:
                 mn, sec = divmod(int(i["t"]), 60)
-                alertes.append(f"ID {i['id']} « {i['code']} » ({mn:02d}:{sec:02d} vidéo) : pas de descripteur "
+                alertes.append(f"ID {i['id']} « {i['code']} » ({_vid_(i['t'])} vidéo) : pas de descripteur "
                                f"d'entrée (Entree_gauche / axe / droite ou Sans_entree)")
         if not poss:
             continue
