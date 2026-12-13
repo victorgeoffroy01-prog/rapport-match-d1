@@ -4,7 +4,7 @@ Lecture des chiffres d'un rapport de match PDF (pour l'onglet Analyse du site).
 Le site ne recopie pas les pages : il lit les nombres dans le PDF, d'après la position
 des mots, puis les affiche à sa façon. Trois pages sont lues :
   - « Statistiques collectives »  (valeurs à gauche et à droite de chaque libellé)
-  - « La feuille de stats de <ÉQUIPE> »  (un tableau par équipe)
+  - « Feuille de stats <ÉQUIPE> » (ou « La feuille de stats de <ÉQUIPE> » sur les anciens PDF)  (un tableau par équipe)
   - « Les gardiens »  (une carte par gardien, colonne gauche / colonne droite)
 
 Tout est ensuite contrôlé (score = fichier buts, somme des joueurs = total collectif).
@@ -101,7 +101,12 @@ def _joueurs(mots):
         return None, []
     yt = titre[0][1]
     ligne_titre = [t for _, _, t in sorted(m for m in mots if abs(m[1] - yt) <= TOL)]
-    equipe = " ".join(ligne_titre[max(i for i, t in enumerate(ligne_titre) if t.lower() == "de") + 1:])
+    # « Feuille de stats FRANCE » (ou ancien titre « La feuille de stats de FRANCE ») : nom après « stats [de] »
+    i_stats = max(i for i, t in enumerate(ligne_titre) if _sa(t) == "STATS")
+    reste = ligne_titre[i_stats + 1:]
+    if reste and reste[0].lower() == "de":
+        reste = reste[1:]
+    equipe = " ".join(reste)
     # colonnes : position horizontale des en-têtes
     cols = {}
     for cle, lib in COLS_JOUEUR:
