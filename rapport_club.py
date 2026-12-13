@@ -6,6 +6,7 @@ lu dans la colonne Total). La compo du club donne les gardiens et les numéros.
 Les stats de l'adversaire viennent des totaux ; celles du club, de ses joueurs.
 """
 import os
+import re
 import jinja2
 from weasyprint import HTML
 
@@ -207,6 +208,12 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
     return ctx
 
 
+def _vid(t):
+    """Temps vidéo comme la timeline Nacsport (1:17:17 au-delà d'une heure)."""
+    t = int(t)
+    return f"{t // 3600}:{t % 3600 // 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60:02d}:{t % 60:02d}"
+
+
 def _minute(m):
     try:
         return int(str(m).replace("'", "").strip())
@@ -373,17 +380,39 @@ def chrono_buts(ctx, xml_path=None, tdj=None):
     (boutons joueurs du XML Nacsport : temps de jeu source Nacsport). Gardien absent + 5 joueurs = power play."""
     buts = sorted([dict(b, pour=True) for b in ctx.get("buts_club") or []] + [dict(b, pour=False) for b in ctx.get("buts_adv") or []],
                   key=lambda b: _min_int(b["minute"]))
-    # instants vidéo des buts (XML), par équipe et dans l'ordre
-    t_xml = {True: [], False: []}
-    if xml_path and tdj and tdj.get("presences"):
+    # clips But du XML, par équipe et dans l'ordre (appariés aux buts de la base dans l'ordre)
+    clips = {True: [], False: []}
+    inst = []
+    if xml_path:
         import pages_match
-        for i in sorted(pages_match._instances(xml_path), key=lambda i: i["t"]):
+        inst = sorted(pages_match._instances(xml_path), key=lambda i: i["t"])
+        for i in inst:
             c = i["code"].strip().upper()
             if c.startswith("BUT "):
-                t_xml[c[4:].strip() == ctx["club"].upper()].append(i["t"])
+                clips[c[4:].strip() == ctx["club"].upper()].append(i)
+    gks = {g["nom"]: g.get("num") for g in ctx.get("gardiens") or []}
+    roster = {ctx["club"]: [dict(nom=p["nom"], numero=int(p["num"]), gardien=p in (ctx.get("gardiens") or []))
+                            for p in (ctx.get("joueurs") or []) + (ctx.get("gardiens") or [])
+                            if str(p.get("num", "")).isdigit()]}
+    suffixe = " " + ctx["club"].upper()
+    # power play du club : ses tags portant le descripteur « Power Play » (le gardien est sorti)
+    pp_club = [(i["t"], i["fin"]) for i in inst if i["code"].strip().upper().endswith(suffixe)
+               and any(l[0].strip().lower() == "power play" for l in i["labels"])]
+
+    def gk_coche(i):
+        """Gardien du club coché sur un tag (« 1. MARTINS » ou « T_1.MARTINS »)."""
+        out = []
+        for lab, _ in i["labels"]:
+            m = re.match(r"(?:T_)?\s*(\d+)\s*\.\s*(.+)$", lab.strip(), re.I)
+            if m and m.group(2).strip().upper() in gks:
+                out.append((m.group(2).strip().upper(), lab.strip().upper().startswith("T_")))
+        return out
+
     k = {True: 0, False: 0}
     sa = sb = 0
-    gk = next((j["nom"] for j in (tdj or {}).get("joueurs", []) if j.get("gardien") and j["total"] > 0), None)
+    gk_tdj = next((j["nom"] for j in (tdj or {}).get("joueurs", []) if j.get("gardien") and j["total"] > 0), None)
+    presences = (tdj or {}).get("presences") or {}
+    alertes = []
     for b in buts:
         if b["pour"]:
             sa += 1
@@ -393,17 +422,57 @@ def chrono_buts(ctx, xml_path=None, tdj=None):
         b["m"] = _min_int(b["minute"])
         o = str(b.get("origine") or "").strip().lower()
         b["origine_txt"] = ORIGINES.get(o, ("Sur " + o) if o and o != "non renseignée" else "")
-        b["champ"], b["gardien"] = None, None
-        liste = t_xml[b["pour"]]
+        b["champ"], b["gardien"], b["source_gk"] = None, None, None
+        liste = clips[b["pour"]]
         if liste and len(liste) == len([x for x in buts if x["pour"] == b["pour"]]):
-            t = liste[k[b["pour"]]]
+            clip = liste[k[b["pour"]]]
             k[b["pour"]] += 1
-            pres = [n for n, p in tdj["presences"].items() if not p["gardien"] and any(a <= t - 0.5 <= z for a, z in p["iv"])]
+            t = clip["t"]
+            quand = f"but {'marqué' if b['pour'] else 'encaissé'} à la {b['minute']} ({_vid(t)} vidéo)"
+            # 1. joueurs de champ sur le terrain : boutons joueurs (TDJ Nacsport), sinon cases T_ du clip But
+            if presences:
+                pres = [n for n, p in presences.items() if not p["gardien"] and any(a <= t - 0.5 <= z for a, z in p["iv"])]
+                gk_iv = [n for n, p in presences.items() if p["gardien"] and any(a <= t - 0.5 <= z for a, z in p["iv"])]
+            else:
+                t_club = [pages_match._joueur_T(l[0], roster)[1] for l in clip["labels"] if l[0].strip().upper().startswith("T_")]
+                t_club = [n for n in t_club if n]
+                pres = [n for n in t_club if n not in gks] or None
+                gk_iv = [n for n in t_club if n in gks]
             b["champ"] = pres
-            gk_iv = [n for n, p in tdj["presences"].items() if p["gardien"] and any(a <= t - 0.5 <= z for a, z in p["iv"])]
-            b["gardien"] = "Power play" if len(pres) >= 5 else (gk_iv[0] if gk_iv else gk)
-            if b["pour"] and len(pres) >= 5 and o != "power play" and b["origine_txt"]:
-                b["origine_txt"] += ", en power play"
+            # 2. power play du club : gardien sorti, le but ne compte pas pour lui
+            coches = gk_coche(clip)
+            pp = (b["pour"] and o == "power play") or (pres is not None and len(pres) >= 5) \
+                or any(p - 3 <= t <= q + 3 for p, q in pp_club)
+            if pp:
+                b["gardien"], b["source_gk"] = "Power play", "power play"
+                if coches and any(c[1] for c in coches):
+                    alertes.append(f"À vérifier : {quand} : power play du club mais gardien {coches[0][0]} coché T_ sur le clip "
+                                   "(décoche-le s'il était sorti, ou retire le power play)")
+                if b["pour"] and o != "power play" and b["origine_txt"]:
+                    b["origine_txt"] += ", en power play"
+            else:
+                # 3. gardien dans le but, de la source la plus sûre à la moins sûre
+                cands = []
+                if gk_iv:
+                    cands.append((gk_iv[0], "boutons joueurs" if presences else "case T_ du clip But"))
+                if not b["pour"] and coches:
+                    cands.append((coches[0][0], "gardien coché sur le but encaissé"))
+                avant = [i for i in inst if i["t"] <= t and i is not clip and gk_coche(i)]
+                apres = [i for i in inst if i["t"] > t and gk_coche(i)]
+                dernier = avant[-1] if avant else (apres[0] if apres else None)
+                if dernier:
+                    cands.append((gk_coche(dernier)[0][0], f"dernière action d'un gardien avant le but ({_vid(dernier['t'])} vidéo)"))
+                if len(gks) == 1:
+                    cands.append((next(iter(gks)), "seul gardien du match"))
+                elif gk_tdj:
+                    cands.append((gk_tdj, "gardien du temps de jeu"))
+                if cands:
+                    b["gardien"], b["source_gk"] = cands[0]
+                    autres = {n for n, _ in cands[1:2]} - {cands[0][0]}
+                    if autres:
+                        alertes.append(f"À vérifier : {quand} : {cands[0][0]} dans le but d'après {cands[0][1]}, mais "
+                                       f"{cands[1][0]} d'après {cands[1][1]}. Coche T_{cands[0][0]} ou T_{cands[1][0]} "
+                                       "sur le clip But pour trancher")
         # frise : position sur 680 px, étiquette au-dessus (but marqué) ou en dessous (but encaissé)
         x = b["m"] / 40 * 680
         b["fx"] = round(x - 7)
@@ -419,6 +488,7 @@ def chrono_buts(ctx, xml_path=None, tdj=None):
                 lignes.append([])
             lignes[r].append((a_, z_))
             b["fr"] = r
+    ctx["alertes_gardien_buts"] = alertes
     return buts
 
 
@@ -470,16 +540,19 @@ def pages_joueurs(ctx, x):
                     prenom=p.get("prenom") or "", nom_famille=p.get("nom") or nom,
                     photo=p.get("photo"))
 
-    def terrain(nom):
-        t = tj.get(nom)
-        if not t:
+    def terrain(nom, gardien=False):
+        """Temps de jeu (si TDJ) et buts marqués / encaissés sur le terrain (si connus pour tous les buts).
+        Gardien : buts où il était dans le but (power play du club exclu : il est sorti)."""
+        t = tj.get(nom) or {}
+        connu = x.get("gardien_connu") if gardien else x.get("terrain_complet")
+        if not t and not connu:
             return None
-        # joueur de champ : coché parmi les 4 ; gardien : celui qui était dans le but (pas compté en power play,
-        # il est sur le banc)
-        bm = [b for b in x.get("buts_chrono", []) if (b.get("champ") and nom in b["champ"]) or
-              (b.get("champ") is not None and b.get("gardien") == nom)]
-        return dict(t1=t["t1"], t2=t["t2"], tt=t["tt"], pour=sum(b["pour"] for b in bm),
-                    contre=sum(not b["pour"] for b in bm), connu=x.get("terrain_connu"))
+        if gardien:
+            bm = [b for b in x.get("buts_chrono", []) if b.get("gardien") == nom]
+        else:
+            bm = [b for b in x.get("buts_chrono", []) if b.get("champ") and nom in b["champ"]]
+        return dict(t1=t.get("t1"), t2=t.get("t2"), tt=t.get("tt"), pour=sum(b["pour"] for b in bm),
+                    contre=sum(not b["pour"] for b in bm), connu=connu)
 
     def pl(n, mot):
         return mot + ("s" if n > 1 else "")
@@ -488,7 +561,7 @@ def pages_joueurs(ctx, x):
     for g in ctx.get("gardiens") or []:
         t = tj.get(g["nom"])
         f = entete(g["nom"], g.get("num"))
-        f.update(gardien=True, terrain=terrain(g["nom"]),
+        f.update(gardien=True, terrain=terrain(g["nom"], gardien=True),
                  tuiles=[dict(v=f"{g['arrets']}/{g['subis']}", l="arrêts"), dict(v=f"{g['pct']} %", l="d'arrêts"),
                          dict(v=str(g["buts"]), l=pl(g["buts"], "but") + " " + pl(g["buts"], "encaissé")),
                          dict(v=t["tt"] if t else "-", l="temps de jeu")],
@@ -579,7 +652,9 @@ def contexte_v2(ctx, xml_path=None, tdj=None):
         x["zones_adv"] = Z.lire(xml_path, ctx["adv"], ctx["club"])
         if x["zones"]:
             x["zones"]["collectif"] = ctx["A"]["pertes"] + ctx["A"]["passes_loupees"]
-    x["terrain_connu"] = any(b["champ"] for b in x["buts_chrono"])
+    x["terrain_connu"] = any(b["champ"] for b in x["buts_chrono"])        # tableau des buts
+    x["terrain_complet"] = bool(x["buts_chrono"]) and all(b["champ"] for b in x["buts_chrono"])   # fiches
+    x["gardien_connu"] = all(b.get("gardien") for b in x["buts_chrono"]) and bool(x["buts_chrono"])
     x["fiches_joueurs"] = pages_joueurs(ctx, x)
     # page des buts : cartes compactes au-delà de 2 buts d'un côté, puis frise et tableau à la suite
     n = max(sum(b["pour"] for b in x["buts_chrono"]), sum(not b["pour"] for b in x["buts_chrono"]), 1)

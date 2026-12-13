@@ -272,7 +272,7 @@ def tout(ctx, raw_path, xml_path=None, tdj=None, compo_path=None):
         out += regles_site(raw_path, compo_path, eqs, xml_path)
     if xml_path:
         out += feuille_vs_xml(raw_path, xml_path, eqs) + coups_francs(xml_path, eqs) + doubles_comptes(xml_path, eqs)
-    out += possession(ctx.get("poss")) + temps_de_jeu(tdj)
+    out += possession(ctx.get("poss")) + temps_de_jeu(tdj) + list(ctx.get("alertes_gardien_buts") or [])
     vus = []
     for o in out:
         if o not in vus:
