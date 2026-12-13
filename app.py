@@ -208,6 +208,19 @@ if club_actif:
 manque = [fichiers.ROLES[r][0] for r in ("brute", "compo", "buteurs") if r not in F]
 if not sections_basic:
     st.warning("Coche au moins une partie du rapport Basic.")
+# Formats à sortir : on ne génère que ce qui est coché (moins long, moins de mémoire)
+st.markdown("**Formats à sortir**")
+fc = st.columns(3)
+with fc[0]:
+    st.checkbox("Basic : PDF carré", value=True, disabled=True, help="Toujours généré : les autres formats sont vérifiés à partir de lui.")
+    f_club_pdf = st.checkbox("Club : PDF A4", value=niveau != "Basic", disabled=niveau == "Basic" or not equipe_analysee)
+with fc[1]:
+    f_post = st.checkbox("Basic : post Insta 4:5", value=False)
+    f_club_post = st.checkbox("Club : post 4:5", value=False, disabled=niveau == "Basic" or not equipe_analysee)
+with fc[2]:
+    f_story = st.checkbox("Basic : story 9:16", value=False)
+    f_club_story = st.checkbox("Club : story 9:16", value=False, disabled=niveau == "Basic" or not equipe_analysee)
+f_club = niveau != "Basic" and bool(equipe_analysee) and (f_club_pdf or f_club_post or f_club_story)
 generer = st.button("Générer", type="primary", use_container_width=True,
                     disabled=bool(manque) or not sections_basic or (niveau != "Basic" and not equipe_analysee))
 if manque:
@@ -282,32 +295,34 @@ if generer:
                 zip_bytes = buf.getvalue()
             # Même rapport au format story Instagram (pages 9:16 mises en page pour ce format)
             story_zip, erreur_story = None, None
-            try:
-                with st.spinner("Format story en cours..."):
-                    story_pdf = os.path.join(tmp, "rapport_story.pdf")
-                    render(raw_path, compo_path, dict(match_info), story_pdf, goals_db_path=goals_path,
-                           journee_num=journee_in, xml_path=xml_path, tj_path=tj_path, story=True,
-                           equipe_analysee=equipe_analysee, sections=sections_basic if partiel else None)
-                    err_v = verification.verifier_derive(story_pdf, ref_pdf, nb_ref, "story")
-                    if err_v:
-                        raise ValueError("vérification : " + " ; ".join(err_v))
-                    story_zip = story.zip_story(story_pdf, ic.get("legende"))
-            except Exception as e:
-                erreur_story = str(e)
+            if f_story:
+              try:
+                  with st.spinner("Format story en cours..."):
+                      story_pdf = os.path.join(tmp, "rapport_story.pdf")
+                      render(raw_path, compo_path, dict(match_info), story_pdf, goals_db_path=goals_path,
+                             journee_num=journee_in, xml_path=xml_path, tj_path=tj_path, story=True,
+                             equipe_analysee=equipe_analysee, sections=sections_basic if partiel else None)
+                      err_v = verification.verifier_derive(story_pdf, ref_pdf, nb_ref, "story")
+                      if err_v:
+                          raise ValueError("vérification : " + " ; ".join(err_v))
+                      story_zip = story.zip_story(story_pdf, ic.get("legende"))
+              except Exception as e:
+                  erreur_story = str(e)
             # Post Instagram 4:5 (1080 x 1350) : même rapport, pages allongées et textes agrandis
             post_zip, erreur_post = None, None
-            try:
-                with st.spinner("Format post en cours..."):
-                    post_pdf = os.path.join(tmp, "rapport_post.pdf")
-                    render(raw_path, compo_path, dict(match_info), post_pdf, goals_db_path=goals_path,
-                           journee_num=journee_in, xml_path=xml_path, tj_path=tj_path, post=True,
-                           equipe_analysee=equipe_analysee, sections=sections_basic if partiel else None)
-                    err_v = verification.verifier_derive(post_pdf, ref_pdf, nb_ref, "post")
-                    if err_v:
-                        raise ValueError("vérification : " + " ; ".join(err_v))
-                    post_zip = story.zip_post(post_pdf, ic.get("legende"))
-            except Exception as e:
-                erreur_post = str(e)
+            if f_post:
+              try:
+                  with st.spinner("Format post en cours..."):
+                      post_pdf = os.path.join(tmp, "rapport_post.pdf")
+                      render(raw_path, compo_path, dict(match_info), post_pdf, goals_db_path=goals_path,
+                             journee_num=journee_in, xml_path=xml_path, tj_path=tj_path, post=True,
+                             equipe_analysee=equipe_analysee, sections=sections_basic if partiel else None)
+                      err_v = verification.verifier_derive(post_pdf, ref_pdf, nb_ref, "post")
+                      if err_v:
+                          raise ValueError("vérification : " + " ; ".join(err_v))
+                      post_zip = story.zip_post(post_pdf, ic.get("legende"))
+              except Exception as e:
+                  erreur_post = str(e)
             # Rapport club (A4, aux couleurs du club) : seulement en analyse d'une équipe
             club_pdf, club_html, erreur_club, controles_rc = None, None, None, []
             tdj_res, erreur_tdj = None, None
@@ -324,7 +339,7 @@ if generer:
                 except Exception as e:
                     tdj_res, erreur_tdj = None, str(e)
             club_story, club_post = None, None
-            if equipe_analysee and niveau != "Basic":
+            if f_club:
                 try:
                     with st.spinner("Rapport club en cours..."):
                         chemin_club = os.path.join(tmp, "rapport_club.pdf")
@@ -375,8 +390,8 @@ if generer:
                         with open(chemin_club.replace(".pdf", ".html"), "rb") as f:
                             club_html = f.read()
                         c1_ = rapport_club.couleurs(equipe_analysee, couleurs_choisies)[0]
-                        club_story = story.zip_a4(club_pdf, "story", c1_)
-                        club_post = story.zip_a4(club_pdf, "post", c1_)
+                        club_story = story.zip_a4(club_pdf, "story", c1_) if f_club_story else None
+                        club_post = story.zip_a4(club_pdf, "post", c1_) if f_club_post else None
                 except Exception as e:
                     erreur_club = str(e)
             # Gardé en mémoire : les boutons de téléchargement restent après un clic
@@ -475,7 +490,7 @@ if res:
                                            file_name=cn.replace(".pdf", "_story.zip"), mime="application/zip",
                                            use_container_width=True)
                 st.caption("Privé : ce rapport ne va jamais sur le site D1.")
-                with st.expander("Aperçu"):
+                if st.checkbox("Voir l'aperçu du rapport club", value=False):
                     import pymupdf
                     for page_ in pymupdf.open(stream=res["club"], filetype="pdf"):
                         pix_ = page_.get_pixmap(matrix=pymupdf.Matrix(1.4, 1.4), alpha=False)
