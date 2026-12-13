@@ -491,7 +491,7 @@ if res:
                         return [dict(MT=x["mt"], **{"Temps vidéo": x["video"], "Durée (s)": x["duree"],
                                                     "Problème": x.get("detail", "trou sans phase ni Sortie de Jeu")})
                                 for x in sorted(xs, key=lambda x: x["debut"])]
-                    a_corriger = lignes_(c["changements"] + c["ecarts"] + c["trous"])
+                    a_corriger = lignes_(c["changements"] + c["ecarts"])
                     if a_corriger:
                         st.markdown("**À vérifier dans Nacsport**")
                         st.dataframe(a_corriger, hide_index=True, use_container_width=True)

@@ -362,9 +362,7 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
     if ctrl["pp_moments"] and not pp_etiquete:
         alertes.append(f"Temps de jeu : {len(ctrl['pp_moments'])} moment(s) à 5 joueurs de champ comptés en power play "
                        "(à vérifier : un bouton oublié ouvert donne la même chose)")
-    if ctrl["trous"]:
-        alertes.append(f"Temps de jeu : {len(ctrl['trous'])} trou(s) de plus de {TROU_MAX} s sans phase ni "
-                       "Sortie de Jeu, détail dans le tableau des contrôles")
+    # trous sans phase ni Sortie de Jeu : rien ne se passe = arrêt de jeu, aucune alerte (gardés dans ctrl["trous"])
     # présences en temps vidéo (qui est sur le terrain à un instant donné, ex. au moment d'un but)
     presences = {c[1]: dict(gardien=est_gk[c], iv=list(r.get("iv1", [])) + list(r.get("iv2", []))) for c, r in res.items()}
     return dict(equipe=equipe, source="Nacsport", precision=PRECISION["Nacsport"], joueurs=joueurs,
