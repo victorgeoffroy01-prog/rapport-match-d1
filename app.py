@@ -65,6 +65,8 @@ passes_file, tj_file, xml_file = F.get("passes"), F.get("temps_jeu"), F.get("xml
 equipes_match = fichiers.equipes(F)
 if equipes_match:
     st.success(f"Match détecté : {' - '.join(equipes_match)}")
+elif raw_file or compo_file:
+    st.error("Équipes non détectées. " + fichiers.equipes.raison)
 
 # ------------------------------------------------------------------ 2. le rapport
 st.subheader("2. Le rapport")

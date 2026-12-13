@@ -109,8 +109,11 @@ def photo_site(jeton, fichier, depot="victorgeoffroy01-prog/d1-futsal-2026", bra
 
 
 def equipes(F):
-    """Les 2 équipes de la feuille brute (noms de la compo), ou []."""
+    """Les 2 équipes de la feuille brute (noms de la compo), ou []. La raison d'un échec est dans equipes.raison."""
+    equipes.raison = ""
     if "brute" not in F or "compo" not in F:
+        manque = [lib for r, lib in (("brute", "la feuille brute"), ("compo", "la compo")) if r not in F]
+        equipes.raison = "Il manque " + " et ".join(manque) + " : l'équipe analysée ne peut pas être proposée."
         return []
     import tempfile, os
     import parse_match
@@ -122,6 +125,14 @@ def equipes(F):
         header, rows = parse_match.load_raw(pb)
         compo = parse_match.load_compo(pc)
         avec, sans = parse_match.detect_teams_in_raw(rows, list(compo.keys()))
+        if not avec and not sans:
+            equipes.raison = ("Aucune équipe de la compo n'est reconnue dans la feuille brute. "
+                              "Vérifie que les noms d'équipe des codes Nacsport (ex. « PERTE DE BALLE LAVAL ») "
+                              "sont écrits comme dans la compo : " + ", ".join(sorted(compo)) + ".")
         return sorted(avec) + sorted(sans)
-    except Exception:
+    except Exception as e:
+        equipes.raison = f"Lecture impossible de la feuille brute ou de la compo ({type(e).__name__} {e})".replace(" )", ")")
         return []
+
+
+equipes.raison = ""
