@@ -630,14 +630,16 @@ def bilan(ctx):
     Textes de départ : modifiables dans la version HTML avant envoi."""
     A, B, adv = ctx["A"], ctx["B"], ctx.get("adv_long") or ctx["adv"]
     # (clé, libellé, plus haut = mieux)
-    stats = [("tirs", "tirs", True), ("cadres", "tirs cadrés", True), ("duels_g", "duels gagnés", True),
-             ("recup", "récupérations", True), ("inter", "interceptions", True), ("possessions", "possessions", True),
-             ("touche_off", "touches offensives", True), ("corners", "corners", True), ("trans", "transitions offensives", True),
-             ("pertes", "pertes de balle", False), ("passes_loupees", "passes loupées", False),
-             ("fautes_commises", "fautes commises", False)]
+    stats = [("tirs", "tir", "tirs", True), ("cadres", "tir cadré", "tirs cadrés", True), ("duels_g", "duel gagné", "duels gagnés", True),
+             ("recup", "récupération", "récupérations", True), ("inter", "interception", "interceptions", True),
+             ("possessions", "possession", "possessions", True), ("touche_off", "touche offensive", "touches offensives", True),
+             ("corners", "corner", "corners", True), ("trans", "transition offensive", "transitions offensives", True),
+             ("pertes", "perte de balle", "pertes de balle", False), ("passes_loupees", "passe loupée", "passes loupées", False),
+             ("fautes_commises", "faute commise", "fautes commises", False)]
     cand = []
-    for k, lib, haut in stats:
+    for k, lib1, libn, haut in stats:
         a, b = A.get(k), B.get(k)
+        lib = lib1 if (a or 0) <= 1 else libn
         if a is None or b is None or max(a, b) < 4:
             continue
         ecart = (a - b) / max(a, b) * (1 if haut else -1)
@@ -647,6 +649,6 @@ def bilan(ctx):
     # efficacité : plus de tirs mais pas plus de buts
     if A["tirs"] > B["tirs"] and A["buts"] <= B["buts"] and A["tirs"]:
         pct = round(100 * A["cadres"] / A["tirs"])
-        moins = [dict(n=A["buts"], texte=f"buts pour {A['tirs']} tirs, {A['cadres']} cadrés ({pct} %). "
+        moins = [dict(n=A["buts"], texte=f"but{'s' if A['buts'] > 1 else ''} pour {A['tirs']} tirs, {A['cadres']} cadrés ({pct} %). "
                                        f"{adv} en marque {'autant' if A['buts'] == B['buts'] else 'plus'} avec {B['tirs']} tirs.")] + moins[:1]
     return plus, moins

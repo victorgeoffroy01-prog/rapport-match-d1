@@ -317,14 +317,14 @@
   <div class="scorers" style="font-size:{{ 22 if ng <= 4 else (18 if ng <= 6 else 15) }}px;">
     <div class="col">
       <div class="liste">
-        <h6>BUTEURS {{ affiche_a }}</h6>
+        <h6>BUTEUR{{ "S" if (buteurs_a|map(attribute="joueur")|unique|list|length) > 1 }} {{ affiche_a }}</h6>
         {% for g in buteurs_a %}<div class="goal"><span class="min">{{ g.minute }}</span><span>{{ g.joueur }}</span></div>
         {% endfor %}
       </div>
     </div>
     <div class="col">
       <div class="liste">
-        <h6>BUTEURS {{ affiche_b }}</h6>
+        <h6>BUTEUR{{ "S" if (buteurs_b|map(attribute="joueur")|unique|list|length) > 1 }} {{ affiche_b }}</h6>
         {% for g in buteurs_b %}<div class="goal"><span class="min">{{ g.minute }}</span><span>{{ g.joueur }}</span></div>
         {% endfor %}
       </div>
@@ -415,7 +415,7 @@
           <div>Arrêts <b>{{ gk.arrets }}</b></div><div>Tirs subis <b>{{ gk.tirs_cadres_subis }}</b></div>
           <div>Buts subis <b>{{ gk.buts_subis }}</b></div><div>% Arrêts <b>{{ gk.pct_arrets }}%</b></div>
         </div>
-        <div class="relances"><span class="lab">Relances à la main</span>{% if gk.relance_total %}<b>{{ gk.relance_ok }}/{{ gk.relance_total }}</b> réussies ({{ gk.pct_relances }} %)<br>{{ pl(gk.relance_facile, 'facile', 'faciles') }}{% if gk.relance_diff_total %} · {{ gk.relance_diff_ok }}/{{ gk.relance_diff_total }} difficiles{% endif %}{% else %}aucune relance{% endif %}</div>
+        <div class="relances"><span class="lab">Relances à la main</span>{% if gk.relance_total %}<b>{{ gk.relance_ok }}/{{ gk.relance_total }}</b> réussie{{ "s" if gk.relance_total > 1 }} ({{ gk.pct_relances }} %)<br>{{ pl(gk.relance_facile, 'facile', 'faciles') }}{% if gk.relance_diff_total %} · {{ gk.relance_diff_ok }}/{{ gk.relance_diff_total }} difficile{{ "s" if gk.relance_diff_total > 1 }}{% endif %}{% else %}aucune relance{% endif %}</div>
         <div class="hc-grid">
           <div class="hc-lab">Hors cage</div>
           <div>Tirs cadrés <b>{{ gk.tirs_cadres }}/{{ gk.tirs }}</b></div><div>Duels <b>{{ gk.duel_gagne }}/{{ gk.duel_total }}</b></div>
@@ -437,7 +437,7 @@
           <div>Arrêts <b>{{ gk.arrets }}</b></div><div>Tirs subis <b>{{ gk.tirs_cadres_subis }}</b></div>
           <div>Buts subis <b>{{ gk.buts_subis }}</b></div><div>% Arrêts <b>{{ gk.pct_arrets }}%</b></div>
         </div>
-        <div class="relances"><span class="lab">Relances à la main</span>{% if gk.relance_total %}<b>{{ gk.relance_ok }}/{{ gk.relance_total }}</b> réussies ({{ gk.pct_relances }} %)<br>{{ pl(gk.relance_facile, 'facile', 'faciles') }}{% if gk.relance_diff_total %} · {{ gk.relance_diff_ok }}/{{ gk.relance_diff_total }} difficiles{% endif %}{% else %}aucune relance{% endif %}</div>
+        <div class="relances"><span class="lab">Relances à la main</span>{% if gk.relance_total %}<b>{{ gk.relance_ok }}/{{ gk.relance_total }}</b> réussie{{ "s" if gk.relance_total > 1 }} ({{ gk.pct_relances }} %)<br>{{ pl(gk.relance_facile, 'facile', 'faciles') }}{% if gk.relance_diff_total %} · {{ gk.relance_diff_ok }}/{{ gk.relance_diff_total }} difficile{{ "s" if gk.relance_diff_total > 1 }}{% endif %}{% else %}aucune relance{% endif %}</div>
         <div class="hc-grid">
           <div class="hc-lab">Hors cage</div>
           <div>Tirs cadrés <b>{{ gk.tirs_cadres }}/{{ gk.tirs }}</b></div><div>Duels <b>{{ gk.duel_gagne }}/{{ gk.duel_total }}</b></div>
@@ -457,7 +457,7 @@
           <div>Arrêts <b>{{ gk.arrets }}</b></div><div>Tirs subis <b>{{ gk.tirs_cadres_subis }}</b></div>
           <div>Buts subis <b>{{ gk.buts_subis }}</b></div><div>% Arrêts <b>{{ gk.pct_arrets }}%</b></div>
         </div>
-        <div class="relances"><span class="lab">Relances à la main</span>{% if gk.relance_total %}<b>{{ gk.relance_ok }}/{{ gk.relance_total }}</b> réussies ({{ gk.pct_relances }} %)<br>{{ pl(gk.relance_facile, 'facile', 'faciles') }}{% if gk.relance_diff_total %} · {{ gk.relance_diff_ok }}/{{ gk.relance_diff_total }} difficiles{% endif %}{% else %}aucune relance{% endif %}</div>
+        <div class="relances"><span class="lab">Relances à la main</span>{% if gk.relance_total %}<b>{{ gk.relance_ok }}/{{ gk.relance_total }}</b> réussie{{ "s" if gk.relance_total > 1 }} ({{ gk.pct_relances }} %)<br>{{ pl(gk.relance_facile, 'facile', 'faciles') }}{% if gk.relance_diff_total %} · {{ gk.relance_diff_ok }}/{{ gk.relance_diff_total }} difficile{{ "s" if gk.relance_diff_total > 1 }}{% endif %}{% else %}aucune relance{% endif %}</div>
         <div class="hc-grid">
           <div class="hc-lab">Hors cage</div>
           <div>Tirs cadrés <b>{{ gk.tirs_cadres }}/{{ gk.tirs }}</b></div><div>Duels <b>{{ gk.duel_gagne }}/{{ gk.duel_total }}</b></div>

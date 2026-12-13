@@ -389,12 +389,13 @@ def page_entrees(pdf, num, data, equipes):
         haut = C.yt(2.45 + j * 5.35) if S else 0.815 - j * bloc
         C.nom_equipe(fig, 0.07, haut, e, col, fontsize=24 if S else 17)
         autres = d["possessions"] - d["total"]
+        tp = d["total"]
+        debut = (f"{tp} possession{'s' if tp > 1 else ''} partie{'s' if tp > 1 else ''} de notre moitié. "
+                 + (f"Les {autres} autres démarrent" if autres > 1 else ("L'autre démarre" if autres == 1 else "Aucune ne démarre")))
         fig.text(0.07, haut - (0.25 / C.haut_in() if S else 0.022),
-                 f"{d['total']} possessions parties de notre moitié. Les {autres} autres "
-                 "démarrent déjà\ndans le camp adverse (touches, corners, coups francs, récupérations hautes)."
+                 debut + " déjà\ndans le camp adverse (touches, corners, coups francs, récupérations hautes)."
                  if S else
-                 f"{d['total']} possessions parties de notre moitié. Les {autres} autres "
-                 "démarrent déjà dans le camp adverse\n(touches, corners, coups francs, récupérations hautes).",
+                 debut + " déjà dans le camp adverse\n(touches, corners, coups francs, récupérations hautes).",
                  fontproperties=C.POP, fontsize=10.5 if S else 7.5, color="#55534F", va="top", linespacing=1.4)
         h_terrain = 3.45 / C.haut_in() if S else bloc - 0.19
         ax = fig.add_axes([0.07, haut - (0.95 / C.haut_in() if S else 0.06) - h_terrain, 0.86, h_terrain])
@@ -510,7 +511,7 @@ def page_possession(pdf, num, res, equipes):
         d = r[e]
         fig.text(x, Y(1.95), f"{d['pct']} %", fontproperties=C.PLAY, fontsize=40 * k, color=cols[e])
         fig.text(x, Y(2.35), f"{d['mmss']} avec le ballon", fontproperties=C.POPB, fontsize=11 * k, color=C.ENCRE)
-        fig.text(x, Y(2.65), f"{d['n']} possessions", fontproperties=C.POPS, fontsize=10 * k, color=C.ENCRE)
+        fig.text(x, Y(2.65), f"{d['n']} possession{'s' if d['n'] > 1 else ''}", fontproperties=C.POPS, fontsize=10 * k, color=C.ENCRE)
         fig.text(x, Y(2.92), f"{d['moy']} s en moyenne", fontproperties=C.POPS, fontsize=10 * k, color=C.ENCRE)
     for j, (lab, cle) in enumerate((("1re mi-temps", "pct_mt1"), ("2e mi-temps", "pct_mt2"))):
         y0 = 3.55 + j * 0.85
