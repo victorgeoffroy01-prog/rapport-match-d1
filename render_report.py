@@ -388,11 +388,9 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
         apres_tj = None
     ordre = [k for k, ok in (("cov", inc("couverture")), ("col", inc("collectif")),
                              ("fa", inc("feuilles") and seule != "b")) if ok]
-    if apres_tj == 3:
-        ordre.append("tj")
     if inc("feuilles") and seule != "a":
         ordre.append("fb")
-    if apres_tj == 4:
+    if apres_tj is not None:          # temps de jeu toujours après les deux feuilles de stats
         ordre.append("tj")
     if inc("gardiens"):
         ordre.append("gk")
