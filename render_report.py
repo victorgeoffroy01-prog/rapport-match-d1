@@ -373,6 +373,8 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
             n, al, inf, _, buts_chrono = pages_match.generer(xml_path, [team_a, team_b], pp_,
                                                 avant_cartes + 1 + infos_cartes["pages"], load_compo(compo_path),
                                                 minutes_base={t: [int(str(b["minute"]).rstrip("'")) for b in bb]
+                                                              for t, bb in ((team_a, buteurs_a), (team_b, buteurs_b))},
+                                                buteurs_base={t: [(int(str(b["minute"]).rstrip("'")), b["joueur"]) for b in bb]
                                                               for t, bb in ((team_a, buteurs_a), (team_b, buteurs_b))})
         infos_cartes["alertes_tags"] += al
         infos_cartes["infos"] += inf

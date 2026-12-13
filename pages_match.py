@@ -121,7 +121,7 @@ def _joueur_T(label, roster):
     return best
 
 
-def sur_le_terrain(inst, equipes, roster, reperes):
+def sur_le_terrain(inst, equipes, roster, reperes, buteurs_base=None):
     buts, alertes = [], []
     for i in inst:
         if not i["code"].lower().startswith("but "):
@@ -154,6 +154,19 @@ def sur_le_terrain(inst, equipes, roster, reperes):
             alertes.append(f"But {eq} ID {i['id']} : {n} joueurs {eq} cochés sur le terrain (5 attendus, gardien compris)")
         if n and buteur and buteur not in presents[eq]:
             alertes.append(f"But {eq} ID {i['id']} : le buteur {buteur} n'est pas coché sur le terrain")
+    # Buteur non coché sur le clip « But » du XML : on le prend dans la base des buteurs,
+    # dans l'ordre des buts de l'équipe (même nombre de buts des deux côtés requis).
+    for e in equipes:
+        bx = sorted([b for b in buts if b["equipe"] == e], key=lambda b: b["t"])
+        bb = (buteurs_base or {}).get(e) or []
+        if not bb or len(bb) != len(bx):
+            continue
+        for b, (mn_b, nom_b) in zip(bx, bb):
+            if not b["buteur"]:
+                b["buteur"] = nom_b
+            if b["minute"] is not None and mn_b is not None and abs(b["minute"] - mn_b) > 2:
+                alertes.append(f"But {e} de {nom_b} : {mn_b}' dans la base des buteurs, {int(b['minute'])}' d'après la vidéo "
+                               "(XML). Vérifie la minute dans la base ou le repère de début de période dans Nacsport.")
     if not any(any(b["presents"].values()) for b in buts):
         return None, alertes
     # +/- par joueur, seulement pour les équipes cochées
@@ -527,7 +540,7 @@ def page_possession(pdf, num, res, equipes):
     plt.close(fig)
 
 
-def generer(xml_path, equipes, pdf, num_depart, roster, minutes_base=None):
+def generer(xml_path, equipes, pdf, num_depart, roster, minutes_base=None, buteurs_base=None):
     """Ajoute à `pdf` (PdfPages ouvert) les pages disponibles. Renvoie (nb pages, alertes, infos, plusminus, buts_chrono)."""
     equipes = sorted(equipes, key=lambda e: e.upper() != "FRANCE")
     _BASE.clear()
@@ -536,7 +549,7 @@ def generer(xml_path, equipes, pdf, num_depart, roster, minutes_base=None):
     df = lire_xml(xml_path, equipes)
     reperes, infos = chrono(inst)
     alertes, n = [], 0
-    terrain, al = sur_le_terrain(inst, equipes, roster, reperes)
+    terrain, al = sur_le_terrain(inst, equipes, roster, reperes, buteurs_base)
     alertes += al
     if terrain:
         page_terrain(pdf, num_depart + n, terrain, equipes)

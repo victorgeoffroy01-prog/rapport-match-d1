@@ -70,8 +70,9 @@ def exporter(team_a, team_b, score, match_info, buteurs, compo, xml_path=None, t
                                        derive=bool(getattr(r, "derive", False))))
         # sur le terrain aux buts et +/-
         roster = compo
-        terrain, al = pages_match.sur_le_terrain(inst, equipes, roster, reperes)
-        alertes += al
+        bb_ = {e: [(int(str(b.get("minute", "")).rstrip("'")), b.get("joueur")) for b in buteurs.get(e, [])
+                   if str(b.get("minute", "")).rstrip("'").isdigit()] for e in equipes}
+        terrain, al = pages_match.sur_le_terrain(inst, equipes, roster, reperes, bb_)
         if terrain:
             out["terrain"] = dict(
                 buts=[dict(equipe=b["equipe"], buteur=b["buteur"], minute=_num(b["minute"], 1),
