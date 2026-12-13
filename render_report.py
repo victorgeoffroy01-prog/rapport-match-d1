@@ -240,45 +240,90 @@ def ecarts_duels(player_stats, team_a, team_b, compo=None):
     return out
 
 
-CONTENU_PAGES = [   # titre de la page dans le PDF -> mot de la légende Instagram, dans l'ordre du rapport
-    ("chiffre par chiffre", "stats collectives"), ("La feuille de stats", "feuilles individuelles"),
-    ("Les gardiens", "gardiens"), ("Qui a joué", "temps de jeu"), ("Où l'on frappe", "tirs"),
-    ("Où l'on récupère", "récupérations"), ("Où l'on rend le ballon", "pertes de balle"),
-    ("Où l'on provoque", "duels"), ("Qui était là sur les buts", "joueurs sur le terrain aux buts"),
-    ("Par où on attaque", "couloirs d'attaque"), ("Les temps forts", "temps forts"),
-]
+# Comptes Instagram à taguer sur la ligne du score (équipe sans compte connu : nom en majuscules)
+COMPTES_INSTA = {"FRANCE": "@equipedefrance", "MONTENEGRO": "@fscg_official", "LAVAL": "@etoilelavalloisefutsal"}
+
+# titre de page dans le PDF -> mot de la phrase « N slides pour tout revoir », dans l'ordre de la légende
+CONTENU_PAGES = [("Où l'on frappe", "tirs"), ("Où l'on récupère", "récupérations"), ("Où l'on rend le ballon", "pertes"),
+                 ("Où l'on provoque", "duels"), ("Qui a joué", "temps de jeu"), ("Les temps forts", "temps forts")]
+
+
+def _stat(ctx, label, cote):
+    for g in ctx.get("stat_groups") or []:
+        for r in g["rows"]:
+            if r["label"].upper().startswith(label):
+                return r[cote]
+    return None
 
 
 def legende_insta(ctx, buteurs_a, buteurs_b, nb_pages, pdf_path=None):
-    """Texte prêt à coller sous le post Instagram : score, buteurs, contenu (lu dans le PDF final), hashtags."""
+    """Légende du post Instagram, toujours dans le même ordre (modèle des posts @victorfutsalpro) :
+    journée, score avec les comptes tagués, phrase d'accroche, buteurs, 3 chiffres, contenu, signature, hashtags."""
     a, b = ctx["affiche_a"], ctx["affiche_b"]
+    sa, sb = int(ctx["score_a"]), int(ctx["score_b"])
     edf = "FRANCE" in (a.upper(), b.upper())
-    lignes = [f"{a} {ctx['score_a']} - {ctx['score_b']} {b}",
-              f"{ctx.get('journee', '')} · {ctx.get('competition', '')}".strip(" ·"), ""]
+    tag = lambda e: COMPTES_INSTA.get(e.upper(), e.upper())
+    nom = lambda e: "LA FRANCE" if e.upper() == "FRANCE" else e.upper()
+    journee = str(ctx.get("journee", "")).replace(" - ", " · ").strip()
+    tete = f"{journee} · {ctx.get('competition', '')}".strip(" ·") if edf else f"{journee} · D1 Futsal".strip(" ·")
+    # accroche : tirs du vainqueur face au gardien adverse, puis le résultat
+    ta, tb = _stat(ctx, "TIRS TOTAUX", "a") or 0, _stat(ctx, "TIRS TOTAUX", "b") or 0
+    gk = lambda c: max(ctx.get("gardiens_" + c) or [{}], key=lambda g: g.get("arrets", 0))
+    if sa != sb:
+        gag, per, sg, sp, tg, cg = (a, b, sa, sb, ta, "a") if sa > sb else (b, a, sb, sa, tb, "b")
+        g_adv = gk("b" if cg == "a" else "a")
+        accroche = (f"{tg} tirs pour faire céder {g_adv['nom']}. " if g_adv.get("arrets", 0) >= 10 and g_adv.get("nom")
+                    else f"{tg} tirs à {tb if cg == 'a' else ta}. ")
+        accroche += (f"{nom(gag)} s'impose {sg}-{sp} et repart avec une cage inviolée." if sp == 0
+                     else f"{nom(gag)} s'impose {sg}-{sp} face à {nom(per)}.")
+    else:
+        accroche = f"{ta} tirs à {tb}, et un match nul {sa}-{sb} entre {nom(a)} et {nom(b)}."
+    # buteurs : NOM minute, regroupés par équipe ; ⚽ devant la 1re ligne
+    lb = []
     for eq, bb in ((a, buteurs_a), (b, buteurs_b)):
         if bb:
-            lignes.append(f"Buteurs {eq} : " + ", ".join(f"{g['minute']} {g['joueur']}" for g in bb))
+            lb.append(f"{eq} : " + ", ".join(f"{g['joueur']} {g['minute']}" for g in bb))
+    if lb:
+        lb[0] = "⚽ " + lb[0]
+    # 3 chiffres : gardien le plus décisif, interceptions, duels offensifs du vainqueur (ou de l'équipe A)
+    gs = [g for c in ("a", "b") for g in (ctx.get("gardiens_" + c) or []) if g.get("tirs_cadres_subis")]
+    chiffres = []
+    if gs:
+        g = max(gs, key=lambda g: g.get("arrets", 0))
+        chiffres.append(f"{g['arrets']} arrêt{'s' if g['arrets'] > 1 else ''} pour {g['nom']} ({g.get('pct_arrets', 0)} %)")
+    cv = "a" if sa >= sb else "b"
+    ev = a if cv == "a" else b
+    it = _stat(ctx, "INTERCEPTION", cv)
+    if it is not None:
+        chiffres.append(f"{it} interception{'s' if it != 1 else ''} pour {ev}" if ev.upper() != "FRANCE"
+                        else f"{it} interception{'s' if it != 1 else ''} française{'s' if it != 1 else ''}")
+    du = _stat(ctx, "DUELS", cv)
+    if du and "/" in str(du):
+        g_, t_ = (int(x) for x in str(du).split("/"))
+        if t_:
+            chiffres.append(f"{g_} duel{'s' if g_ > 1 else ''} gagné{'s' if g_ > 1 else ''} sur {t_} pour {nom(ev)} "
+                            f"({round(100 * g_ / t_)} %)")
+    # contenu lu dans le PDF final
     contenu = []
     if pdf_path:
         try:
             import pymupdf
             doc = pymupdf.open(pdf_path)
             nb_pages = len(doc)
-            for page in doc:
-                t = page.get_text().replace("’", "'")
-                for cle, mot in CONTENU_PAGES:
-                    if cle in t and mot not in contenu:
-                        contenu.append(mot)
-                        break
+            textes = [p.get_text().replace("’", "'") for p in doc]
+            contenu = [mot for cle, mot in CONTENU_PAGES if any(cle in t for t in textes)]
         except Exception:
             contenu = []
     if not contenu:
-        contenu = ["stats collectives", "feuilles individuelles", "gardiens", "tirs", "récupérations", "pertes", "duels"]
-    texte = ", ".join(contenu[:-1]) + (" et " + contenu[-1] if len(contenu) > 1 else contenu[0])
-    lignes += ["", f"Le match raconté par la donnée, en {nb_pages} slides : {texte}.",
-               "Analyse et tagging : Victor Geoffroy", "",
-               " ".join(["#futsal", "#futsalfrance", "#equipedefrance" if edf else "#D1futsal",
-                         "#analysevideo", "#dataanalyse", "#sportsdata", "#futsalstats"])]
+        contenu = ["tirs", "récupérations", "pertes", "duels"]
+    liste = ", ".join(contenu[:-1]) + " et " + contenu[-1] if len(contenu) > 1 else contenu[0]
+    lignes = [tete, f"{tag(a)} {sa} - {sb} {tag(b)}", "", accroche, ""] + lb
+    if chiffres:
+        lignes += ["", "📊 Le match en 3 chiffres :"] + chiffres
+    lignes += ["", f"{nb_pages} slides pour tout revoir : {liste}.", "",
+               "Analyse et tagging : @victorfutsalpro", "",
+               " ".join(["#futsal", "#equipedefrance" if edf else "#d1futsal", "#futsalfrance", "#analysevideo",
+                         "#futsalstats"])]
     return "\n".join(lignes)
 
 
