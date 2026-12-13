@@ -90,6 +90,8 @@ with k2:
     defaut = 1 if (niveau != "Basic" and len(choix_eq) > 1) else 0
     if niveau != "Basic" and "ARTISTES" in equipes_match:
         defaut = choix_eq.index("ARTISTES")
+    if any(e.upper() == "FRANCE" for e in equipes_match):
+        defaut = 0          # EDF : rapport des 2 équipes, comme d'habitude
     analyse = st.selectbox("Équipe analysée", choix_eq, index=defaut,
                            help="Une seule équipe : sa feuille joueurs et son gardien, et le rapport club.")
     equipe_analysee = None if analyse == "Les 2 équipes" else analyse
@@ -101,7 +103,8 @@ with k3:
 journee_label = (f"Journée {journee_in}" if isinstance(journee_in, int) else "") if not edf else ""
 saison = "Saison 2026 / 2027"
 if niveau != "Basic" and not equipe_analysee:
-    st.warning("Complet et Premium : choisis l'équipe analysée.")
+    st.info("Les 2 équipes : rapport des deux équipes (feuilles, gardiens, cartes et pages d'analyse si le XML a les positions), "
+            "comme pour l'équipe de France. Pas de rapport club : il se fait sur une seule équipe.")
 if niveau == "Premium" and not (xml_file and xml_file.positions):
     st.warning("Premium : il faut l'export XML Nacsport avec les positions.")
 
@@ -222,7 +225,7 @@ with fc[2]:
     f_club_story = st.checkbox("Club : story 9:16", value=False, disabled=niveau == "Basic" or not equipe_analysee)
 f_club = niveau != "Basic" and bool(equipe_analysee) and (f_club_pdf or f_club_post or f_club_story)
 generer = st.button("Générer", type="primary", use_container_width=True,
-                    disabled=bool(manque) or not sections_basic or (niveau != "Basic" and not equipe_analysee))
+                    disabled=bool(manque) or not sections_basic)
 if manque:
     st.info("Il manque : " + ", ".join(manque) + ".")
 
