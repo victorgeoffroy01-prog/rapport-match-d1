@@ -114,8 +114,9 @@ def page(pdf, num, tj, couleur):
     COLS = [("1re MT", 0.625), ("2e MT", 0.70), ("TOTAL", 0.785), ("ENTRÉES", 0.865), ("MOY.", 0.935)]
     if C.STORY:   # textes plus gros : colonnes plus espacées, barre plus courte
         COLS = [("1re MT", 0.58), ("2e MT", 0.675), ("TOTAL", 0.785), ("ENTRÉES", 0.865), ("MOY.", 0.935)]
-    yh = C.yt(2.75) if S else 0.80
-    C.nom_equipe(fig, 0.07, yh + (0.38 / C.haut_in() if S else 0.027), tj["equipe"], couleur,
+    # carré : en-tête descendu sous le titre (le cadre commun place le titre plus bas qu'avant)
+    yh = C.yt(2.75) if S else (0.80 if C.POST else 0.745)
+    C.nom_equipe(fig, 0.07, yh + (0.38 / C.haut_in() if S else (0.027 if C.POST else 0.032)), tj["equipe"], couleur,
                  fontsize=26 if S else 20, va="center")
     for lab, x in COLS:
         fig.text(x, yh + 0.003, lab, fontproperties=C.POPB, fontsize=7 * k_, color=C.GRIS, ha="right", va="bottom")
@@ -123,7 +124,7 @@ def page(pdf, num, tj, couleur):
                                            c=C.ENCRE, lw=1.2))
 
     ax = fig.add_axes([0.305, C.yb(1.75), 0.2, yh - 0.12 / C.haut_in() - C.yb(1.75)] if S
-                      else [0.255, 0.15, 0.295, 0.635])
+                      else [0.255, 0.15, 0.295, yh - 0.165])
     n = len(lignes)
     y = np.arange(n)[::-1].astype(float)
     if gks:  # espace avant les gardiens

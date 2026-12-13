@@ -38,6 +38,51 @@ def nom_fichier(match_info):
     return f"{prefixe}_{match_info['team_a']}-{match_info['team_b']}.pdf"
 
 
+
+class _PasDeTj(Exception):
+    """Pas de temps de jeu calculable depuis le XML (pas de boutons joueurs) : page simplement absente."""
+
+
+def tj_depuis_xml(xml_path, compo_path, team_a, team_b, equipe_analysee=None, gardien=None):
+    """Temps de jeu calculé depuis les boutons de présence « N. NOM » du XML Nacsport (même calcul que le
+    rapport club), au format de temps_jeu.lire(). None si le XML n'a pas de boutons joueurs."""
+    import re as _re
+    import tdj as _tdj
+    compo = load_compo(compo_path)
+    codes = set()
+    for code in _re.findall(r"<code>\s*(.*?)\s*</code>", open(xml_path, encoding="utf-8", errors="ignore").read()):
+        m = _re.fullmatch(r"(\d+)\s*\.\s*(.+)", code)
+        if m:
+            codes.add(m.group(2).strip().upper())
+    if not codes:
+        return None
+    equipes = [equipe_analysee] if equipe_analysee else [team_a, team_b]
+    score = {e: len(codes & {p["nom"].upper() for p in compo.get(e, [])}) for e in equipes}
+    eq = max(score, key=score.get)
+    if score[eq] < 5:
+        return None
+    gks = {p["nom"]: p.get("numero") for p in compo.get(eq, []) if p.get("gardien")}
+    if gardien is None and len(gks) > 1:
+        # gardien de chaque mi-temps lu dans les descripteurs (relances, arrêts) : changement à la mi-temps
+        det = _tdj.gardiens_detectes(xml_path, gks)
+        noms = {g.upper(): g for g in gks}
+        g1, g2 = noms.get(det.get(1)), noms.get(det.get(2))
+        if g1 and g2 and g1 != g2:
+            gardien = [(g1, 0, 20), (g2, 20, 40)]
+        elif g1 or g2:
+            gardien = g1 or g2
+    try:
+        r = _tdj.depuis_nacsport(xml_path, eq, gks, gardien)
+    except _tdj.TdjError as e:
+        raise temps_jeu.TempsJeuError(f"calcul depuis le XML impossible : {e}")
+    joueurs = [dict(num=str(j["num"]), nom=str(j["nom"]).upper(), gardien=bool(j["gardien"]),
+                    mt1=int(round(j["mt1"])), mt2=int(round(j["mt2"])), entrees=int(j["entrees"] or 0))
+               for j in r["joueurs"]]
+    for j in joueurs:
+        j["total"] = j["mt1"] + j["mt2"]
+    return dict(equipe=eq, adversaire=team_b if eq == team_a else team_a, joueurs=joueurs,
+                alertes=["Temps de jeu calculé depuis le XML (boutons joueurs Nacsport)"] + list(r["alertes"]))
+
 def build_duel_pct(gagne, perdu):
     total = gagne + perdu
     if total == 0:
@@ -219,7 +264,7 @@ NOM_AFFICHE = {"MTP": "MONTPELLIER", "NMF": "NANTES", "UJS": "TOULOUSE", "SCP": 
 
 def render(raw_path, compo_path, match_info, output_pdf, goals_db_path=None, journee_num=None,
            xml_path=None, dossier_png=None, tj_path=None, story=False, post=False, equipe_analysee=None,
-           sections=None):
+           sections=None, gardien_tdj=None):
     """
     match_info attend les clés éditoriales manuelles :
     saison, journee (texte affiché), hook_text, verdict_html, factor_1 {titre, texte},
@@ -235,13 +280,13 @@ def render(raw_path, compo_path, match_info, output_pdf, goals_db_path=None, jou
     try:
         return _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee_num,
                        xml_path, None if (story or post) else dossier_png, tj_path, story, post and not story,
-                       equipe_analysee, sections)
+                       equipe_analysee, sections, gardien_tdj)
     finally:
         cartes.STORY = cartes.POST = False
 
 
 def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee_num,
-            xml_path, dossier_png, tj_path, story, post=False, equipe_analysee=None, sections=None):
+            xml_path, dossier_png, tj_path, story, post=False, equipe_analysee=None, sections=None, gardien_tdj=None):
     player_stats, team_stats, gv, pp = compute(raw_path, compo_path)
     teams = list(team_stats.keys())
     # Analyse d'une seule équipe : l'adversaire n'a pas de colonnes joueurs, ses stats collectives
@@ -305,9 +350,12 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     apres_tj = None
     buts_chrono = None
     tj = None
-    if tj_path:
+    veut_tj = sections is None or "temps_jeu" in sections
+    if tj_path or (xml_path and veut_tj):
         try:
-            tj = temps_jeu.lire(tj_path)
+            tj = temps_jeu.lire(tj_path) if tj_path else tj_depuis_xml(xml_path, compo_path, team_a, team_b, equipe_analysee, gardien_tdj)
+            if tj is None:
+                raise _PasDeTj()
             if tj["equipe"] not in (team_a, team_b):
                 raise temps_jeu.TempsJeuError(f"équipe « {tj['equipe']} » du fichier absente du match "
                                               f"({team_a} - {team_b})")
@@ -329,6 +377,8 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
             apres_tj = 3 if (seule or tj["equipe"] == team_a) else 4   # page 03 = équipe A, 04 = équipe B
             couleur_tj = cartes.COUL_EQ[sorted([team_a, team_b], key=lambda e: e.upper() != "FRANCE").index(tj["equipe"])]
             infos_cartes["alertes_tags"] += tj["alertes"]
+        except _PasDeTj:
+            tj = None
         except temps_jeu.TempsJeuError as e:
             infos_cartes["erreur_tj"] = str(e)
             tj = None

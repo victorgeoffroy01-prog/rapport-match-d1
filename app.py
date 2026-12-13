@@ -113,7 +113,7 @@ CONTENU_BASIC = [("couverture", "Couverture : score, buteurs et minutes", None),
                  ("collectif", "Stats collectives", None),
                  ("feuilles", "Feuilles de stats des joueurs", None),
                  ("gardiens", "Gardiens", None),
-                 ("temps_jeu", "Temps de jeu", "fichier temps de jeu"),
+                 ("temps_jeu", "Temps de jeu", "fichier temps de jeu ou XML"),
                  ("cartes", "Cartes de terrain", "XML avec positions"),
                  ("analyse", "Pages d'analyse : joueurs sur le terrain aux buts, entrées dans la moitié adverse, temps forts",
                   "XML avec positions")]
@@ -140,7 +140,7 @@ def cocher(contenu, dispo, cle):
 
 
 xml_pos = bool(xml_file and xml_file.positions)
-dispo_basic = {"temps_jeu": bool(tj_file), "cartes": xml_pos, "analyse": xml_pos}
+dispo_basic = {"temps_jeu": bool(tj_file or xml_file), "cartes": xml_pos, "analyse": xml_pos}
 club_actif = niveau != "Basic" and bool(equipe_analysee)
 cb, cc_ = st.columns(2)
 with cb:

@@ -164,9 +164,8 @@ def sur_le_terrain(inst, equipes, roster, reperes, buteurs_base=None):
         for b, (mn_b, nom_b) in zip(bx, bb):
             if not b["buteur"]:
                 b["buteur"] = nom_b
-            if b["minute"] is not None and mn_b is not None and abs(b["minute"] - mn_b) > 2:
-                alertes.append(f"But {e} de {nom_b} : {mn_b}' dans la base des buteurs, {int(b['minute'])}' d'après la vidéo "
-                               "(XML). Vérifie la minute dans la base ou le repère de début de période dans Nacsport.")
+            if b["minute"] is not None and mn_b is not None:
+                _PAIRES.setdefault(e, []).append((b["minute"], mn_b))
     if not any(any(b["presents"].values()) for b in buts):
         return None, alertes
     # +/- par joueur, seulement pour les équipes cochées
@@ -263,12 +262,16 @@ def _fig(num, kicker, titre):
 
 
 _BASE = {}   # minutes de la base buteurs par équipe, pour afficher la même minute qu'en couverture
+_PAIRES = {}  # {équipe: [(minute chrono XML, minute de la base)]} : buts appariés dans l'ordre
 
 
 def _min_txt(m, e=None):
     """Minute affichée : celle de la base buteurs si elle est à 1' près du chrono, sinon le chrono."""
     if m is None:
         return ""
+    for mx, mb in _PAIRES.get(e, []):
+        if abs(mx - m) < 0.02:
+            return f"{mb}'"          # la base buteurs fait foi (le XML est en temps vidéo continu)
     mc = int(m) + 1
     proches = [mb for mb in _BASE.get(e, []) if abs(mb - mc) <= 1]
     return f"{min(proches, key=lambda mb: abs(mb - mc)) if proches else mc}'"
@@ -540,11 +543,12 @@ def page_possession(pdf, num, res, equipes):
     plt.close(fig)
 
 
-def generer(xml_path, equipes, pdf, num_depart, roster, minutes_base=None, buteurs_base=None):
+def generer(xml_path, equipes, pdf, num_depart, roster, minutes_base=None, buteurs_base=None, avec_possession=False):
     """Ajoute à `pdf` (PdfPages ouvert) les pages disponibles. Renvoie (nb pages, alertes, infos, plusminus, buts_chrono)."""
     equipes = sorted(equipes, key=lambda e: e.upper() != "FRANCE")
     _BASE.clear()
     _BASE.update(minutes_base or {})
+    _PAIRES.clear()
     inst = _instances(xml_path)
     df = lire_xml(xml_path, equipes)
     reperes, infos = chrono(inst)
@@ -565,14 +569,21 @@ def generer(xml_path, equipes, pdf, num_depart, roster, minutes_base=None, buteu
         infos.append("Entrées : aucun descripteur Entree_ / Sans_entree, page non ajoutée.")
     if reperes:
         val, buts = momentum(df, equipes, reperes, inst)
+        # buts placés à la minute de la base buteurs (même minute qu'en couverture)
+        def _mb(e, m):
+            for mx, mb in _PAIRES.get(e, []):
+                if m is not None and abs(mx - m) < 0.02:
+                    return mb - 0.5
+            return m
+        buts = [(e, _mb(e, m)) for e, m in buts]
         page_momentum(pdf, num_depart + n, val, buts, equipes)
         n += 1
-    pos = possession.calculer(xml_path, equipes)
+    pos = possession.calculer(xml_path, equipes) if avec_possession else None
     if pos:
         page_possession(pdf, num_depart + n, pos, equipes)
         n += 1
         alertes += pos["alertes"]
-    else:
+    elif avec_possession:
         infos.append("Possession : pas de tags « Sortie de Jeu » ou de possession dans le XML, page non ajoutée.")
     # +/- par joueur, réutilisé par la page temps de jeu : {(équipe, NOM): (pour, contre, contre_connu)}
     plusminus = {(s["equipe"], s["nom"]): (s["pour"], s["contre"], s["contre_connu"])
