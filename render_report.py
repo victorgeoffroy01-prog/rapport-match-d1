@@ -380,11 +380,17 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     # Analyse d'une seule équipe : l'adversaire n'a pas de colonnes joueurs, ses stats collectives
     # sont lues dans la colonne Total de la feuille brute ; pas de feuille ni de gardien pour lui.
     seule = None
+    egares = []
     if equipe_analysee:
         if equipe_analysee not in teams:
             raise ValueError(f"Équipe analysée « {equipe_analysee} » absente de la feuille brute ({', '.join(teams)})")
         adv = next(t for t in teams if t != equipe_analysee)
         team_stats[adv].update(stats_totaux(raw_path, adv, equipe_analysee, teams))
+        # seuls les joueurs de l'équipe analysée sont tagués : un joueur coché absent de sa compo est rangé
+        # d'office chez l'adversaire et ses stats disparaîtraient sans bruit
+        if adv not in load_compo(compo_path):
+            egares = [f"{v.get('numero', '')}. {n}".lstrip(". ") for (e, n), v in player_stats.items()
+                      if e == adv and not v.get("gardien")]
         player_stats = {k: v for k, v in player_stats.items() if v["equipe"] == equipe_analysee}
     team_a, team_b = teams[0], teams[1]
     if goals_db_path:
@@ -555,6 +561,10 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
         inserer_pages(output_pdf, infos_cartes["pdf_extras"], apres=avant_cartes + infos_cartes["pages"])
 
     alertes = controler(context)
+    if egares:
+        alertes.insert(0, f"À corriger : {', '.join(egares)} coché(s) dans le XML mais absent(s) de la compo "
+                       f"{equipe_analysee} : ses stats sont perdues (duels, fautes…). Ajoute-le à la compo "
+                       f"{equipe_analysee}, ou décoche-le si c'est un joueur adverse.")
     context["ecarts_duels"] = [] if seule else ecarts_duels(player_stats, team_a, team_b, load_compo(compo_path))
     alertes += context["ecarts_duels"]
     for a in alertes:

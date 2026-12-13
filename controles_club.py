@@ -33,24 +33,27 @@ def coups_francs(xml_path, equipes):
     tant qu'une autre faute subie de cette équipe n'arrive pas avant."""
     out = []
     for eq in equipes:
+        # après une faute : coup franc, ou jet franc / penalty (6e faute et plus, faute dans la surface)
+        suites = [c for cat in ("Coup Franc", "Jet Franc", "Penalty")
+                  for c in _instances(xml_path, eq, cat)]
         ev = sorted([("F", f) for f in _instances(xml_path, eq, "Faute Subie")] +
-                    [("C", c) for c in _instances(xml_path, eq, "Coup Franc")], key=lambda e: (e[1]["t"], e[0] != "F"))
+                    [("C", c) for c in suites], key=lambda e: (e[1]["t"], e[0] != "F"))
         attente = None
         for k, i in ev:
             if k == "F":
                 if attente:
                     qui = ", ".join(l[0] for l in attente["labels"]) or "joueur non tagué"
                     out.append(f"À vérifier : faute subie {eq} à {_vid(attente['t'])} (vidéo, faute de {qui}) sans "
-                               f"coup franc {eq} derrière (avantage, 6e faute ou tag oublié)")
+                               f"coup franc, jet franc ou penalty {eq} derrière (avantage ou tag oublié)")
                 attente = i
             elif attente:
                 attente = None
             else:
-                out.append(f"À vérifier : coup franc {eq} à {_vid(i['t'])} (vidéo) sans faute subie {eq} avant")
+                out.append(f"À vérifier : {i['code']} à {_vid(i['t'])} (vidéo) sans faute subie {eq} avant")
         if attente:
             qui = ", ".join(l[0] for l in attente["labels"]) or "joueur non tagué"
-            out.append(f"À vérifier : faute subie {eq} à {_vid(attente['t'])} (vidéo, faute de {qui}) sans coup franc "
-                       f"{eq} derrière (avantage, 6e faute ou tag oublié)")
+            out.append(f"À vérifier : faute subie {eq} à {_vid(attente['t'])} (vidéo, faute de {qui}) sans coup franc, "
+                       f"jet franc ou penalty {eq} derrière (avantage ou tag oublié)")
     return out
 
 
@@ -194,13 +197,27 @@ def gardiens(ps, club):
 def regles_site(raw_path, compo_path, equipes):
     """Les règles de cohérence du site (controles.controler), appliquées aux stats de parse_match."""
     ps, ts, _, _ = PM.compute(raw_path, compo_path)
+    compo = PM.load_compo(compo_path)
     out = []
     for eq in equipes:
+        if eq not in compo:
+            # adversaire non tagué (rapport d'une seule équipe) : un joueur coché ici est un joueur de
+            # l'équipe analysée oublié dans sa compo, ses stats sont perdues
+            perdus = [f"{s.get('numero', '')}. {s['nom']}".lstrip(". ") for s in ps.values()
+                      if s["equipe"] == eq and not s["gardien"]]
+            if perdus:
+                autre = next(e for e in equipes if e != eq)
+                out.append(f"À corriger : {', '.join(perdus)} coché(s) mais absent(s) de la compo {autre} : "
+                           f"ses stats sont perdues. Ajoute-le à la compo {autre}")
+            continue
         adv = next(e for e in equipes if e != eq)
         J = [s for s in ps.values() if s["equipe"] == eq]
         G = [s for s in J if s["gardien"]]
         Gadv = [s for s in ps.values() if s["equipe"] == adv and s["gardien"]]
-        if not J:          # équipe sans feuille individuelle (comme « sans_feuille » sur le site)
+        # équipe sans feuille individuelle, ou adversaire non tagué (seuls les joueurs de l'équipe analysée
+        # sont cochés : ses tirs et buts ne sont connus que par le gardien qui les subit)
+        cles_ = ("tirs", "tirs_cadres", "buts", "duel_gagne", "duel_total", "perte_balle", "recuperation", "interception")
+        if not J or not any(p.get(k, 0) for p in J if not p["gardien"] for k in cles_):
             continue
         for g in G:
             if g.get("relance_diff_ko", 0) > g["passe_loupee"]:
