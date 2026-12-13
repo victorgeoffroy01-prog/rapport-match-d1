@@ -158,7 +158,7 @@ def stats_totaux(raw_path, eq, adv, teams):
         faute_subie=t("Faute Subie", eq), faute_commise=t("Faute Subie", adv))
 
 
-def ecarts_duels(player_stats, team_a, team_b):
+def ecarts_duels(player_stats, team_a, team_b, compo=None):
     """Un duel oppose toujours un joueur de chaque équipe : le tag « Duel Gagné/Perdu OFF X » doit avoir
     un joueur de X ET un défenseur adverse cochés. Sinon le duel ne compte que pour une équipe et les
     totaux de duels des deux équipes ne sont plus égaux. Renvoie la liste des écarts, ligne par ligne."""
@@ -174,8 +174,24 @@ def ecarts_duels(player_stats, team_a, team_b):
             if a != d:
                 manque = f"{a - d} tag(s) sans défenseur {dfd} coché" if a > d else \
                     f"{d - a} tag(s) avec un défenseur {dfd} mais sans joueur {att} coché"
+                ka = {"og": "duel_off_gagne", "op": "duel_off_perdu"}[k_att]
+                kd = {"dp": "duel_def_perdu", "dg": "duel_def_gagne"}[k_def]
+                num = {}
+                for e_, eq_ in (compo or {}).items():
+                    for p_ in eq_:
+                        num[(e_, p_["nom"])] = num[p_["nom"]] = p_.get("numero")
+                nom_ = lambda n: n[1] if isinstance(n, tuple) else n
+                lst = lambda eq_, k_: ", ".join(f"{(str(num[n]) + '. ') if num.get(n) is not None else ''}{nom_(n)} {s[k_]}"
+                                                for n, s in player_stats.items() if s["equipe"] == eq_ and s[k_])
+                detail = f" Cochés {att} : {lst(att, ka) or 'aucun'}. Cochés {dfd} : {lst(dfd, kd) or 'aucun'}."
+                # même numéro dans les deux équipes : erreur de clic fréquente dans Nacsport
+                na = {num.get(n): nom_(n) for n, s in player_stats.items() if s["equipe"] == att and s[ka] and num.get(n) is not None}
+                nd = {num.get(n): nom_(n) for n, s in player_stats.items() if s["equipe"] == dfd and s[kd] and num.get(n) is not None}
+                for k_ in sorted(set(na) & set(nd), key=str):
+                    detail += (f" Piste : le n°{k_} existe dans les deux équipes ({na[k_]} / {nd[k_]}), "
+                               "vérifie que le bon joueur a été coché.")
                 out.append(f"Duels : ligne « {ligne} {att} », {a} joueur(s) {att} cochés pour {d} joueur(s) {dfd} : "
-                           f"{manque} (un duel doit avoir un joueur de chaque équipe)")
+                           f"{manque} (un duel doit avoir un joueur de chaque équipe).{detail}")
     return out
 
 
@@ -401,7 +417,7 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
         inserer_pages(output_pdf, infos_cartes["pdf_extras"], apres=avant_cartes + infos_cartes["pages"])
 
     alertes = controler(context)
-    context["ecarts_duels"] = [] if seule else ecarts_duels(player_stats, team_a, team_b)
+    context["ecarts_duels"] = [] if seule else ecarts_duels(player_stats, team_a, team_b, load_compo(compo_path))
     alertes += context["ecarts_duels"]
     for a in alertes:
         print("⚠", a)
