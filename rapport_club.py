@@ -474,7 +474,10 @@ def pages_joueurs(ctx, x):
         t = tj.get(nom)
         if not t:
             return None
-        bm = [b for b in x.get("buts_chrono", []) if b.get("champ") and nom in b["champ"]]
+        # joueur de champ : coché parmi les 4 ; gardien : celui qui était dans le but (pas compté en power play,
+        # il est sur le banc)
+        bm = [b for b in x.get("buts_chrono", []) if (b.get("champ") and nom in b["champ"]) or
+              (b.get("champ") is not None and b.get("gardien") == nom)]
         return dict(t1=t["t1"], t2=t["t2"], tt=t["tt"], pour=sum(b["pour"] for b in bm),
                     contre=sum(not b["pour"] for b in bm), connu=x.get("terrain_connu"))
 
