@@ -240,8 +240,17 @@ def ecarts_duels(player_stats, team_a, team_b, compo=None):
     return out
 
 
-def legende_insta(ctx, buteurs_a, buteurs_b, nb_pages):
-    """Texte prêt à coller sous le post Instagram : score, buteurs, contenu, hashtags."""
+CONTENU_PAGES = [   # titre de la page dans le PDF -> mot de la légende Instagram, dans l'ordre du rapport
+    ("chiffre par chiffre", "stats collectives"), ("La feuille de stats", "feuilles individuelles"),
+    ("Les gardiens", "gardiens"), ("Qui a joué", "temps de jeu"), ("Où l'on frappe", "tirs"),
+    ("Où l'on récupère", "récupérations"), ("Où l'on rend le ballon", "pertes de balle"),
+    ("Où l'on provoque", "duels"), ("Qui était là sur les buts", "joueurs sur le terrain aux buts"),
+    ("Par où on attaque", "couloirs d'attaque"), ("Les temps forts", "temps forts"),
+]
+
+
+def legende_insta(ctx, buteurs_a, buteurs_b, nb_pages, pdf_path=None):
+    """Texte prêt à coller sous le post Instagram : score, buteurs, contenu (lu dans le PDF final), hashtags."""
     a, b = ctx["affiche_a"], ctx["affiche_b"]
     edf = "FRANCE" in (a.upper(), b.upper())
     lignes = [f"{a} {ctx['score_a']} - {ctx['score_b']} {b}",
@@ -249,8 +258,24 @@ def legende_insta(ctx, buteurs_a, buteurs_b, nb_pages):
     for eq, bb in ((a, buteurs_a), (b, buteurs_b)):
         if bb:
             lignes.append(f"Buteurs {eq} : " + ", ".join(f"{g['minute']} {g['joueur']}" for g in bb))
-    lignes += ["", f"Le match raconté par la donnée, en {nb_pages} slides : stats collectives, feuilles "
-               "individuelles, gardiens, tirs, récupérations, pertes, duels.",
+    contenu = []
+    if pdf_path:
+        try:
+            import pymupdf
+            doc = pymupdf.open(pdf_path)
+            nb_pages = len(doc)
+            for page in doc:
+                t = page.get_text().replace("’", "'")
+                for cle, mot in CONTENU_PAGES:
+                    if cle in t and mot not in contenu:
+                        contenu.append(mot)
+                        break
+        except Exception:
+            contenu = []
+    if not contenu:
+        contenu = ["stats collectives", "feuilles individuelles", "gardiens", "tirs", "récupérations", "pertes", "duels"]
+    texte = ", ".join(contenu[:-1]) + (" et " + contenu[-1] if len(contenu) > 1 else contenu[0])
+    lignes += ["", f"Le match raconté par la donnée, en {nb_pages} slides : {texte}.",
                "Analyse et tagging : Victor Geoffroy", "",
                " ".join(["#futsal", "#futsalfrance", "#equipedefrance" if edf else "#D1futsal",
                          "#analysevideo", "#dataanalyse", "#sportsdata", "#futsalstats"])]
@@ -472,7 +497,8 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     for a in alertes:
         print("⚠", a)
     infos_cartes["legende"] = legende_insta(context, buteurs_a, buteurs_b,
-                                            avant_cartes + infos_cartes["pages"] + infos_cartes["pages_extras"])
+                                            avant_cartes + infos_cartes["pages"] + infos_cartes["pages_extras"],
+                                            output_pdf)
     if story or post:
         return output_pdf, alertes, infos_cartes
 
