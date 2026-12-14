@@ -405,6 +405,18 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     else:
         buteurs_a, buteurs_b = match_info["buteurs_a"], match_info["buteurs_b"]
 
+    # contre son camp : aucun joueur de l'équipe qui en profite n'est coché sur le clip But, la somme des
+    # joueurs l'oublie. On l'ajoute au collectif (but, tir cadré, tir), comme les buts subis du gardien adverse.
+    # Ajout limité au manque réel (si un joueur a quand même été coché, rien n'est compté deux fois).
+    csc = {}
+    for t, bb in ((team_a, buteurs_a), (team_b, buteurs_b)):
+        n = sum(1 for b in bb if b.get("joueur") == "CSC")
+        csc[t] = 0
+        if n and not (equipe_analysee and t != equipe_analysee):
+            manque = len(bb) - team_stats[t]["buts"]
+            csc[t] = max(0, min(n, manque))
+            for k_ in ("buts", "tirs_cadres", "tirs"):
+                team_stats[t][k_] += csc[t]
     match_info["team_a"], match_info["team_b"] = team_a, team_b  # pour le nom du fichier
     if equipe_analysee:
         seule = "a" if equipe_analysee == team_a else "b"
@@ -416,7 +428,7 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     context = {
         "team_a": team_a, "team_b": team_b,
         "affiche_a": NOM_AFFICHE.get(team_a.upper(), team_a), "affiche_b": NOM_AFFICHE.get(team_b.upper(), team_b),
-        "story": story, "post": post, "seule": seule, "gk_k": 1.75 if story else (1.35 if post else 1.1),
+        "story": story, "post": post, "seule": seule, "csc_a": csc.get(team_a, 0), "csc_b": csc.get(team_b, 0), "gk_k": 1.75 if story else (1.35 if post else 1.1),
         "tot_cadres_a": team_stats[team_a]["tirs_cadres"], "tot_cadres_b": team_stats[team_b]["tirs_cadres"],
         "score_a": team_stats[team_a]["buts"], "score_b": team_stats[team_b]["buts"],
         "saison": match_info["saison"], "journee": match_info["journee"],
@@ -592,7 +604,7 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
                                          ("buts", ("buts subis", "buts,")), ("pertes", ("pertes", "récupération")),
                                          ("passes", ("passes loupées", "interception"))) if any(m in txt for m in mots)}
             if themes:
-                precis = localiser.croises(xml_path, compo_, [team_a, team_b], themes)
+                precis = localiser.croises(xml_path, compo_, [team_a, team_b], themes, csc)
         if absents:   # joueur hors compo : c'est la cause des écarts de duels / fautes / tirs lus par le site
             infos_cartes["verif_erreurs"] = [
                 e + " (cause : joueur absent de la compo, voir la 1re erreur)"

@@ -252,6 +252,17 @@ def _gardiens(mots, equipes, seul=None):
 
 
 # ------------------------------------------------------------------ assemblage
+def _csc(page) -> tuple[int, int]:
+    """Buts contre son camp de la couverture : « 14' CSC » sous « BUTEURS », à gauche (équipe A) ou à droite."""
+    mots = _mots(page)
+    y_but = min((m[1] for m in mots if _sa(m[2]).startswith("BUTEUR")), default=None)
+    if y_but is None:
+        return (0, 0)
+    milieu = 500                  # _mots : millièmes de page
+    cs = [m for m in mots if m[1] > y_but and re.sub(r"[^A-Z]", "", _sa(m[2])) == "CSC"]
+    return (sum(m[0] < milieu for m in cs), sum(m[0] >= milieu for m in cs))
+
+
 def lire(chemin: str) -> dict:
     """Lit un rapport. Lève ValueError si une page attendue manque."""
     import pymupdf
@@ -289,7 +300,8 @@ def lire(chemin: str) -> dict:
     equipes = [feuilles[0][0], feuilles[1][0]]
     seul = None if (feuilles[0][1] and feuilles[1][1]) else (0 if feuilles[0][1] else 1)
     gk = _gardiens(mots_gk, equipes, seul) if mots_gk else {0: [], 1: []}
-    out = {"equipes": equipes, "collectif": {}, "joueurs": [feuilles[0][1], feuilles[1][1]], "gardiens": [gk[0], gk[1]]}
+    out = {"equipes": equipes, "collectif": {}, "joueurs": [feuilles[0][1], feuilles[1][1]], "gardiens": [gk[0], gk[1]],
+           "csc": _csc(doc[0])}
     for cle, _, _ in LIGNES:
         g, d = collectif[cle]
         conv = _fraction if cle in ("duels", "fautes") else _entier
@@ -301,11 +313,14 @@ def lire(chemin: str) -> dict:
     return out
 
 
-def controler(r: dict, buts_fichier: tuple[int, int]) -> tuple[list[str], list[str]]:
+def controler(r: dict, buts_fichier: tuple[int, int], csc: tuple[int, int] | None = None) -> tuple[list[str], list[str]]:
     """(erreurs bloquantes, alertes). Règle : aucune erreur publiée, donc toute incohérence bloque.
+    csc : buts contre son camp de chaque équipe (fichier buts) ; comptés dans le collectif (but, tir cadré, tir)
+    et dans les buts subis du gardien adverse, mais par aucun joueur.
     Score contre le fichier buts, sommes joueurs = totaux, tirs, cadrés = tirs subis par les gardiens adverses,
     arrêts, duels qui s'équilibrent entre les deux équipes, fautes commises = fautes subies adverses."""
     bloquant, alertes = [], []
+    csc = csc or r.get("csc") or (0, 0)
     c = r["collectif"]
     if c["buts"] != buts_fichier:
         bloquant.append(f"score du rapport {c['buts'][0]}-{c['buts'][1]}, fichier buts {buts_fichier[0]}-{buts_fichier[1]}")
@@ -342,8 +357,10 @@ def controler(r: dict, buts_fichier: tuple[int, int]) -> tuple[list[str], list[s
             somme = sum(j[cle] or 0 for j in r["joueurs"][k]) + sum(g.get(hc) or 0 for g in r["gardiens"][k])
             if cle == "passes_loupees":   # « P.Loupé jeu » des gardiens : on rajoute leurs relances loupées
                 somme += sum(g.get("rel_diff_ko") or 0 for g in r["gardiens"][k] if g.get("pl_jeu"))
-            if somme != c[cle][k]:
-                bloquant.append(f"{eq} : {lib}, somme des joueurs {somme}, total collectif {c[cle][k]}")
+            n_csc = csc[k] if cle in ("tirs", "cadres", "buts") else 0   # contre son camp : chez aucun joueur
+            if somme + n_csc != c[cle][k]:
+                bloquant.append(f"{eq} : {lib}, somme des joueurs {somme}" + (f" + {n_csc} CSC" if n_csc else "")
+                                + f", total collectif {c[cle][k]}")
         for j in r["joueurs"][k]:
             if (j.get("buts") or 0) > (j.get("cadres") or 0):
                 bloquant.append(f"{eq} / {j['nom']} : {j['buts']} but(s) pour {j['cadres']} tir(s) cadré(s)")

@@ -211,8 +211,10 @@ def gardiens(ps, club):
     return out
 
 
-def regles_site(raw_path, compo_path, equipes, xml_path=None):
-    """Les règles de cohérence du site (controles.controler), appliquées aux stats de parse_match."""
+def regles_site(raw_path, compo_path, equipes, xml_path=None, csc=None):
+    """Les règles de cohérence du site (controles.controler), appliquées aux stats de parse_match.
+    csc : {équipe: buts contre son camp de la base} ; comptés chez le gardien adverse, chez aucun joueur."""
+    csc = csc or {}
     ps, ts, _, _ = PM.compute(raw_path, compo_path)
     compo = PM.load_compo(compo_path)
     out = []
@@ -239,17 +241,17 @@ def regles_site(raw_path, compo_path, equipes, xml_path=None):
             if p["tirs_cadres"] < p["buts"]:
                 out.append(f"À corriger : {eq} / {p['nom']} : {p['buts']} but(s) pour {p['tirs_cadres']} tir(s) cadré(s). "
                            f"Tags But : {' ; '.join(LZ.tags(xml_path, 'But', eq)) if xml_path else '-'}")
-        cadres = sum(p["tirs_cadres"] for p in J)
+        cadres = sum(p["tirs_cadres"] for p in J) + csc.get(eq, 0)
         subis = sum(g["tirs_cadres_subis"] for g in Gadv)
         if Gadv and cadres != subis:
-            ou = LZ.croises(xml_path, compo, equipes, {"tirs", "buts"}) if xml_path else []
+            ou = LZ.croises(xml_path, compo, equipes, {"tirs", "buts"}, csc) if xml_path else []
             out.append(f"À corriger : {eq} {cadres} tirs cadrés mais {subis} tirs subis par les gardiens adverses. "
                        + (" ; ".join(o.lstrip("↳ ") for o in ou if f" {eq}" in o.split("»")[0]) or
                           "Chaque tir cadré doit avoir le tireur et le gardien adverse cochés"))
-        buts = sum(p["buts"] for p in J)
+        buts = sum(p["buts"] for p in J) + csc.get(eq, 0)
         bs = sum(g["buts_subis"] for g in Gadv)
         if Gadv and buts != bs:
-            ou = LZ.croises(xml_path, compo, equipes, {"buts"}) if xml_path else []
+            ou = LZ.croises(xml_path, compo, equipes, {"buts"}, csc) if xml_path else []
             out.append(f"À corriger : {eq} {buts} buts joueurs mais {bs} buts subis par les gardiens adverses. "
                        + (" ; ".join(o.lstrip("↳ ") for o in ou if f" {eq}" in o.split("»")[0]) or
                           "Chaque but doit avoir le buteur et le gardien adverse cochés"))
@@ -269,7 +271,9 @@ def tout(ctx, raw_path, xml_path=None, tdj=None, compo_path=None):
         out += LZ.absents_compo(raw_path, xml_path, PM.load_compo(compo_path), eqs, club, ctx.get("nom_compo") or "Compo D1 .xlsx")
     out += sommes_feuille(raw_path, eqs, compo_path, xml_path)
     if compo_path:
-        out += regles_site(raw_path, compo_path, eqs, xml_path)
+        n_csc = lambda bb: sum(1 for b in bb or [] if str(b.get("joueur", "")).upper() == "CSC")
+        out += regles_site(raw_path, compo_path, eqs, xml_path,
+                           {club: n_csc(ctx.get("buts_club")), adv: n_csc(ctx.get("buts_adv"))})
     if xml_path:
         out += feuille_vs_xml(raw_path, xml_path, eqs) + coups_francs(xml_path, eqs) + doubles_comptes(xml_path, eqs)
     out += possession(ctx.get("poss")) + temps_de_jeu(tdj) + list(ctx.get("alertes_gardien_buts") or [])

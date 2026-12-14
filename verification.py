@@ -111,7 +111,8 @@ def verifier(pdf_path, ctx, nb_pages_attendu, buts_chrono=None):
                     erreurs.append(f"gardien {nom} : {cl} lu {lu.get(cl)}, calculé {g[cc]}")
 
     # 4. règles de cohérence du site (bloquantes chez lui)
-    bloquant, al = L.controler(r, (int(ctx["score_a"]), int(ctx["score_b"])))
+    bloquant, al = L.controler(r, (int(ctx["score_a"]), int(ctx["score_b"])),
+                               (int(ctx.get("csc_a") or 0), int(ctx.get("csc_b") or 0)))
     erreurs += [f"contrôle du site : {b}" for b in bloquant]
     alertes += [f"contrôle du site : {a}" for a in al]
 

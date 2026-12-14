@@ -36,18 +36,21 @@ def controler(ctx):
         # 2. Tirs cadrés de l'équipe (joueurs de champ + son propre gardien, ex. gardien volant)
         #    = tirs subis par les gardiens adverses
         sans_feuille = not joueurs and not gardiens_moi        # adversaire d'un rapport « une équipe »
+        csc = int(ctx.get(f"csc_{moi}") or 0)   # contre son camp : chez le gardien adverse, chez aucun joueur
         cadres = ctx[f"tot_cadres_{moi}"] if sans_feuille else \
-            _somme(joueurs, "tirs_cadres") + _somme(gardiens_moi, "tirs_cadres")
+            _somme(joueurs, "tirs_cadres") + _somme(gardiens_moi, "tirs_cadres") + csc
         subis = sum(int(g["tirs_cadres_subis"]) for g in gardiens_adv)
         if gardiens_adv and cadres != subis:
-            alertes.append(f"{nom} : {cadres} tirs cadrés (dont son propre gardien) mais {subis} tirs subis par les gardiens adverses")
+            alertes.append(f"{nom} : {cadres} tirs cadrés (joueurs, gardien" + (f", {csc} CSC" if csc else "")
+                           + f") mais {subis} tirs subis par les gardiens adverses")
 
         # 3. Buts de l'équipe (joueurs de champ + son propre gardien) = score = buts subis adverses
         score = int(ctx[f"score_{moi}"])
-        buts = score if sans_feuille else _somme(joueurs, "buts") + _somme(gardiens_moi, "buts")
+        buts = score if sans_feuille else _somme(joueurs, "buts") + _somme(gardiens_moi, "buts") + csc
         buts_subis = sum(int(g["buts_subis"]) for g in gardiens_adv) if gardiens_adv else score
         if not (buts == score == buts_subis):
-            alertes.append(f"{nom} : buts joueurs {buts}, score {score}, buts subis gardiens adverses {buts_subis}")
+            alertes.append(f"{nom} : buts joueurs {buts}" + (f" (dont {csc} CSC)" if csc else "")
+                           + f", score {score}, buts subis gardiens adverses {buts_subis}")
 
     # 4. Gardien : arrêts = tirs subis - buts subis
     for cote in ("a", "b"):

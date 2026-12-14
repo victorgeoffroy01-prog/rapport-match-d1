@@ -121,9 +121,12 @@ def _rattacher(j, equipe_de):
     return (j[0], nm) if nm else j
 
 
-def croises(xml_path, compo, equipes, themes=None):
+def croises(xml_path, compo, equipes, themes=None, csc=None):
     """Rapport des deux équipes : tags où il manque un joueur (ou il y en a deux) d'un côté.
-    themes : sous-ensemble de {duels, fautes, tirs, buts, pertes, passes}. Renvoie des lignes précises."""
+    themes : sous-ensemble de {duels, fautes, tirs, buts, pertes, passes}. csc : {équipe: nb de buts contre son
+    camp dans la base} ; ces clips But n'ont aucun joueur de l'équipe qui marque, c'est normal.
+    Renvoie des lignes précises."""
+    csc = dict(csc or {})
     if any(not compo.get(e) for e in equipes):
         return []
     equipe_de = {}
@@ -147,6 +150,9 @@ def croises(xml_path, compo, equipes, themes=None):
         js = [_rattacher(j, equipe_de) for j in (_joueur(l[0]) for l in i["labels"]) if j]
         a = [j for j in js if equipe_de.get(j) == eq]
         b = [j for j in js if equipe_de.get(j) == adv]
+        if cat == "BUT" and not a and csc.get(eq, 0) > 0:
+            csc[eq] -= 1          # contre son camp (base buteurs) : seul le gardien adverse est coché
+            continue
         manque = []
         if len(a) != 1:
             manque.append(f"{len(a)} joueur(s) {eq} coché(s) au lieu d'1")
