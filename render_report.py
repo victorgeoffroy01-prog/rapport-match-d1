@@ -280,7 +280,7 @@ def legende_insta(ctx, buteurs_a, buteurs_b, nb_pages, pdf_path=None):
         gag, per, sg, sp, tg, cg = (a, b, sa, sb, ta, "a") if sa > sb else (b, a, sb, sa, tb, "b")
         g_adv = gk("b" if cg == "a" else "a")
         from collections import Counter
-        cpt = Counter(g["joueur"] for g in (buteurs_a if cg == "a" else buteurs_b))
+        cpt = Counter(g["joueur"] for g in (buteurs_a if cg == "a" else buteurs_b) if g["joueur"] != "CSC")
         mots = {2: "doublé", 3: "triplé", 4: "quadruplé"}
         faits = [f"un {mots.get(n, str(n) + ' buts')} de {JOUEURS_INSTA.get(j.upper(), j)}"
                  for j, n in sorted(cpt.items(), key=lambda x: -x[1]) if n >= 2]

@@ -172,7 +172,7 @@ def sur_le_terrain(inst, equipes, roster, reperes, buteurs_base=None):
         if not bb or len(bb) != len(bx):
             continue
         for b, (mn_b, nom_b) in zip(bx, bb):
-            if not b["buteur"]:
+            if not b["buteur"] or str(nom_b).upper() == "CSC":   # contre son camp : la base fait foi
                 b["buteur"] = nom_b
             if b["minute"] is not None and mn_b is not None:
                 _PAIRES.setdefault(e, []).append((b["minute"], mn_b))

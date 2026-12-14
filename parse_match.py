@@ -464,6 +464,11 @@ def load_goals_for_match(goals_db_path, team_a, team_b, journee, compo, souples=
         if not origine:
             origine = _origine_from_team_sheet(wb, team_short, journee, minute, scorer_full) or ""
         candidates = players_a if team_short == team_a else players_b
+        if est_csc(scorer_full):
+            # contre son camp : pas un joueur, compté pour l'équipe qui en profite (equipe_marque)
+            entry = {"minute": f"{minute}'", "joueur": "CSC", "origine": origine or "csc"}
+            (buteurs_a if team_short == team_a else buteurs_b).append(entry)
+            continue
         # équipe sans compo (adversaire) : on garde le nom complet de la base tel quel
         matched = match_scorer_name(scorer_full, candidates) if candidates else \
             (None if team_short in souples else scorer_full.upper())
@@ -492,6 +497,12 @@ def load_goals_for_match(goals_db_path, team_a, team_b, journee, compo, souples=
     buteurs_a.sort(key=lambda g: int(g["minute"].rstrip("'")))
     buteurs_b.sort(key=lambda g: int(g["minute"].rstrip("'")))
     return buteurs_a, buteurs_b
+
+
+def est_csc(nom):
+    """« CSC », « csc », « Contre son camp » : but contre son camp, pas un joueur."""
+    n = " ".join(str(nom or "").replace(".", " ").split()).upper()
+    return n in ("CSC", "C S C", "CONTRE SON CAMP", "CONTRE-SON-CAMP", "BUT CONTRE SON CAMP")
 
 
 def build_row_index(rows, teams):
