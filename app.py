@@ -5,6 +5,7 @@ Optionnel : export XML Nacsport (positions) -> 4 pages de cartes de terrain ajou
 """
 import io
 import zipfile
+import shutil
 import tempfile
 import os
 import importlib
@@ -229,6 +230,65 @@ generer = st.button("Générer", type="primary", use_container_width=True,
 if manque:
     st.info("Il manque : " + ", ".join(manque) + ".")
 
+def faire_club(p, bilan_perso=None):
+    """Rapport club (PDF A4, HTML modifiable, post, story) et ses contrôles. p : fichiers copiés dans un dossier
+    qui reste (p["dir"]) et réglages, pour pouvoir le refaire après avoir écrit le bilan dans l'appli."""
+    out = dict(club=None, club_html=None, erreur_club=None, controles_rc=[], club_story=None, club_post=None,
+               bilan_auto=None)
+    equipe_analysee, xml_path, raw_path, compo_path = p["equipe"], p["xml"], p["raw"], p["compo"]
+    try:
+        chemin_club = os.path.join(p["dir"], "rapport_club.pdf")
+        ctx_club = rapport_club.generer(raw_path, compo_path, equipe_analysee, chemin_club,
+                                        saison=p["saison"], goals_db_path=p["goals"], journee_num=p["journee"],
+                                        competition=p["competition"], xml_path=xml_path,
+                                        sortie_html=chemin_club.replace(".pdf", ".html"), tdj=p["tdj"],
+                                        passes_db_path=p["passes"], couleurs_club=p["couleurs"],
+                                        sections=p["sections"], profils=p["profils"], bilan_perso=bilan_perso)
+        out["bilan_auto"] = ctx_club.get("bilan_auto")
+        controles_rc_premium = None
+        if p["niveau"] == "Premium" and xml_path and "cartes" in (p["sections"] or set()):
+            try:
+                rapport_club.ajouter_cartes(chemin_club, xml_path, ctx_club)
+            except Exception as e_:
+                controles_rc_premium = f"À corriger : Premium, cartes non ajoutées ({e_})"
+        ctx_club["nom_compo"] = p["nom_compo"]
+        controles_rc = controles_club.tout(ctx_club, raw_path, xml_path, p["tdj"], compo_path)
+        occ_ = ctx_club.get("occ") or {}
+        controles_rc += [f"À vérifier : occasion {x_}" for x_ in occ_.get("a_verifier", [])]
+        zo_ = ctx_club.get("zones") or {}
+        controles_rc += [f"À vérifier : ballon perdu à {t_} (vidéo) sans zone 1, 2 ou 3"
+                         for t_ in zo_.get("sans_zone", [])]
+        if zo_ and zo_.get("total") != zo_.get("collectif"):
+            controles_rc.append(f"À corriger : {zo_.get('total')} ballons perdus dans le XML, "
+                                f"{zo_.get('collectif')} au collectif (pertes + passes loupées)")
+        if zo_.get("sans_joueur"):
+            controles_rc.append(f"À vérifier : {zo_['sans_joueur']} ballons perdus sans joueur "
+                                f"{equipe_analysee} dans le XML : absents du tableau par joueur")
+        if zo_ and zo_.get("total") == zo_.get("collectif") and zo_.get("n"):
+            controles_rc.append(f"OK : {zo_['n']} ballons perdus placés par zone sur {zo_['total']}")
+        if occ_.get("n"):
+            controles_rc.append(f"OK : {occ_['n']} occasions lues (origine / conclusion)")
+        controles_rc += [("À corriger : bilan de la page 2 trop long, il touche le pied de page. Raccourcis un "
+                          "texte ou retire une ligne dans « Bilan de la page 2 »")
+                         if t_ == "P02b" or (t_ == "P02" and bilan_perso) else
+                         f"À corriger : texte qui sort du cadre page {p_} du rapport club"
+                         for p_, t_ in ctx_club.get("debordements") or []]
+        controles_rc = list(dict.fromkeys(controles_rc))      # une seule fois chaque message
+        if controles_rc_premium:
+            controles_rc = [controles_rc_premium] + controles_rc
+        out["controles_rc"] = controles_rc
+        with open(chemin_club, "rb") as f:
+            out["club"] = f.read()
+        with open(chemin_club.replace(".pdf", ".html"), "rb") as f:
+            out["club_html"] = f.read()
+        c1_ = rapport_club.couleurs(equipe_analysee, p["couleurs"])[0]
+        out["club_story"] = story.zip_a4(out["club"], "story", c1_) if p["f_story"] else None
+        out["club_post"] = story.zip_a4(out["club"], "post", c1_) if p["f_post"] else None
+    except Exception as e:
+        out["erreur_club"] = str(e)
+    return out
+
+
 if generer:
     with tempfile.TemporaryDirectory() as tmp:
         raw_path = os.path.join(tmp, "raw.xlsx")
@@ -342,67 +402,42 @@ if generer:
                         tdj_res = tdj.depuis_nacsport(xml_path, equipe_analysee, gardiens_tdj, gardien_tdj)
                 except Exception as e:
                     tdj_res, erreur_tdj = None, str(e)
-            club_story, club_post = None, None
+            club_story, club_post, club_args, bilan_auto = None, None, None, None
             if f_club:
-                try:
-                    with st.spinner("Rapport club en cours..."):
-                        chemin_club = os.path.join(tmp, "rapport_club.pdf")
-                        profils = None
+                with st.spinner("Rapport club en cours..."):
+                    profils = None
+                    try:
                         if "fiches_joueurs" in (sections_club or set()) and F.get("fiches"):
                             import fiches, parse_match as PM_
                             compo_eq = PM_.load_compo(compo_path).get(equipe_analysee, [])
                             profils = fiches.profils(F["fiches"].data, equipe_analysee,
                                                      [(p["nom"], p.get("numero")) for p in compo_eq],
                                                      (lambda n: _photo_site(jeton, n)) if jeton else None)
-                        ctx_club = rapport_club.generer(raw_path, compo_path, equipe_analysee, chemin_club,
-                                             saison=saison.replace("Saison ", ""), goals_db_path=goals_path,
-                                             journee_num=journee_in, competition=competition.title(),
-                                             xml_path=xml_path, sortie_html=chemin_club.replace(".pdf", ".html"),
-                                             tdj=tdj_res, passes_db_path=passes_path, couleurs_club=couleurs_choisies,
-                                             sections=sections_club, profils=profils)
-                        if niveau == "Premium" and xml_path and "cartes" in (sections_club or set()):
-                            try:
-                                rapport_club.ajouter_cartes(chemin_club, xml_path, ctx_club)
-                            except Exception as e_:
-                                controles_rc_premium = f"À corriger : Premium, cartes non ajoutées ({e_})"
-                            else:
-                                controles_rc_premium = None
-                        else:
-                            controles_rc_premium = None
-                        ctx_club["nom_compo"] = compo_file.name
-                        controles_rc = controles_club.tout(ctx_club, raw_path, xml_path, tdj_res, compo_path)
-                        occ_ = ctx_club.get("occ") or {}
-                        controles_rc += [f"À vérifier : occasion {x_}" for x_ in occ_.get("a_verifier", [])]
-                        zo_ = ctx_club.get("zones") or {}
-                        controles_rc += [f"À vérifier : ballon perdu à {t_} (vidéo) sans zone 1, 2 ou 3"
-                                         for t_ in zo_.get("sans_zone", [])]
-                        if zo_ and zo_.get("total") != zo_.get("collectif"):
-                            controles_rc.append(f"À corriger : {zo_.get('total')} ballons perdus dans le XML, "
-                                                f"{zo_.get('collectif')} au collectif (pertes + passes loupées)")
-                        if zo_.get("sans_joueur"):
-                            controles_rc.append(f"À vérifier : {zo_['sans_joueur']} ballons perdus sans joueur "
-                                                f"{equipe_analysee} dans le XML : absents du tableau par joueur")
-                        if zo_ and zo_.get("total") == zo_.get("collectif") and zo_.get("n"):
-                            controles_rc.append(f"OK : {zo_['n']} ballons perdus placés par zone sur {zo_['total']}")
-                        if occ_.get("n"):
-                            controles_rc.append(f"OK : {occ_['n']} occasions lues (origine / conclusion)")
-                        controles_rc += [f"À corriger : texte qui sort du cadre page {p_} du rapport club"
-                                         for p_, _ in ctx_club.get("debordements") or []]
-                        if controles_rc_premium:
-                            controles_rc = [controles_rc_premium] + controles_rc
-                        with open(chemin_club, "rb") as f:
-                            club_pdf = f.read()
-                        with open(chemin_club.replace(".pdf", ".html"), "rb") as f:
-                            club_html = f.read()
-                        c1_ = rapport_club.couleurs(equipe_analysee, couleurs_choisies)[0]
-                        club_story = story.zip_a4(club_pdf, "story", c1_) if f_club_story else None
-                        club_post = story.zip_a4(club_pdf, "post", c1_) if f_club_post else None
-                except Exception as e:
-                    erreur_club = str(e)
+                    except Exception:
+                        profils = None
+                    # dossier qui survit à la génération : le rapport club peut être refait avec le bilan écrit à la main
+                    garde = tempfile.mkdtemp(prefix="club_")
+                    ancien_ = (st.session_state.get("resultat") or {}).get("club_args")
+                    if ancien_:
+                        shutil.rmtree(ancien_["dir"], ignore_errors=True)
+
+                    def copie(chemin_):
+                        return shutil.copy(chemin_, garde) if chemin_ else None
+                    club_args = dict(dir=garde, equipe=equipe_analysee, raw=copie(raw_path), compo=copie(compo_path),
+                                     xml=copie(xml_path), goals=copie(goals_path), passes=copie(passes_path),
+                                     saison=saison.replace("Saison ", ""), journee=journee_in,
+                                     competition=competition.title(), tdj=tdj_res, couleurs=couleurs_choisies,
+                                     sections=sections_club, profils=profils, niveau=niveau,
+                                     nom_compo=compo_file.name, f_story=f_club_story, f_post=f_club_post)
+                    r_ = faire_club(club_args)
+                club_pdf, club_html, erreur_club, controles_rc = r_["club"], r_["club_html"], r_["erreur_club"], r_["controles_rc"]
+                club_story, club_post, bilan_auto = r_["club_story"], r_["club_post"], r_["bilan_auto"]
+            for k_ in ("bilan_plus", "bilan_moins"):      # tableaux du bilan : repartir de la nouvelle proposition
+                st.session_state.pop(k_, None)
             # Gardé en mémoire : les boutons de téléchargement restent après un clic
             st.session_state["resultat"] = dict(story=story_zip, erreur_story=erreur_story,
                 club=club_pdf, club_html=club_html, erreur_club=erreur_club, controles_rc=controles_rc, tdj=tdj_res, erreur_tdj=erreur_tdj,
-                club_story=club_story, club_post=club_post, niveau=niveau,
+                club_story=club_story, club_post=club_post, niveau=niveau, club_args=club_args, bilan_auto=bilan_auto,
                 club_nom=nom_fichier(match_info).replace(".pdf", "_club.pdf"),
                 post=post_zip, erreur_post=erreur_post,
                 pdf=pdf_bytes, pdf_complet=pdf_complet, partiel=partiel, nom=nom_fichier(match_info), zip=zip_bytes, alertes=alertes, cartes=ic,
@@ -472,6 +507,60 @@ if res:
 
     if "Rapport club" in T:
         with T["Rapport club"]:
+            sec_ = (res.get("club_args") or {}).get("sections")
+            if res.get("club_args") and res.get("bilan_auto") and (sec_ is None or "essentiel" in sec_):
+                # bilan de la page 2 écrit à la main : on part de la proposition automatique, on modifie, on régénère
+                st.markdown("**Bilan de la page 2**")
+                st.caption("Chiffre en gros (facultatif) + texte. 3 lignes maximum par colonne. "
+                           "Puis « Générer le rapport club final ».")
+                import pandas as pd
+
+                def _tab(liste):
+                    return pd.DataFrame([{"Chiffre": str(x_.get("n", "")), "Texte": x_.get("texte", "")} for x_ in liste]
+                                        or [{"Chiffre": "", "Texte": ""}])
+
+                cfg_ = {"Chiffre": st.column_config.TextColumn("Chiffre", width="small", max_chars=6),
+                        "Texte": st.column_config.TextColumn("Texte", width="large", max_chars=140)}
+                bp, bm = res.get("bilan_edite") or res["bilan_auto"]
+                k1, k2 = st.columns(2)
+                with k1:
+                    st.caption("Ce qui a marché")
+                    ed_plus = st.data_editor(_tab(bp), num_rows="dynamic", column_config=cfg_, hide_index=True,
+                                             use_container_width=True, key="bilan_plus")
+                with k2:
+                    st.caption("Là où ça a péché")
+                    ed_moins = st.data_editor(_tab(bm), num_rows="dynamic", column_config=cfg_, hide_index=True,
+                                              use_container_width=True, key="bilan_moins")
+
+                def _lignes(df):
+                    return [dict(n=str(r_["Chiffre"] or "").strip(), texte=str(r_["Texte"] or "").strip())
+                            for _, r_ in df.iterrows() if str(r_["Texte"] or "").strip() and str(r_["Texte"]) != "None"]
+
+                lp, lm = _lignes(ed_plus), _lignes(ed_moins)
+                trop_ = len(lp) > 3 or len(lm) > 3
+                if trop_:
+                    st.warning("3 lignes maximum par colonne, sinon ça sort de la page.")
+                g1, g2 = st.columns(2)
+                with g1:
+                    refaire = st.button("Générer le rapport club final", type="primary", use_container_width=True,
+                                        disabled=trop_ or not (lp or lm))
+                with g2:
+                    remettre = st.button("Remettre le bilan automatique", use_container_width=True)
+                if refaire or remettre:
+                    with st.spinner("Rapport club final en cours..."):
+                        r_ = faire_club(res["club_args"], None if remettre else (lp, lm))
+                    if r_["erreur_club"]:
+                        st.error("Rapport club : " + r_["erreur_club"])
+                    else:
+                        res.update({k_: r_[k_] for k_ in ("club", "club_html", "controles_rc", "club_story", "club_post")})
+                        res["bilan_edite"] = None if remettre else (lp, lm)
+                        for k_ in ("bilan_plus", "bilan_moins"):
+                            st.session_state.pop(k_, None)
+                        st.session_state["resultat"] = res
+                        st.rerun()
+                if res.get("bilan_edite"):
+                    st.success("Bilan écrit à la main dans le PDF ci-dessous.")
+                st.divider()
             if res.get("club"):
                 cn = res.get("club_nom") or "rapport_club.pdf"
                 b1, b2, b3, b4 = st.columns(4)

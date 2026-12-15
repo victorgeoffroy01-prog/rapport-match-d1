@@ -78,8 +78,10 @@ def stats_equipe(ri, eq, adv):
 
 def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 Futsal", saison="2026-2027",
             date="", goals_db_path=None, journee_num=None, xml_path=None, sortie_html=None, tdj=None,
-            passes_db_path=None, couleurs_club=None, sections=None, profils=None):
-    """tdj : temps de jeu au format commun (tdj.depuis_appli / tdj.depuis_nacsport), ou None."""
+            passes_db_path=None, couleurs_club=None, sections=None, profils=None, bilan_perso=None):
+    """tdj : temps de jeu au format commun (tdj.depuis_appli / tdj.depuis_nacsport), ou None.
+    bilan_perso : (ce qui a marché, là où ça a péché) écrits dans l'appli, listes de {"n": chiffre, "texte": …} ;
+    remplace le bilan automatique de la page 2."""
     header, rows = PM.load_raw(raw_path)
     ps, ts, _, _ = PM.compute(raw_path, compo_path)
     equipes = list(ts)
@@ -176,6 +178,9 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
     env = jinja2.Environment(loader=jinja2.FileSystemLoader(os.path.join(ICI, "club_v2")))
     ctx["profils"] = profils or {}
     x2 = contexte_v2(ctx, xml_path, tdj)
+    ctx["bilan_auto"] = (x2["bilan_plus"], x2["bilan_moins"])   # proposé dans l'appli, modifiable
+    if bilan_perso is not None:
+        x2["bilan_plus"], x2["bilan_moins"] = bilan_perso
     ctx["occ"] = x2["occ"]                       # gardé pour les contrôles de l'appli
     ctx["zones"], ctx["zones_adv"] = x2["zones"], x2["zones_adv"]
     # Ajustement automatique : si un bloc sort du cadre, il passe sur une page suivante ; sinon on resserre les lignes.
@@ -187,6 +192,9 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
         if not trop:
             break
         pages = {t for _, t in trop}
+        if "P02b" in pages and x2.get("bilan_fs", 12) > 10:      # bilan écrit à la main trop long : plus petit
+            x2["bilan_fs"] = x2.get("bilan_fs", 12) - 1
+            continue
         if "P07" in pages and not x2["p7_suite"]:
             x2["p7_suite"] = True
         elif "P03" in pages and not x2["p3_suite"]:
@@ -684,22 +692,26 @@ def debordements(doc):
     for i, p in enumerate(doc.pages):
         limite = p.height - 20
 
-        def walk(b, tag=None):
+        def walk(b, tag=None, bil=False):
             el = getattr(b, "element", None)
             if el is not None and el.get("data-p"):
                 tag = el.get("data-p")
+            if el is not None and "bilan-" in (el.get("class") or ""):
+                bil = True
             if isinstance(b, BX.TextBox) and b.text.strip():
-                yield tag, b.position_y + b.height
+                yield tag, b.position_y + b.height, bil
             for c in getattr(b, "children", None) or []:
-                yield from walk(c, tag)
+                yield from walk(c, tag, bil)
         textes = list(walk(p._page_box))
-        tags = [t for t, _ in textes if t]
+        tags = [t for t, _, _ in textes if t]
         if not tags:                                   # page en trop
             out.append((i + 1, prec))
             continue
         prec = max(set(tags), key=tags.count)
-        if any(bas > limite for _, bas in textes):
+        if any(bas > limite for _, bas, _ in textes):
             out.append((i + 1, prec))
+        elif any(bil and bas > p.height - 58 for _, bas, bil in textes):   # bilan qui touche le pied de page
+            out.append((i + 1, "P02b"))
     return out
 
 
