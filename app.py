@@ -225,6 +225,48 @@ with fc[2]:
     f_story = st.checkbox("Basic : story 9:16", value=False)
     f_club_story = st.checkbox("Club : story 9:16", value=False, disabled=niveau == "Basic" or not equipe_analysee)
 f_club = niveau != "Basic" and bool(equipe_analysee) and (f_club_pdf or f_club_post or f_club_story)
+CHECKLIST_PREMIUM = """
+**Fichiers**
+- Compo à jour : tous les joueurs qui ont joué, mêmes nom et numéro que les boutons Nacsport
+- Base buteurs : minute, buteur (ou CSC), origine du but
+- Base passes décisives remplie
+
+**Chrono et temps de jeu**
+- « Début 1ère MT » et « Début 2ème MT »
+- Boutons joueurs « N. NOM » ouverts à l'entrée, fermés à la sortie, gardien compris
+- « Sortie de Jeu » à chaque arrêt du chrono
+- Descripteur « Power Play » sur les tags du club pendant ses power play
+
+**Phases (les 2 équipes)**
+- ATT (1-2-1, 4-0…), Trans OFF, Touche OFF / DEF, Corner, Coup Franc, Penalty, Jet Franc
+- Sur chaque ATT : Entree_gauche, Entree_axe, Entree_droite ou Sans_entree
+
+**Actions du club, avec le joueur coché**
+- Tir Cadré, Tir HC, Tir Contré, Poteau, But (un but n'est pas tagué Tir Cadré en plus)
+- Sur chaque clip But : cases T_ des joueurs sur le terrain, gardien compris
+- Duel Gagné OFF / Duel Perdu OFF
+- Faute Subie, puis Coup Franc, Jet Franc ou Penalty derrière
+- Récupération, Interception, Perte de balle, Ballon Rendu, Passe Loupée
+- Passe Décisive
+- Bouton Occasions avec 2 joueurs : celui qui crée, puis celui qui tire
+
+**Zones de perte de balle**
+- Zone 1, 2 ou 3 sur chaque Perte de balle, Ballon Rendu et Passe Loupée du club, et sur chaque Récupération et Interception adverse (zone dans le sens du jeu du club)
+
+**Gardien**
+- Relance Facile Réussi, Relance Difficile Réussi, Relance Difficile Loupée
+- Relance loupée : ajoute aussi Passe Loupée du club ou Interception adverse avec le gardien coché
+- Tirs et buts adverses : le gardien qui les subit coché
+
+**Premium : cartes**
+- Position cliquée sur le terrain pour chaque tir, gain de balle, perte et duel
+
+**Exports**
+- Feuille brute (xlsx) et XML avec positions, exportés après la dernière modif
+"""
+if club_actif:
+    with st.expander(f"Check-list {niveau} complet : tout ce qu'il faut taguer avant de générer"):
+        st.markdown(CHECKLIST_PREMIUM)
 generer = st.button("Générer", type="primary", use_container_width=True,
                     disabled=bool(manque) or not sections_basic)
 if manque:
