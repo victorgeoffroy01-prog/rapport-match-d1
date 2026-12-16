@@ -5,16 +5,19 @@ Les bases (buts, passes, fiches, photos) sont lues sur le dépôt du site, en le
 import importlib
 import json
 import os
+import re
 import tempfile
 import urllib.request
 
 import streamlit as st
 
 import adversaire
+import bilan_club
 import fichiers
+import lecture_site
 import saison
 import story
-for _m in (saison, adversaire, story):
+for _m in (saison, adversaire, lecture_site, bilan_club, story):
     importlib.reload(_m)
 
 DEPOT = "victorgeoffroy01-prog/d1-futsal-2026"
@@ -125,7 +128,54 @@ if adv:
     if youtube and not youtube.startswith("https://"):
         st.warning("Le lien doit commencer par https:// : il est ignoré.")
         youtube = None
-cle = (club, pour, int(jusqua), journee, lieu, youtube)
+feuilles, pdfs = None, []
+if not adv:
+    with st.expander("Bilan complet d'un club suivi : matchs joués, rapports de match, objectif maintien"):
+        complet = st.checkbox("Ajouter ces pages", value=False)
+        feuilles = st.file_uploader("Feuilles de match (Feuilles_D1_26_27.xlsx)", type=["xlsx"])
+        pdfs = st.file_uploader("Rapports de match du club (PDF carrés, nommés J09_ARTISTES-MTP.pdf)", type=["pdf"], accept_multiple_files=True)
+        st.caption("Ces fichiers restent dans ta session, rien n'est enregistré.")
+else:
+    complet = False
+cle = (club, pour, int(jusqua), journee, lieu, youtube, complet, feuilles and feuilles.name, tuple(f.name for f in pdfs or []))
+
+
+@st.cache_data(ttl=3600, show_spinner="Lecture des rapports D1 du site...")
+def rapports_d1():
+    """Rapports publics du site, pour la moyenne D1 : {nom: lecture}."""
+    L = json.loads(_lire(f"https://api.github.com/repos/{DEPOT}/contents/rapport?ref=main"))
+    out = {}
+    for x in L:
+        if x["name"].lower().endswith(".pdf") and "FRANCE" not in x["name"].upper():
+            try:
+                out[x["name"]] = lire_pdf(_brut("rapport/" + x["name"]))
+            except Exception:
+                continue
+    return out
+
+
+def lire_pdf(octets):
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as f:
+        f.write(octets)
+    try:
+        return lecture_site.lire(f.name)
+    finally:
+        os.unlink(f.name)
+
+
+def ajouter_bilan(ctx, s):
+    rel = []
+    for f in pdfs or []:
+        m = re.match(r"J(\d+)_", f.name, re.IGNORECASE)
+        if not m:
+            raise saison.SaisonError(f"{f.name} : le nom doit commencer par la journée, par exemple J09_")
+        rel.append((int(m.group(1)), lire_pdf(f.getvalue())))
+    try:
+        d1 = [r for r in rapports_d1().values() if club not in [str(e).upper() for e in r["equipes"]]] if rel else []
+    except Exception:
+        d1 = []
+        st.warning("Rapports D1 du site illisibles : pas de colonne « Moyenne D1 ».")
+    bilan_club.completer(ctx, s, feuilles.getvalue() if feuilles else None, rel, d1)
 
 
 def fabriquer(ctx, textes=None):
@@ -141,6 +191,8 @@ if st.button("Générer", type="primary", use_container_width=True):
         with st.spinner("Génération en cours..."):
             s = saison.Saison(*(donnees[r] for r in ROLES), jusqua=int(jusqua))
             ctx = adversaire.calculer(s, club, pour, journee, lieu or "DOM", youtube)
+            if complet:
+                ajouter_bilan(ctx, s)
             pdf, al = fabriquer(ctx)
         st.session_state["adv"] = dict(cle=cle, ctx=ctx, pdf=pdf, al=al, n=st.session_state.get("adv", {}).get("n", 0) + 1, zips={})
     except Exception as e:

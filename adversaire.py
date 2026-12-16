@@ -671,8 +671,10 @@ def generer(ctx, sortie, photo=None, textes=None, sortie_html=None):
     html, sans_photo = rendre_html(ctx, photo, textes)
     doc = HTML(string=html, base_url=ICI).render()
     al = list(ctx["alertes"])
-    if len(doc.pages) != 6:
-        al.insert(0, f"À corriger : {len(doc.pages)} pages au lieu de 6")
+    b = ctx.get("bc") or {}
+    n = 6 + (bool(b.get("eff")) + 2 * bool(b.get("rap")) + 1 if b else 0)
+    if len(doc.pages) != n:
+        al.insert(0, f"À corriger : {len(doc.pages)} pages au lieu de {n}")
     al = [f"À corriger : le texte touche le pied de page, page {p}" for p in debordements(doc)] + al
     if sans_photo and photo:
         noms = {p["j"]["id"]: p["j"]["unique"] for p in ctx["surveiller"] + ctx["compo"]}

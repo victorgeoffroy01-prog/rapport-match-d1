@@ -34,7 +34,7 @@ NOMS_COURTS = {
     "hugo-javier-martinez-villalba": "MARTINEZ",
     "mosaab-sarghini-klalouzi": "SARGHINI", "kaique-ivo": "IVO", "kaique-dener-ivo-de-souza": "IVO", "ricardo-antonio-bento-goncalves": "BENTO",
     "bruno-felipe-monteiro-da-silva": "DA SILVA", "babe-demba-sow": "SOW", "sergio-alves": "ALVES", "japhet-mutombo": "MUTOMBO",
-    "japhet-mutombo-ngandy-kalal": "MUTOMBO", "caio-dos-santos": "CAIO", "yanis-puch-herrantz": "PUCH", "raul-villaverde-cabrera": "VILLAVERDE",
+    "japhet-mutombo-ngandy-kalal": "MUTOMBO", "caio-dos-santos": "CAIO", "yanis-puch-herrantz": "PUCH", "mamadou-sako": "SAKO", "raul-villaverde-cabrera": "VILLAVERDE",
 }
 # même joueur, orthographe différente dans la base (confirmé par Victor sur le site) : (nom, club) -> id des fiches
 ALIAS = {("JHONATAN PEREIRA DE OLIVEIRA", "MTP"): "johnatan-pereira-de-oliveira",
