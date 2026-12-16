@@ -91,6 +91,11 @@ def rapports(s, club, releves, d1):
         err, _ = lecture_site.controler(r, tuple(r["collectif"]["buts"]), r.get("csc"))
         if err:
             raise SaisonError(f"rapport J{jn} : " + " ; ".join(err))
+        # buts par joueur du rapport = base des buts
+        base = Counter(b["buteur"]["unique"] for b in s.buts if b["club"] == club and b["j"] == jn and b["buteur"] and b["buteur"]["role"] != "Gardien")
+        lus = Counter({p["nom"]: p["buts"] for p in r["joueurs"][i] if p["buts"]})
+        if base != lus:
+            raise SaisonError(f"rapport J{jn} : buteurs du tableau des joueurs {dict(lus)}, base des buts {dict(base)}")
         M.append(dict(j=jn, adv=A.NOMS[m["adv"]], score=f"{m['bp']}-{m['bc']}", res=m["res"], lieu=m["lieu"], c=r["collectif"], i=i))
         for p in r["joueurs"][i]:
             q = joueurs.setdefault(p["nom"], defaultdict(int))
@@ -107,6 +112,9 @@ def rapports(s, club, releves, d1):
             for k in ("arrets", "tirs_subis", "buts_subis", "rel_faciles", "rel_diff_ok", "rel_diff_ko", "hc_inter", "hc_recup", "hc_pertes", "hc_passes_loupees"):
                 q[k] += g.get(k) or 0
     n = len(M)
+    num = [str(m["j"]) for m in M]
+    js = "J" + num[0] if n == 1 else (f"J{num[0]} à J{num[-1]}" if n > 2 and int(num[-1]) - int(num[0]) == n - 1
+                                      else ", ".join("J" + x for x in num[:-1]) + " et J" + num[-1])
     L = []
     for k, lib, sens in STATS:
         a = [_val(m["c"], k, m["i"]) for m in M]
@@ -127,7 +135,19 @@ def rapports(s, club, releves, d1):
     JL.sort(key=lambda q: (-q["tirs"], -q["cadres"], q["nom"]))
     maxi = {k: max(q[k] for q in JL) for k in ("tirs", "cadres", "buts", "gagne", "dg")}
     return dict(M=M, n=n, L=L, T=T, joueurs=JL, maxi=maxi, nd1=len(d1),
-                gardiens=[dict(g, nom=k, pa=A.pct(g["arrets"], g["tirs_subis"])) for k, g in gard.items()], js=", ".join(f"J{m['j']}" for m in M))
+                gardiens=[dict(g, nom=k, pa=A.pct(g["arrets"], g["tirs_subis"])) for k, g in gard.items()], js=js)
+
+
+def temps_cumule(releves):
+    """Temps de jeu effectif additionné sur les rapports qui le donnent (lecture_club) : dict pour completer(tdj=...)."""
+    R_ = sorted(((j, r["tdj"]) for j, r in releves if r.get("tdj")), key=lambda t: t[0])
+    if not R_:
+        return None
+    tot = Counter()
+    for _, t in R_:
+        tot.update(t)
+    titre = f"J{R_[0][0]}" if len(R_) == 1 else f"cumul J{R_[0][0]} à J{R_[-1][0]}"
+    return dict(match=titre, L=[(n, f"{t // 60}:{t % 60:02d}", round(t / (24 * len(R_)), 1)) for n, t in tot.most_common()])
 
 
 def maintien(s, club):
@@ -212,7 +232,7 @@ def proposer(ctx, bc):
         K.append((5.5, "Tenir les 5 dernières minutes.", f"{ctx['c5']} buts encaissés après la 35e, leur moment le plus fragile." if max(t["n"] for t in ctx["tr_c"]) == ctx["c5"]
                   else f"{ctx['c5']} buts encaissés après la 35e, {ctx['c5_p']} % du total."))
     if r and r["T"]["tpb_d1"] and r["T"]["tirs"] / max(r["T"]["buts"], 1) > 1.2 * r["T"]["tirs_c"] / max(r["T"]["buts_c"], 1):
-        K.append((5, "Mettre les tirs au fond.", f"{r['T']['tirs']} tirs pour {r['T']['buts']} buts sur {r['js'].replace(', ', ' et ')}. Un but tous les {r['T']['tpb']} tirs, {r['T']['tpb_d1']} en D1."))
+        K.append((5, "Mettre les tirs au fond.", f"{r['T']['tirs']} tirs pour {r['T']['buts']} buts sur {r['js']}. Un but tous les {r['T']['tpb']} tirs, {r['T']['tpb_d1']} en D1."))
     if dom["n"] and dom["pts"] / (3 * dom["n"]) < .4:
         K.append((4.8, "Gagner à domicile.", f"{A.pl(dom['pts'], 'point')} sur {3 * dom['n']} à domicile. {bc['mt']['dom']} des {bc['mt']['reste']} matchs retour s'y jouent."))
     w = A._arme(ctx, ctx["types_c"], ctx["tot"]["bc"])

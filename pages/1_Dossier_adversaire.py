@@ -14,10 +14,11 @@ import streamlit as st
 import adversaire
 import bilan_club
 import fichiers
+import lecture_club
 import lecture_site
 import saison
 import story
-for _m in (saison, adversaire, lecture_site, bilan_club, story):
+for _m in (saison, adversaire, lecture_site, lecture_club, bilan_club, story):
     importlib.reload(_m)
 
 DEPOT = "victorgeoffroy01-prog/d1-futsal-2026"
@@ -133,7 +134,7 @@ if not adv:
     with st.expander("Bilan complet d'un club suivi : matchs joués, rapports de match, objectif maintien"):
         complet = st.checkbox("Ajouter ces pages", value=False)
         feuilles = st.file_uploader("Feuilles de match (Feuilles_D1_26_27.xlsx)", type=["xlsx"])
-        pdfs = st.file_uploader("Rapports de match du club (PDF carrés, nommés J09_ARTISTES-MTP.pdf)", type=["pdf"], accept_multiple_files=True)
+        pdfs = st.file_uploader("Rapports de match du club (PDF club ou carrés, nommés J09_ARTISTES-MTP.pdf)", type=["pdf"], accept_multiple_files=True)
         st.caption("Ces fichiers restent dans ta session, rien n'est enregistré.")
 else:
     complet = False
@@ -158,7 +159,7 @@ def lire_pdf(octets):
     with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as f:
         f.write(octets)
     try:
-        return lecture_site.lire(f.name)
+        return lecture_club.lire_tout(f.name)
     finally:
         os.unlink(f.name)
 
@@ -175,7 +176,7 @@ def ajouter_bilan(ctx, s):
     except Exception:
         d1 = []
         st.warning("Rapports D1 du site illisibles : pas de colonne « Moyenne D1 ».")
-    bilan_club.completer(ctx, s, feuilles.getvalue() if feuilles else None, rel, d1)
+    bilan_club.completer(ctx, s, feuilles.getvalue() if feuilles else None, rel, d1, tdj=bilan_club.temps_cumule(rel))
 
 
 def fabriquer(ctx, textes=None):
