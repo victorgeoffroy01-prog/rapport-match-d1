@@ -1,0 +1,171 @@
+{# Dossier adversaire / état des lieux d'un club : 6 pages A4, mise en page du canevas AVION (déc. 2026). Tous les chiffres viennent de adversaire.py #}
+{% macro h2(t, g=False) %}<h2{% if g %} class="g"{% endif %}>{{ t }}</h2>{% endmacro %}
+{% macro carre(r, c=22, f=10) %}<span class="carre" style="width:{{ c }}px;height:{{ c }}px;line-height:{{ c }}px;font-size:{{ f }}px;background:{{ COUL[r] }}">{{ r }}</span>{% endmacro %}
+{% macro case(t, v, s, coul=None) %}<td class="case"><div class="ct">{{ t }}</div><div class="cv" style="color:{{ coul or ac }}">{{ v }}</div><div class="cs">{{ s }}</div></td>{% endmacro %}
+{% macro tete() %}<div class="tete"><table><tr><td style="width:52px">{% if logo %}<img src="{{ logo }}" style="width:40px;height:40px;display:block">{% endif %}</td><td class="th">{{ titre_doc }} : {{ nom_complet }}</td><td class="td">{{ affiche_court }}</td></tr></table></div>{% endmacro %}
+{% macro pied(n) %}<div class="pied"><span style="float:right">0{{ n }}</span><b>@victorfutsalpro</b>&nbsp; Analyse Victor Geoffroy. Données J1 à J{{ J }}, base buts D1.</div>{% endmacro %}
+{% macro types(L) %}
+<table class="types">{% for t in L %}<tr><td style="width:120px;font-weight:{{ 700 if loop.index < 3 else 400 }}">{{ t.nom }}</td><td><div class="rail" style="height:16px"><div style="height:16px;width:{{ t.w }}%;background:{{ ac }}"></div><div class="rep" style="left:{{ t.wd }}%"></div></div></td><td style="width:36px;font-weight:700;text-align:right;font-size:13px">{{ t.n }}</td><td style="width:58px;text-align:right;font-size:12px">({{ t.p }} %)</td><td style="width:84px;text-align:right;font-size:12px;color:#6B6B6B">(D1 {{ t.d1 }} %)</td></tr>{% endfor %}</table>
+<div class="leg"><span class="lb" style="width:22px;height:10px;background:{{ ac }}"></span>Part des buts {{ N.de }}<span class="lb" style="width:3px;height:16px;background:#151515;margin-left:26px"></span>Moyenne D1</div>
+{% endmacro %}
+{% macro histo(L) %}<table class="histo"><tr>{% for t in L %}<td style="vertical-align:bottom;height:86px"><div style="font-size:12px;font-weight:700;line-height:15px">{{ t.n }}</div><div style="height:{{ t.h }}px;background:{{ ac if t.fort else pale }}"></div></td>{% endfor %}</tr></table>
+<table class="histo2"><tr>{% for t in L %}<td>{{ t.lib }}</td>{% endfor %}</tr></table>{% endmacro %}
+{% macro rangee(p, avec_p) %}<tr><td style="width:150px;font-weight:600;white-space:nowrap;font-size:{{ 12.5 if len(p.nom) < 19 else (11.5 if len(p.nom) < 21 else 9.8) }}px">{{ p.nom }}</td><td><div class="rail" style="height:12px"><div style="height:12px;width:{{ p.w }}%;background:{{ ac }}"></div></div></td><td style="width:26px;text-align:right;font-weight:700">{{ p.n }}</td>{% if avec_p %}<td style="width:44px;text-align:right;color:#6B6B6B">{{ p.p }} %</td>{% endif %}</tr>{% endmacro %}
+{% macro tete_joueur(j, d, bord='#fff') %}{% if photos[j.id] %}<img src="{{ photos[j.id] }}" style="width:{{ d }}px;height:{{ d }}px;border-radius:50%;border:3px solid {{ bord }};box-sizing:border-box">{% else %}<div style="width:{{ d }}px;height:{{ d }}px;border-radius:50%;background:#fff;border:3px solid {{ bord }};box-sizing:border-box;margin:0 auto;line-height:{{ d - 6 }}px;font-size:18px;font-weight:700;color:{{ ac }};text-align:center">{{ j.numero or '' }}</div>{% endif %}{% endmacro %}
+{% macro dombox(t, b) %}<td class="dom" style="border:{{ '2px solid #151515' if b.actif else '1px solid #D5D5D5' }}"><div class="ct" style="color:#151515;font-weight:700">{{ t }}</div>
+<table style="width:100%;margin-top:2px"><tr><td style="text-align:center"><div style="font-size:23px;font-weight:700;line-height:28px">{{ pl(b.pts, 'pt') }}</div><div class="mini">en {{ pl(b.n, 'match', 'matchs') }}</div></td><td style="text-align:center"><div style="font-size:23px;font-weight:700;line-height:28px;color:{{ VERT if b.pv >= 40 else (ROUGE if b.V == 0 else '#151515') }}">{{ b.pv }} %</div><div class="mini">de victoires</div></td></tr></table>
+<div style="margin:5px 0 3px;font-size:0">{% for d in b.matchs[-6:] %}<span style="display:inline-block;margin:0 1.5px;width:21px">{{ carre(d.res, 21) }}<span style="display:block;font-size:9px;line-height:12px;color:#6B6B6B">J{{ d.j }}</span></span>{% endfor %}</div>
+<div style="font-size:11px">{{ b.bp }}-{{ b.bc }}. {{ b.rg }} {{ 'à domicile' if t == 'À domicile' else "à l'extérieur" }}.</div></td>{% endmacro %}
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>{{ titre_doc }} : {{ nom_complet }}</title>
+<style>
+@page{ size:210mm 297mm; margin:0; }
+@font-face{ font-family:'Poppins'; font-weight:400; src:url('Poppins-Regular.ttf'); }
+@font-face{ font-family:'Poppins'; font-weight:600; src:url('Poppins-SemiBold.ttf'); }
+@font-face{ font-family:'Poppins'; font-weight:700; src:url('Poppins-Bold.ttf'); }
+body{ margin:0; font-family:'Poppins',sans-serif; color:#151515; font-size:12.5px; line-height:1.4; }
+table{ border-collapse:collapse; } td{ padding:0; vertical-align:middle; }
+.page{ width:793px; height:1122px; position:relative; overflow:hidden; page-break-after:always; background:#fff; }
+.page:last-child{ page-break-after:auto; }
+.b{ margin:0 48px; }
+.pied{ position:absolute; left:48px; right:48px; bottom:28px; font-size:11px; color:#6B6B6B; border-top:1px solid #E4E4E4; padding-top:6px; } .pied b{ color:#151515; }
+.tete{ margin:0 48px; padding:26px 0 8px; border-bottom:2px solid #151515; } .tete table{ width:100%; }
+.th{ font-size:13px; font-weight:600; text-transform:uppercase; letter-spacing:.6px; } .td{ text-align:right; font-size:12px; font-weight:600; color:#6B6B6B; }
+h1{ margin:0; font-size:30px; font-weight:700; letter-spacing:-.5px; line-height:1.3; } .sous{ font-size:13px; color:#6B6B6B; margin-top:2px; }
+h2{ margin:0 0 9px; font-size:15px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; border-bottom:2px solid #151515; padding-bottom:5px; line-height:1.35; }
+h2.g{ font-size:16px; margin-bottom:14px; padding-bottom:7px; }
+.carre{ display:inline-block; color:#fff; font-weight:700; text-align:center; }
+.cases{ border-collapse:separate; border-spacing:12px 0; margin:0 -12px; width:721px; table-layout:fixed; }
+.case{ border:1px solid #E4E4E4; padding:10px 6px; text-align:center; } .ct{ font-size:11px; font-weight:600; color:#6B6B6B; text-transform:uppercase; }
+.cv{ font-size:29px; font-weight:700; line-height:1.25; } .cs{ font-size:12px; color:#6B6B6B; }
+.rail{ position:relative; background:#F3F6F9; } .rep{ position:absolute; top:-3px; width:3px; height:22px; background:#151515; }
+.types{ width:100%; } .types td{ padding:4px 0; border-bottom:1px solid #EFEFEF; }
+.leg{ text-align:center; font-size:11.5px; color:#6B6B6B; margin-top:8px; } .lb{ display:inline-block; vertical-align:middle; margin-right:6px; }
+.gris{ background:#F3F6F9; padding:9px 14px; text-align:center; }
+.histo{ width:100%; table-layout:fixed; border-bottom:1px solid #151515; } .histo td{ text-align:center; padding:0 3px; }
+.histo2{ width:100%; table-layout:fixed; } .histo2 td{ text-align:center; font-size:10.5px; font-weight:700; color:#6B6B6B; padding-top:4px; }
+.l2{ width:100%; } .l2 td{ padding:3px 0; }
+.dom{ padding:8px 4px; text-align:center; } .mini{ font-size:10px; color:#6B6B6B; line-height:13px; }
+.corps{ position:absolute; left:0; right:0; bottom:74px; display:flex; flex-direction:column; justify-content:space-between; }
+.corps > div{ width:697px; box-sizing:border-box; }
+.milieu{ position:absolute; left:48px; right:48px; top:150px; height:906px; display:flex; flex-direction:column; justify-content:center; }
+.milieu > div{ margin-bottom:38px; } .milieu > div:last-child{ margin-bottom:0; }
+.nv{ width:100%; } .nv th{ padding:0 6px 8px; font-size:11px; font-weight:700; color:#6B6B6B; text-transform:uppercase; border-bottom:2px solid #151515; text-align:center; }
+.nv td{ padding:10px 6px; text-align:center; font-size:14px; border-bottom:1px solid #E4E4E4; }
+.surv td{ border:1px solid #E4E4E4; padding:8px 3px; text-align:center; vertical-align:top; }
+.grp td{ vertical-align:top; padding-right:14px; } .grp .j{ padding:2px 0; border-bottom:1px solid #EFEFEF; font-size:11px; white-space:nowrap; font-weight:700; }
+.grp .n{ display:inline-block; width:25px; color:{{ ac }}; } .grp .t{ font-size:10.5px; font-weight:700; color:#6B6B6B; text-transform:uppercase; letter-spacing:.5px; height:17px; white-space:nowrap; }
+a{ color:inherit; text-decoration:none; }
+</style></head><body>
+
+{# ============================================================ 1 #}
+<div class="page">
+<div style="background:#111;color:#fff;padding:22px 48px 18px"><table style="width:100%"><tr>
+<td style="width:116px">{% if logo %}<div style="width:92px;height:92px;background:#fff;border-radius:50%;text-align:center"><img src="{{ logo }}" style="width:68px;height:68px;margin-top:12px"></div>{% endif %}</td>
+<td><div style="font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#BFD9EC">{% if dossier %}Dossier adversaire, J{{ journee }} D1 Futsal{% else %}État des lieux, {{ 'mi-saison' if J == 11 else 'après la J' ~ J }}, D1 Futsal{% endif %}</div>
+<div style="margin:4px 0 2px;font-size:{{ 38 if len(nom_complet) < 20 else 31 }}px;font-weight:700;letter-spacing:-.5px;line-height:1.15">{{ nom_complet }}</div><div style="font-size:13px;color:#CFCFCF">{{ affiche }}</div></td>
+{% if logo_pour %}<td style="width:104px;text-align:right"><div style="display:inline-block;width:92px;height:92px;background:#fff;border-radius:50%;text-align:center"><img src="{{ logo_pour }}" style="width:68px;height:68px;margin-top:12px"></div></td>{% endif %}
+</tr></table></div>
+<div style="height:6px;background:{{ bande }}"></div>
+<div class="corps" style="top:138px">
+<div class="b" style="padding-top:16px"><table class="cases"><tr>
+{{ case('Classement', rg, pl(tot.pts, 'pt') ~ ' après ' ~ pl(nm, 'match', 'matchs')) }}
+{{ case('Bilan', tot.vnd, 'victoires, nuls, défaites', '#151515') }}
+{{ case('Buts', tot.bp ~ '-' ~ tot.bc, 'différence de ' ~ ('+' if tot.bp > tot.bc else ('−' if tot.bp < tot.bc else '')) ~ (tot.bp - tot.bc)|abs, '#151515') }}
+<td class="case"><div class="ct">Forme</div><div style="margin:7px 0 5px;font-size:0">{% for d in forme %}<span style="margin:0 2px">{{ carre(d.res, 26, 12) }}</span>{% endfor %}</div><div class="cs">{{ len(forme) }} derniers matchs</div></td>
+</tr></table></div>
+<div class="b" style="margin-top:13px;background:#111;color:#fff;padding:11px 16px"><table style="width:100%"><tr><td><div style="font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#BFD9EC">{{ N.nu }} en 30 secondes</div>
+<div style="font-size:12.5px;line-height:1.5;margin-top:3px"><b>Niveau :</b> {{ trente[0] }}<br><b>Leurs armes :</b> {{ trente[1] }}<br><b>Leurs failles :</b> {{ trente[2] }}</div></td>
+{% if youtube %}<td style="width:134px;padding-left:16px"><a href="{{ youtube }}"><div style="background:#fff;color:#111;text-align:center;padding:9px 6px"><svg width="26" height="26" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#D23F3F"/><path d="M10 8 L16 12 L10 16 Z" fill="#fff"/></svg><div style="font-size:10.5px;font-weight:700;line-height:1.2">Analyse vidéo<br>sur YouTube</div><div style="font-size:8.5px;color:#1F6FA8;text-decoration:underline;margin-top:3px">{{ youtube|replace('https://', '')|replace('www.', '')|truncate(24, True) }}</div></div></a></td>{% endif %}</tr></table></div>
+<div class="b" style="padding-top:12px"><table style="width:100%"><tr><td style="width:336px;vertical-align:top">
+{{ h2('Les ' ~ nm ~ ' matchs' if nm == len(matchs_p1) else 'Les ' ~ len(matchs_p1) ~ ' derniers matchs') }}
+<table style="width:100%">{% for d in matchs_p1 %}<tr style="border-bottom:1px solid #E4E4E4{% if d.aller %};background:{{ fond }}{% endif %}"><td style="padding:{{ 3 if len(matchs_p1) > 10 else 4 }}px 0;color:#6B6B6B;width:32px">J{{ d.j }}</td><td style="color:#6B6B6B;width:38px">{{ d.lieu }}</td><td>{{ d.nom }} <span style="color:#6B6B6B">({{ d.rg }})</span>{% if d.top4 %}<span style="font-size:9.5px;font-weight:700;color:#fff;background:#151515;padding:1px 5px;margin-left:6px">TOP 4</span>{% endif %}{% if d.aller %}<span style="font-size:9.5px;font-weight:700;color:#fff;background:{{ ac }};padding:1px 5px;margin-left:6px">ALLER</span>{% endif %}</td><td style="text-align:right;font-weight:700;padding-right:8px;width:44px">{{ d.bp }}-{{ d.bc }}</td><td style="text-align:right;width:24px;font-size:0">{{ carre(d.res, 21) }}</td></tr>{% endfor %}</table>
+</td><td style="width:25px"></td><td style="vertical-align:top">
+{{ h2('Face au haut de tableau') }}
+<table style="width:100%;border-collapse:separate;border-spacing:10px 0;margin:0 -10px;table-layout:fixed;width:356px"><tr>
+<td class="gris" style="padding:10px 4px"><div style="font-size:28px;font-weight:700;line-height:1.15;color:{{ ROUGE if not top4.V else (VERT if top4.pv >= 50 else '#151515') }}">{{ top4.V }}<span style="font-size:15px;color:#151515"> / {{ top4.n }}</span></div><div style="font-size:12px;font-weight:600">{{ 'victoire' if top4.V < 2 else 'victoires' }} contre le top 4</div><div style="font-size:11px;color:#6B6B6B">{{ top4.vnd }}, {{ top4.bp }} buts pour, {{ top4.bc }} contre</div></td>
+<td class="gris" style="padding:10px 4px"><div style="font-size:28px;font-weight:700;line-height:1.15;color:{{ ROUGE if not top6.pts else (VERT if top6.n and top6.pts / (3 * top6.n) >= 0.5 else '#151515') }}">{{ top6.pts }}<span style="font-size:15px;color:#151515"> / {{ 3 * top6.n }}</span></div><div style="font-size:12px;font-weight:600">{{ 'point' if top6.pts < 2 else 'points' }} contre le top 6</div><div style="font-size:11px;color:#6B6B6B">{{ top6.vnd }}, {{ top6.bp }} buts pour, {{ top6.bc }} contre</div></td></tr></table>
+<div style="margin-top:9px;font-size:12px;text-align:center"><b>Top 4 actuel :</b> {{ liste_top4 }}.<br><span style="color:#6B6B6B">Détail selon le niveau de l'adversaire en page 4.</span></div>
+<table style="border-collapse:separate;border-spacing:10px 0;margin:10px -10px 0;table-layout:fixed;width:356px"><tr>{{ dombox('À domicile', dom) }}{{ dombox("À l'extérieur", ext) }}</tr></table>
+</td></tr></table></div>
+<div class="b" style="padding-top:12px"><h2><span style="float:right;font-size:10.5px;letter-spacing:0;text-transform:none;color:#6B6B6B;font-weight:600;line-height:20px"><span class="lb" style="width:18px;height:10px;background:{{ fond }};border:1px solid {{ pale }}"></span>Top 4</span>Évolution au classement, journée par journée</h2>
+{% set pas = 594 / max(J - 1, 1) %}<svg viewBox="0 0 698 196" width="697" height="195.7" style="display:block"><rect x="40" y="7.4" width="650" height="52.8" fill="{{ fond }}"/>
+{% for r in range(1, 13) %}{% set y = 14 + (r - 1) * 13.2 %}<line x1="40" y1="{{ y }}" x2="690" y2="{{ y }}" stroke="{{ '#D5D5D5' if r == 4 else '#EFEFEF' }}"/><text x="30" y="{{ y + 3.5 }}" text-anchor="end" font-size="8.5" fill="#6B6B6B" font-family="Poppins">{{ r }}</text>{% endfor %}
+<polyline points="{% for e in evol %}{{ 64 + (e.j - 1) * pas }},{{ 14 + (e.rang - 1) * 13.2 }} {% endfor %}" fill="none" stroke="#151515" stroke-width="2"/>
+{% for e in evol %}{% set cx = 64 + (e.j - 1) * pas %}{% set y = 14 + (e.rang - 1) * 13.2 %}<circle cx="{{ cx }}" cy="{{ y }}" r="10" fill="{{ e.coul }}"/><text x="{{ cx }}" y="{{ y + 3.8 }}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff" font-family="Poppins">{{ e.rang }}</text><text x="{{ cx }}" y="182" text-anchor="middle" font-size="{{ 10.5 if J < 16 else 9 }}" font-weight="700" fill="#151515" font-family="Poppins">J{{ e.j }}</text><text x="{{ cx }}" y="194" text-anchor="middle" font-size="{{ 9.5 if J < 16 else 8 }}" fill="#6B6B6B" font-family="Poppins">{{ e.score }}</text>{% endfor %}</svg></div>
+</div>
+{{ pied(1) }}</div>
+
+{# ============================================================ 2 #}
+<div class="page">{{ tete() }}
+<div class="corps" style="top:76px">
+<div class="b" style="padding-top:14px"><table style="width:100%"><tr><td><h1>Comment {{ N.s }} {{ N.v('marque', 'marquent') }}</h1><div class="sous"><b>{{ pl(tot.bp, 'but') }} en {{ nm }} matchs.</b></div></td><td style="width:218px"><div style="background:{{ ac }};color:#fff;padding:8px 14px"><table><tr><td style="font-size:40px;font-weight:700;line-height:1;padding-right:12px">{{ tot.bp }}</td><td style="font-size:12px;line-height:1.3"><b style="text-transform:uppercase">buts marqués</b><br>en {{ nm }} matchs</td></tr></table></div></td></tr></table></div>
+<div class="b" style="padding-top:16px"><table class="cases"><tr>{{ case('Buts par match', bpm, 'D1 : ' ~ moy_d1 ~ ' par équipe') }}{{ case('Buts avec passe déc.', p_pd ~ ' %', 'D1 : ' ~ p_pd_d1 ~ ' %') }}{{ case('Buteurs différents', nb_buteurs, 'D1 : ' ~ nb_buteurs_d1 ~ ' en moyenne') }}{{ case('Part du 1er buteur', part1 ~ ' %', nom1 ~ ', D1 : ' ~ part1_d1 ~ ' %') }}</tr></table></div>
+<div class="b" style="padding-top:16px">{{ h2("Type d'action sur les buts marqués") }}{{ types(types_p) }}
+{% if n_cpa %}<div class="gris" style="margin-top:10px"><b>Détail {{ 'du seul CPA' if n_cpa == 1 else 'des ' ~ n_cpa ~ ' CPA' }} :</b> {{ cpa_p }}.<br>{{ rem_cpa_p }}</div>{% endif %}
+<div style="font-size:11px;color:#6B6B6B;margin-top:6px;text-align:center">CPA : corner, touche, coup franc, jet franc. Données : buts et passes décisives de J1 à J{{ J }} (base D1), sans tirs ni possession.</div></div>
+<div class="b" style="padding-top:12px"><table style="width:100%"><tr><td style="width:335px;vertical-align:top">{{ h2('Buteurs') }}<table class="l2">{% for p in buteurs %}{{ rangee(p, True) }}{% endfor %}</table><div style="font-size:11.5px;color:#6B6B6B;margin-top:4px;text-align:center">{{ reste_b }} {{ csc }}</div></td><td style="width:27px"></td>
+<td style="vertical-align:top">{{ h2('Passeurs') }}<table class="l2">{% for p in passeurs %}{{ rangee(p, False) }}{% endfor %}</table><div style="font-size:11.5px;color:#6B6B6B;margin-top:4px;text-align:center">{{ reste_p }}</div><div class="gris" style="margin-top:9px;font-size:12px"><b>{{ duo[0] }}</b> {{ duo[1] }}<br>{{ duo[2] }}</div></td></tr></table></div>
+<div class="b" style="padding-top:16px">{{ h2('Quand ils marquent (par tranche de 5 min)') }}{{ histo(tr_p) }}<div style="margin-top:7px;text-align:center">{{ pl(mt_p[0], 'but') }} en 1re mi-temps, {{ mt_p[1] }} en 2e. <b>{{ pl(f5, 'but') }} dans les 5 dernières minutes</b> ({{ f5_p }} % de leurs buts, D1 : {{ f5_d1 }} %).</div></div>
+</div>
+{{ pied(2) }}</div>
+
+{# ============================================================ 3 #}
+<div class="page">{{ tete() }}
+<div class="corps" style="top:76px">
+<div class="b" style="padding-top:14px"><table style="width:100%"><tr><td><h1>Comment {{ N.s }} {{ N.v('encaisse', 'encaissent') }}</h1><div class="sous">{{ pl(tot.bc, 'but encaissé', 'buts encaissés') }} en {{ nm }} matchs, {{ 'aucun match' if not cs else pl(cs, 'match', 'matchs') }} sans encaisser.</div></td><td style="width:218px"><div style="background:{{ ROUGE }};color:#fff;padding:8px 14px"><table><tr><td style="font-size:40px;font-weight:700;line-height:1;padding-right:12px">{{ tot.bc }}</td><td style="font-size:12px;line-height:1.3"><b style="text-transform:uppercase">buts encaissés</b><br>en {{ nm }} matchs</td></tr></table></div></td></tr></table></div>
+<div class="b" style="padding-top:13px"><table class="cases"><tr>{{ case('Encaissés par match', bcm, 'D1 : ' ~ moy_d1 ~ ' par équipe') }}{{ case('En 2e mi-temps', p2_c ~ ' %', pl(mt_c[1], 'but') ~ ' sur ' ~ tot.bc) }}{{ case('Dans les 5 dern. min', c5, c5_p ~ ' % des buts encaissés') }}{{ case('Match sans encaisser', cs, 'D1 : ' ~ cs_d1 ~ ' sur ' ~ nd) }}</tr></table></div>
+<div class="b" style="padding-top:13px">{{ h2("Type d'action sur les buts encaissés") }}{{ types(types_c)|replace('Part des buts ' ~ (N.de|e), 'Part des buts encaissés') }}
+{% if n_cpc %}<div class="gris" style="margin-top:9px"><b>Détail {{ 'du seul CPA' if n_cpc == 1 else 'des ' ~ n_cpc ~ ' CPA' }} :</b> {{ cpa_c }}.<br>{{ rem_cpa_c }}</div>{% endif %}</div>
+<div class="b" style="padding-top:13px">{{ h2('Quand ils encaissent (par tranche de 5 min)') }}{{ histo(tr_c) }}<div style="margin-top:7px;text-align:center">{{ pl(mt_c[0], 'but') }} en 1re mi-temps, <b>{{ mt_c[1] }} en 2e</b>. {{ phrase_c }}</div></div>
+<div class="b" style="padding-top:13px">{{ h2('Gestion du score') }}<table style="width:100%">{% for a, n, t in gestion %}<tr style="border-bottom:1px solid #E4E4E4"><td style="padding:5px 0">{{ a }}</td><td style="text-align:center;font-size:13px;font-weight:700;width:80px">{{ n }}</td><td style="text-align:right;font-size:11.5px;color:#6B6B6B;width:250px">{{ t }}</td></tr>{% endfor %}</table></div>
+</div>
+{{ pied(3) }}</div>
+
+{# ============================================================ 4 #}
+<div class="page">{{ tete() }}
+<div class="b" style="padding-top:18px"><h1>Selon l'adversaire</h1><div class="sous">Contre qui {{ N.s }} {{ N.v('prend ses', 'prennent leurs') }} points.</div></div>
+<div class="milieu"><div>{{ h2("Selon le niveau de l'adversaire", True) }}
+<table class="nv"><tr><th style="text-align:left">Adversaire</th><th>Matchs</th><th>Points</th><th>V-N-D</th><th>Buts pour</th><th>Buts contre</th><th>Victoires</th></tr>
+{% for b in niveaux %}<tr{% if b.ici %} style="background:{{ fond }}"{% endif %}><td style="text-align:left;font-weight:700">{{ b.lib }}{% if b.badge %}<span style="font-size:10px;font-weight:700;color:#fff;background:{{ ac }};padding:1px 6px;margin-left:8px">{{ b.badge }}</span>{% endif %}</td><td>{{ b.n }}</td><td style="font-weight:700;color:{{ ROUGE if not b.pts else ac }}">{{ b.pts }}</td><td>{{ b.vnd }}</td><td>{{ b.bp }}</td><td>{{ b.bc }}</td><td style="font-weight:700;color:{{ b.coul }}">{{ b.pv }} %</td></tr>{% endfor %}</table>
+{% if phrase_niveau %}{% set z = phrase_niveau.split('|') %}<div style="font-size:14px;margin-top:14px;text-align:center;line-height:1.55">{{ z[0] }}<br><b>{{ z[1] }}</b>{{ z[2] }}</div>{% endif %}</div>
+{% if titre_frise %}<div>{{ h2(titre_frise, True) }}
+{% for d in frise %}{% set hh = 6 + 20 * d.pts_.haut %}{% set H = hh + 6 + 6 + 20 * d.pts_.bas %}
+<table style="width:100%;border-bottom:1px solid #EFEFEF"><tr><td style="width:178px;font-size:13.5px;padding:{{ 8 if len(frise) < 6 else 5 }}px 0"><b>J{{ d.j }}</b> {{ d.nom }} ({{ d.rg }})<div style="font-size:11px;color:#6B6B6B">{{ 'à domicile' if d.lieu == 'DOM' else "à l'extérieur" }}</div></td>
+<td style="width:424px"><svg width="424" height="{{ H }}" viewBox="-12 0 424 {{ H }}" style="display:block"><rect x="0" y="{{ hh }}" width="400" height="2" fill="#151515"/><rect x="200" y="{{ hh - 9 }}" width="2" height="20" fill="#9A9A9A"/>
+{% for p in d.pts_.L %}{% set cy = hh - 12 - 20 * p.k if p.pour else hh + 14 + 20 * p.k %}<circle cx="{{ p.x }}" cy="{{ cy }}" r="9.6" fill="{{ ac if p.pour else ROUGE }}"/><text x="{{ p.x }}" y="{{ cy + 3.4 }}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff" font-family="Poppins">{{ p.m }}</text>{% endfor %}</svg></td>
+<td style="text-align:right;font-size:15px;font-weight:700"><span style="margin-right:8px">{{ d.bp }}-{{ d.bc }}</span>{{ carre(d.res, 24, 11) }}</td></tr></table>{% endfor %}
+<div class="leg" style="font-size:12px;margin-top:12px"><span class="lb" style="width:12px;height:12px;border-radius:50%;background:{{ ac }}"></span>But {{ N.de }} (minute)<span class="lb" style="width:12px;height:12px;border-radius:50%;background:{{ ROUGE }};margin-left:24px"></span>But encaissé<span class="lb" style="width:2px;height:12px;background:#9A9A9A;margin-left:24px"></span>Mi-temps</div>
+{% if phrase_frise %}<div style="font-size:13.5px;margin-top:12px;text-align:center;line-height:1.5">{{ phrase_frise|replace('. Au', '.|Au')|replace('|', br) }}</div>{% endif %}</div>{% endif %}</div>
+{{ pied(4) }}</div>
+
+{# ============================================================ 5 #}
+<div class="page">{{ tete() }}
+<div class="b" style="padding-top:18px"><h1>Fins de match et power play</h1><div class="sous">Ce qui se passe après la 35e minute, et le power play.</div></div>
+{% macro parts(L, c) %}<table style="width:100%">{% for t in L %}<tr style="border-bottom:1px solid #EFEFEF;font-size:13px"><td style="width:122px;padding:6px 0">{{ t.nom }}</td><td><div class="rail" style="height:14px"><div style="height:14px;width:{{ t.w }}%;background:{{ c }}"></div></div></td><td style="width:28px;text-align:right;font-weight:700">{{ t.n }}</td></tr>{% endfor %}</table>{% endmacro %}
+<div class="milieu"><div>{{ h2('Les 5 dernières minutes (36e-40e)', True) }}<table style="width:100%"><tr>
+<td style="width:332px;vertical-align:top"><div style="margin-bottom:8px"><span style="font-size:38px;font-weight:700;color:{{ ac }};line-height:1.2">{{ f5 }}</span> <b style="font-size:14px;text-transform:uppercase">{{ 'but marqué' if f5 < 2 else 'buts marqués' }}</b> <span style="font-size:12.5px;color:#6B6B6B">({{ f5_p }} % de leurs buts)</span></div>
+{% if len(fin_p) <= 8 %}<table style="width:100%">{% for b in fin_p %}<tr style="border-bottom:1px solid #EFEFEF;font-size:13px"><td style="width:36px;padding:6px 0;color:#6B6B6B">J{{ b.j }}</td><td style="width:44px;font-weight:700">{{ b.min }}e</td><td><b>{{ b.nom }}</b> <span style="color:#6B6B6B">{{ b.act }}</span></td></tr>{% endfor %}</table>{% else %}{{ parts(fin_p_types, ac) }}{% endif %}</td><td style="width:32px"></td>
+<td style="vertical-align:top"><div style="margin-bottom:8px"><span style="font-size:38px;font-weight:700;color:{{ ROUGE }};line-height:1.2">{{ c5 }}</span> <b style="font-size:14px;text-transform:uppercase">{{ 'but encaissé' if c5 < 2 else 'buts encaissés' }}</b>{% if c5 %} <span style="font-size:12.5px;color:#6B6B6B">(dans {{ pl(fin_c_matchs, 'match', 'matchs') }})</span>{% endif %}</div>{% if fin_c_types %}{{ parts(fin_c_types, ROUGE) }}{% endif %}</td></tr></table></div>
+<div>{{ h2('Deux scénarios à retenir', True) }}<table style="border-collapse:separate;border-spacing:16px 0;margin:0 -16px;width:729px;table-layout:fixed"><tr>{% for c in scenarios %}<td class="gris" style="padding:17px;font-size:14px;line-height:1.55"><b>{{ c.titre }}</b><br>{{ c.texte }}</td>{% endfor %}</tr></table></div>
+<div>{{ h2('Le power play', True) }}<table style="border-collapse:separate;border-spacing:16px 0;margin:0 -16px;width:729px;table-layout:fixed"><tr>
+<td class="case" style="padding:18px 14px;vertical-align:top"><div style="font-size:42px;font-weight:700;color:{{ ac }};line-height:1.15">{{ pp.n }}</div><div style="font-size:14px;font-weight:600">{{ 'but marqué' if pp.n < 2 else 'buts marqués' }} en power play</div><div style="font-size:12.5px;color:#6B6B6B">{{ pp.det }}</div></td>
+<td class="case" style="padding:18px 14px;vertical-align:top"><div style="font-size:42px;font-weight:700;color:{{ ROUGE }};line-height:1.15">{{ pp.c }}</div><div style="font-size:14px;font-weight:600">{{ 'but encaissé' if pp.c < 2 else 'buts encaissés' }} face au power play adverse</div><div style="font-size:12.5px;color:#6B6B6B">{{ pp.det_c }}</div></td></tr></table>
+<div style="text-align:center;font-size:12.5px;color:#6B6B6B;margin-top:10px">Moyenne D1 : {{ pp.d1 }} buts en power play par club.</div></div></div>
+{{ pied(5) }}</div>
+
+{# ============================================================ 6 #}
+<div class="page">{{ tete() }}
+<div class="corps" style="top:76px">
+<div class="b" style="padding-top:{{ 14 if dossier else 20 }}px"><h1>{{ 'Effectif et clés du match' if dossier else "L'effectif" }}</h1><div class="sous">{{ "Compo type, joueurs décisifs et ce qu'il faut retenir." if dossier else 'Compo type, joueurs décisifs et groupe.' }}</div></div>
+<div class="b" style="padding-top:{{ 9 if dossier else 24 }}px">{{ h2('Compo type') }}
+<div style="position:relative;height:192px;width:697px;background:{{ ac }}"><div style="position:absolute;left:348px;top:0;width:2px;height:192px;background:#fff;opacity:.5"></div><svg width="74" height="112" viewBox="0 0 74 112" style="position:absolute;left:0;top:40px"><path d="M0 1 A72 55 0 0 1 0 111" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/></svg><svg width="74" height="112" viewBox="0 0 74 112" style="position:absolute;left:623px;top:40px"><path d="M74 1 A72 55 0 0 0 74 111" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/></svg>
+{% for c in compo %}<div style="position:absolute;left:{{ c.x - 70 }}px;top:{{ c.y + 3 }}px;width:140px;text-align:center;color:#fff">{{ tete_joueur(c.j, 46) }}<div style="font-size:12px;font-weight:700;line-height:1.25">{{ c.j.numero ~ '. ' if c.j.numero else '' }}{{ c.j.unique }}</div><div style="font-size:10.5px;line-height:1.3">{{ c.poste }}</div></div>{% endfor %}</div></div>
+<div class="b" style="padding-top:{{ 10 if dossier else 24 }}px">{{ h2('Joueurs à surveiller' if dossier else 'Joueurs décisifs') }}
+{% for rang5 in surveiller|batch(5) %}<table class="surv" style="border-collapse:separate;border-spacing:8px 0;margin:{{ 0 if loop.first else 8 }}px -8px 0;width:713px;table-layout:fixed"><tr>{% for p in rang5 %}<td>{{ tete_joueur(p.j, 48 if dossier else 58, '#F3F6F9') }}<div style="font-size:{{ 12 if len(p.j.unique) < 13 else 10 }}px;font-weight:700;line-height:1.5;white-space:nowrap">{{ p.j.numero ~ '. ' if p.j.numero else '' }}{{ p.j.unique }}</div><div style="font-size:18px;font-weight:700;color:{{ ac }};line-height:1.3">{{ p.b }} B, {{ p.p }} PD</div><div style="font-size:10.5px;line-height:1.35;border-top:1px solid #EFEFEF;padding-top:3px;margin-top:2px;font-weight:700">{{ p.l1 }}</div><div style="font-size:10.5px;color:#6B6B6B;line-height:1.35">{{ p.l2 }}</div></td>{% endfor %}{% for _ in range(5 - len(rang5)) %}<td style="border:none"></td>{% endfor %}</tr></table>{% endfor %}
+<div style="font-size:10px;color:#6B6B6B;text-align:center;margin-top:3px">B : buts. PD : passes décisives.</div></div>
+<div class="b" style="padding-top:{{ 5 if dossier else 20 }}px">{{ h2('Le groupe') }}<table class="grp" style="width:711px;table-layout:fixed"><tr>{% for c in groupe %}<td><div class="t">{{ c.titre }}</div>{% for j in c.js %}<div class="j"{% if len(j.unique) > 12 or len(groupe) > 6 or (len(groupe) > 5 and len(j.unique) > 10) %} style="font-size:{{ 8.6 if len(j.unique) > 14 else 9.6 }}px"{% endif %}><span class="n"{% if len(groupe) > 6 %} style="width:18px"{% endif %}>{{ j.numero or '' }}</span>{{ j.unique }}</div>{% endfor %}</td>{% endfor %}</tr></table></div>
+{% if dossier %}<div class="b" style="padding-top:10px">{{ h2('Les clés du match') }}<table style="width:100%"><tr>{% for col in (cles[:3], cles[3:]) %}{% set dec = 3 * loop.index0 %}<td style="width:336px;vertical-align:top">{% for t, d in col %}<table style="width:100%;border-bottom:1px solid #E4E4E4"><tr><td style="width:42px;vertical-align:top;padding:5px 0"><div style="width:30px;height:30px;line-height:30px;background:{{ ac }};color:#fff;font-weight:700;font-size:15px;text-align:center">{{ loop.index + dec }}</div></td><td style="vertical-align:top;padding:4px 0;height:54px"><div style="font-size:13.5px;font-weight:700;line-height:1.3">{{ t }}</div><div style="font-size:11.5px;color:#3A3A3A;line-height:1.4">{{ d }}</div></td></tr></table>{% endfor %}</td>{% if loop.first %}<td style="width:25px"></td>{% endif %}{% endfor %}</tr></table></div>{% endif %}
+</div>
+{{ pied(6) }}</div>
+</body></html>
