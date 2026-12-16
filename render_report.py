@@ -614,6 +614,7 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
                 a + " : il est absent de la compo, voir la 1re erreur" if "n'a aucune colonne dans la feuille brute" in a
                 else a for a in infos_cartes["alertes_tags"]]
         infos_cartes["verif_erreurs"] = absents + infos_cartes["verif_erreurs"] + precis
+        infos_cartes["verif_alertes"] = localiser.une_seule_stat(raw_path, xml_path) + infos_cartes["verif_alertes"]
         # coups francs ≠ fautes subies : écart expliqué par un jet franc ou un penalty après la faute = rien à
         # vérifier ; sinon la faute ou le coup franc en cause, au temps vidéo
         if xml_path:

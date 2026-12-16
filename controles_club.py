@@ -269,6 +269,7 @@ def tout(ctx, raw_path, xml_path=None, tdj=None, compo_path=None):
     out += passes(A, B, club, adv, ctx.get("buts_club"), ctx.get("buts_adv"))
     if compo_path:
         out += LZ.absents_compo(raw_path, xml_path, PM.load_compo(compo_path), eqs, club, ctx.get("nom_compo") or "Compo D1 .xlsx")
+    out += LZ.une_seule_stat(raw_path, xml_path)
     out += sommes_feuille(raw_path, eqs, compo_path, xml_path)
     if compo_path:
         n_csc = lambda bb: sum(1 for b in bb or [] if str(b.get("joueur", "")).upper() == "CSC")

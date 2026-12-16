@@ -209,3 +209,27 @@ def relances_sans_perte(xml_path, equipe, adv, gardien, fenetre=10):
         if not any(abs(p["t"] - r["t"]) <= fenetre for p in pertes):
             out.append(f"↳ {_tag(r)} : ajoute « Passe Loupée {equipe} » ou « Interception {adv} » avec {gardien} coché")
     return out
+
+
+def une_seule_stat(raw_path, xml_path=None):
+    """Joueurs qui n'ont qu'une seule stat dans tout le match : souvent un mauvais bouton (joueur qui n'a pas joué
+    coché à la place d'un autre). Renvoie des lignes « À vérifier » avec le tag au temps vidéo."""
+    import parse_match as PM
+    header, rows = PM.load_raw(raw_path)
+    inst = sorted(P._instances(xml_path), key=lambda i: i["t"]) if xml_path else []
+    out = []
+    for idx, h in enumerate(header):
+        j = _joueur(h) if idx else None
+        if not j:
+            continue
+        lignes = [(lab, v) for lab, vals in rows if "total" not in str(lab).lower()
+                  for v in [vals[idx] if idx < len(vals) else None] if isinstance(v, (int, float)) and v]
+        if sum(v for _, v in lignes) != 1:
+            continue
+        lab = " ".join(str(lignes[0][0]).split())
+        ou = [i for i in inst if _n(i["code"]) == _n(lab)
+              and any(_joueur(l[0]) == j for l in i["labels"])]
+        ou_txt = f" à {vid(ou[0]['t'])} (vidéo, ID {ou[0]['id']})" if ou else ""
+        out.append(f"À vérifier : « {str(h).strip()} » n'a qu'une seule stat dans le match (« {lab} »{ou_txt}). "
+                   "S'il n'a pas joué, c'est un mauvais bouton : coche le bon joueur sur ce tag")
+    return out
