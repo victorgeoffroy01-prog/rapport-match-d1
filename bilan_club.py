@@ -163,7 +163,8 @@ def maintien(s, club):
     noms = [r[0] for r in bas]
     mini = []
     for c in noms:
-        b = A._bilan([d for d in s.de(c) if d["adv"] in noms])
+        b = A._bilan([s.officiel(d) for d in s.de(c) if d["adv"] in noms])
+        b["pts"] += sum(s.officiel(d)["malus"] for d in s.de(c) if d["adv"] in noms)
         mini.append(dict(b, nom=A.NOMS[c], moi=c == club))
     mini.sort(key=lambda b: (-b["pts"], -(b["bp"] - b["bc"]), -b["bp"]))
     # ce que donnerait le classement si les matchs s'arrêtaient à la 35e
@@ -172,14 +173,15 @@ def maintien(s, club):
     for d in s.de(club):
         p, c = A._score(d, 35)
         av = val[A._etat(p, c)]
-        if av != d["pts"]:
+        if av != d["pts"] and not s.officiel(d)["penalite"]:
             fin.append(dict(j=d["j"], nom=A.Nom(d["adv"]).s, s35=f"{p}-{c}", final=f"{d['bp']}-{d['bc']}", delta=d["pts"] - av))
-    pts35 = {c: sum(val[A._etat(*A._score(d, 35))] for d in s.de(c)) for c in s.clubs}
+    # un match perdu par pénalité garde ses points officiels, quel que soit le score à la 35e
+    pts35 = {c: sum(o["pts"] + o["malus"] if o["penalite"] else val[A._etat(*A._score(d, 35))] for d in s.de(c) for o in (s.officiel(d),)) for c in s.clubs}
     # matchs retour : adversaires joués une seule fois, lieu inversé
     vus = Counter(d["adv"] for d in s.de(club))
     ret = [dict(nom=A.NOMS[d["adv"]], rg=rang[d["adv"]], rgt=A.rg(rang[d["adv"]]), lieu="DOM" if d["lieu"] == "EXT" else "EXT", aller=f"{d['bp']}-{d['bc']}",
                 res=d["res"], coul=A.COUL[d["res"]], direct=d["adv"] in noms, adv=d["adv"], ec=d["bp"] - d["bc"])
-           for d in s.de(club) if vus[d["adv"]] == 1]
+           for d in map(s.officiel, s.de(club)) if vus[d["adv"]] == 1]
     ret.sort(key=lambda r: r["rg"])
     for r in ret:
         if r["direct"]:

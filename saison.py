@@ -5,6 +5,8 @@ celle des passes décisives et les fiches clubs, contrôle tout, et calcule clas
 Mêmes règles que le site D1 (data.py, contexte.py) :
 - la liste des buts vient de l'onglet global, l'origine et le passeur viennent des onglets clubs ;
 - classement : points, confrontations directes entre clubs à égalité, différence de buts, buts marqués ;
+- match perdu par pénalité (onglet PENALITES du fichier buts) : classement et résultats officiels (0-3, -1 point),
+  mais tous les buts et le déroulé du match restent ceux du terrain ;
 - un but dans la minute m change le score à m - 0,5 (temps passé devant / derrière).
 Une incohérence dans les bases arrête tout (SaisonError) : on ne sort pas un rapport avec un chiffre faux.
 """
@@ -16,6 +18,7 @@ from collections import defaultdict
 import openpyxl
 
 PTS = {"V": 3, "N": 1, "D": 0}
+MALUS_PENALITE = -1             # point retiré au club sanctionné, au classement seulement
 DUREE = 40
 FIN = 36                       # fins de match : 36e à 40e
 NB_CLUBS = 12
@@ -127,7 +130,8 @@ def lire_fiches(src):
             k = col0.index("COMPO TYPE")
             for r in L[k + 2:k + 7]:
                 if r[0] and r[1]:
-                    compos[court][_net(r[0])] = slug(r[1])
+                    p = _net(r[0])
+                    compos[court]["Meneur" if p == "Fixo" else p] = slug(r[1])       # ancien nom du poste
     return clubs, joueurs, compos
 
 
@@ -168,8 +172,8 @@ class Saison:
                 if not p and (j.get("gardien") or "").lower() == "oui":
                     p = "gardien"
                 if not p and j["poste_compo"]:               # poste vide : celui de la compo type
-                    p = {"GB": "gardien", "Fixo": "fixo", "Pivot": "pivot"}.get(j["poste_compo"], "ailier")
-                j["role"] = {"gardien": "Gardien", "fixo": "Meneur", "pivot": "Pivot"}.get(p, "Ailier" if p.startswith("ailier") else None)
+                    p = {"GB": "gardien", "Meneur": "meneur", "Pivot": "pivot"}.get(j["poste_compo"], "ailier")
+                j["role"] = {"gardien": "Gardien", "meneur": "Meneur", "fixo": "Meneur", "pivot": "Pivot"}.get(p, "Ailier" if p.startswith("ailier") else None)
             for j in js:                                     # homonymes du club : initiale(s) du prénom
                 memes = [k for k in js if k["court"] == j["court"]]
                 j["unique"] = j["court"]
@@ -219,6 +223,16 @@ class Saison:
             for d in _table(wb[s], 13) or []:
                 if d.get("origine_but"):
                     orig.setdefault(_cle(d), (_net(d["origine_but"]).lower(), d))
+        self.penalites = {}          # (journée, dom, ext) -> (club sanctionné, journée à partir de laquelle ça compte)
+        if "PENALITES" in wb.sheetnames:
+            L = _lignes(wb["PENALITES"], 6)
+            for r in L[1:]:
+                if r[0] in (None, ""):
+                    continue
+                d, e, p = (self.court.get(_net(x)) for x in r[1:4])
+                if not d or not e or p not in (d, e):
+                    raise SaisonError(f"onglet PENALITES, J{r[0]} : nom d'équipe inconnu")
+                self.penalites[(int(float(r[0])), d, e)] = (p, int(float(r[4] if r[4] not in (None, "") else r[0])))
         wp = _ouvrir(passes)
         pas = {}
         for s in wp.sheetnames[1:]:
@@ -302,24 +316,36 @@ class Saison:
                         mt = e
                 temps[etat(e)] += DUREE - t0
                 res = "V" if bp > bc else ("N" if bp == bc else "D")
-                self.der.append(dict(j=m["j"], club=club, adv=adv, lieu="DOM" if i == 0 else "EXT", i=i, bp=bp, bc=bc, res=res, pts=PTS[res],
+                # officiel : identique au terrain, sauf match perdu par pénalité
+                p, effet = self.penalites.get((m["j"], m["dom"], m["ext"]), (None, None))
+                o = (bp, bc) if not p else ((0, max(3, bc)) if p == club else (max(3, bp), 0))
+                ro = "V" if o[0] > o[1] else ("N" if o[0] == o[1] else "D")
+                off = dict(bp=o[0], bc=o[1], res=ro, pts=PTS[ro], malus=MALUS_PENALITE if p == club else 0, effet=effet) if p else None
+                self.der.append(dict(off=off, **dict(j=m["j"], club=club, adv=adv, lieu="DOM" if i == 0 else "EXT", i=i, bp=bp, bc=bc, res=res, pts=PTS[res],
                                      buts=m["buts"], temps=temps, mt=etat(mt), a_mene=any(x > 0 for x in ecarts),
                                      a_ete_mene=any(x < 0 for x in ecarts),
-                                     premier=(m["buts"][0]["club"] == club) if m["buts"] else None))
+                                     premier=(m["buts"][0]["club"] == club) if m["buts"] else None)))
 
     def de(self, club):
         return [d for d in self.der if d["club"] == club]
 
+    def officiel(self, d, jusqua=None):
+        """Le match tel qu'il compte au classement après la journée « jusqua » (sinon le match du terrain, inchangé)."""
+        o = d["off"]
+        if not o or o["effet"] > (jusqua or self.jusqua):
+            return dict(d, malus=0, penalite=False)
+        return dict(d, res=o["res"], pts=o["pts"], bp=o["bp"], bc=o["bc"], malus=o["malus"], penalite=True)
+
     def classement(self, jusqua=None, lieu=None):
-        """[(club, pts, bp, bc)] dans l'ordre du classement."""
-        L = [d for d in self.der if d["j"] <= (jusqua or self.jusqua) and (lieu is None or d["lieu"] == lieu)]
-        S = {c: [sum(d["pts"] for d in L if d["club"] == c), sum(d["bp"] for d in L if d["club"] == c),
+        """[(club, pts, bp, bc)] dans l'ordre du classement officiel."""
+        L = [self.officiel(d, jusqua) for d in self.der if d["j"] <= (jusqua or self.jusqua) and (lieu is None or d["lieu"] == lieu)]
+        S = {c: [sum(d["pts"] + d["malus"] for d in L if d["club"] == c), sum(d["bp"] for d in L if d["club"] == c),
                  sum(d["bc"] for d in L if d["club"] == c)] for c in self.clubs}
         part = {}
         for c in S:
             ex = {x for x in S if S[x][0] == S[c][0]}
             dd = [d for d in L if d["club"] == c and d["adv"] in ex] if lieu is None and len(ex) > 1 else []
-            part[c] = (sum(d["pts"] for d in dd), sum(d["bp"] - d["bc"] for d in dd))
+            part[c] = (sum(d["pts"] + d["malus"] for d in dd), sum(d["bp"] - d["bc"] for d in dd))
         ordre = sorted(S, key=lambda c: (-S[c][0], -part[c][0], -part[c][1], -(S[c][1] - S[c][2]), -S[c][1], c))
         return [(c, *S[c]) for c in ordre]
 

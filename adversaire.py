@@ -205,7 +205,11 @@ def calculer(s, club, pour=None, journee=None, lieu="DOM", youtube=None):
         raise SaisonError(f"aucun match de {club} dans la base")
     D1, BP, BC = s.buts, [b for b in s.buts if b["club"] == club], [b for b in s.buts if b["contre"] == club]
     nm, nd = len(M), len(s.der)
-    tot = _bilan(M)
+    # résultats et points officiels (match perdu par pénalité), buts du terrain
+    MO = [dict(d, res=o["res"], pts=o["pts"], malus=o["malus"], penalite=o["penalite"]) for d in M for o in (s.officiel(d),)]
+    malus = lambda L: sum(d["malus"] for d in L)
+    tot = _bilan(MO)
+    tot["pts"] += malus(MO)
     x = dict(club=club, pour=pour, N=N, A=A, dossier=bool(pour), J=J, nm=nm, tot=tot, rang=rang[club], rg=rg(rang[club]), rangs=rang,
              nom_complet=NOMS_COMPLETS.get(club, N.nu), youtube=(youtube or "").strip() or None, buts=BP, encaisses=BC,
              journee=journee or (J + 1 if pour else None), lieu=lieu, alertes=list(s.alertes))
@@ -227,16 +231,20 @@ def calculer(s, club, pour=None, journee=None, lieu="DOM", youtube=None):
 
     # ---------- page 1
     mm = []
-    for d in M:
+    for d in MO:
         mm.append(dict(d, nom=NOMS[d["adv"]], rg=rg(rang[d["adv"]]), top4=rang[d["adv"]] <= 4, coul=COUL[d["res"]], aller=d["adv"] == pour))
     x["matchs"] = mm
     x["matchs_p1"] = mm[-11:]
+    x["notes_penalite"] = [f"* J{d['j']} {'à domicile' if d['lieu'] == 'DOM' else chr(224) + chr(32) + 'l' + chr(39) + 'extérieur'} contre {d['nom']} : {d['bp']}-{d['bc']} sur le terrain, "
+                           + (f"match perdu par pénalité (0-3, {d['malus']} point)" if d["malus"] else "gagné 3-0 par pénalité")
+                           + ". Les buts comptés sont ceux du terrain." for d in mm if d["penalite"]]
     x["forme"] = mm[-5:]
-    x["top4"] = _bilan([d for d in M if rang[d["adv"]] <= 4])
-    x["top6"] = _bilan([d for d in M if rang[d["adv"]] <= 6])
+    x["top4"] = _bilan([d for d in MO if rang[d["adv"]] <= 4])
+    x["top6"] = _bilan([d for d in MO if rang[d["adv"]] <= 6])
     x["liste_top4"] = ", ".join(NOMS[r[0]] for r in s.classement()[:4])
     for k in ("DOM", "EXT"):
-        b = _bilan([d for d in M if d["lieu"] == k])
+        b = _bilan([d for d in MO if d["lieu"] == k])
+        b["pts"] += malus([d for d in MO if d["lieu"] == k])
         b["rg"] = rg(s.rangs(lieu=k)[club])
         b["matchs"] = [d for d in mm if d["lieu"] == k]
         b["actif"] = bool(pour) and k != lieu            # le club joue à l'extérieur si le demandeur reçoit
@@ -364,7 +372,7 @@ def calculer(s, club, pour=None, journee=None, lieu="DOM", youtube=None):
     ref = rang[pour or club]
     nv = []
     for lib_, a, z in (("Top 4", 1, 4), ("5e et 6e", 5, 6), ("7e au 12e", 7, 12)):
-        b = _bilan([d for d in M if a <= rang[d["adv"]] <= z])
+        b = _bilan([d for d in MO if a <= rang[d["adv"]] <= z])
         ici = a <= ref <= z
         nv.append(dict(b, lib=lib_, ici=ici, a=a, z=z, badge=f"{NOMS[pour or club].upper()} {rg(ref)}" if ici else None,
                        coul=VERT if b["pv"] >= 50 else (ROUGE if b["V"] == 0 else ENCRE)))
@@ -428,7 +436,7 @@ def calculer(s, club, pour=None, journee=None, lieu="DOM", youtube=None):
     js = s.joueurs[club]
     fiche = lambda i: s.ids[(club, i)]
     cpt = s.compos[club]
-    POS = [("GB", 70, 46, "Gardien"), ("Fixo", 220, 46, "Meneur"), ("Ailier G", 400, 0, "Ailier G"), ("Ailier D", 400, 94, "Ailier D"), ("Pivot", 590, 46, "Pivot")]
+    POS = [("GB", 70, 46, "Gardien"), ("Meneur", 220, 46, "Meneur"), ("Ailier G", 400, 0, "Ailier G"), ("Ailier D", 400, 94, "Ailier D"), ("Pivot", 590, 46, "Pivot")]
     x["compo"] = [dict(x=px, y=py, poste=lib_, j=fiche(cpt[k])) for k, px, py, lib_ in POS if cpt.get(k) and (club, cpt[k]) in s.ids]
     if len(x["compo"]) < 5:
         x["alertes"].append(f"compo type {N.de} incomplète dans les fiches ({len(x['compo'])} postes sur 5)")
