@@ -331,7 +331,7 @@
     </div>
   </div>
   <div class="byline">fait par Victor GEOFFROY</div>
-  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> · Un match de futsal raconté par la donnée</span><span class="pg">{{ num_cov }}</span></div>
+  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> &nbsp;Un match de futsal raconté par la donnée</span><span class="pg">{{ num_cov }}</span></div>
 </div>
 {% endif %}
 
@@ -350,7 +350,7 @@
     {% endfor %}
     {% endfor %}
   </table>
-  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> · Toutes les stats collectives</span><span class="pg">{{ num_col }}</span></div>
+  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> &nbsp;Toutes les stats collectives</span><span class="pg">{{ num_col }}</span></div>
 </div>
 {% endif %}
 
@@ -373,7 +373,7 @@
       {% endfor %}
     </tbody>
   </table>
-  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> · {{ pl(joueurs_a|length, 'joueur de champ', 'joueurs de champ') }} + {{ pl(gardiens_a|length, 'gardien', 'gardiens') }}{% if not story %} (voir page gardiens){% endif %}</span><span class="pg">{{ num_a }}</span></div>
+  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> &nbsp;{{ pl(joueurs_a|length, 'joueur de champ', 'joueurs de champ') }} + {{ pl(gardiens_a|length, 'gardien', 'gardiens') }}{% if not story %} (voir page gardiens){% endif %}</span><span class="pg">{{ num_a }}</span></div>
 </div>
 
 {% endif %}
@@ -396,7 +396,7 @@
       {% endfor %}
     </tbody>
   </table>
-  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> · {{ pl(joueurs_b|length, 'joueur de champ', 'joueurs de champ') }} + {{ pl(gardiens_b|length, 'gardien', 'gardiens') }}{% if not story %} (voir page gardiens){% endif %}</span><span class="pg">{{ num_b }}</span></div>
+  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> &nbsp;{{ pl(joueurs_b|length, 'joueur de champ', 'joueurs de champ') }} + {{ pl(gardiens_b|length, 'gardien', 'gardiens') }}{% if not story %} (voir page gardiens){% endif %}</span><span class="pg">{{ num_b }}</span></div>
 </div>
 {% endif %}
 <!-- PAGE 5 : GARDIENS -->
@@ -415,7 +415,7 @@
           <div>Arrêts <b>{{ gk.arrets }}</b></div><div>Tirs subis <b>{{ gk.tirs_cadres_subis }}</b></div>
           <div>Buts subis <b>{{ gk.buts_subis }}</b></div><div>% Arrêts <b>{{ gk.pct_arrets }}%</b></div>
         </div>
-        <div class="relances"><span class="lab">Relances à la main</span>{% if gk.relance_total %}<b>{{ gk.relance_ok }}/{{ gk.relance_total }}</b> réussie{{ "s" if gk.relance_total > 1 }} ({{ gk.pct_relances }} %)<br>{{ pl(gk.relance_facile, 'facile', 'faciles') }}{% if gk.relance_diff_total %} · {{ gk.relance_diff_ok }}/{{ gk.relance_diff_total }} difficile{{ "s" if gk.relance_diff_total > 1 }}{% endif %}{% else %}aucune relance{% endif %}</div>
+        <div class="relances"><span class="lab">Relances à la main</span>{% if gk.relance_total %}<b>{{ gk.relance_ok }}/{{ gk.relance_total }}</b> réussie{{ "s" if gk.relance_total > 1 }} ({{ gk.pct_relances }} %)<br>{{ pl(gk.relance_facile, 'facile', 'faciles') }}{% if gk.relance_diff_total %}, {{ gk.relance_diff_ok }}/{{ gk.relance_diff_total }} difficile{{ "s" if gk.relance_diff_total > 1 }}{% endif %}{% else %}aucune relance{% endif %}</div>
         <div class="hc-grid">
           <div class="hc-lab">Hors cage</div>
           <div>Tirs cadrés <b>{{ gk.tirs_cadres }}/{{ gk.tirs }}</b></div><div>Duels <b>{{ gk.duel_gagne }}/{{ gk.duel_total }}</b></div>
@@ -437,7 +437,7 @@
           <div>Arrêts <b>{{ gk.arrets }}</b></div><div>Tirs subis <b>{{ gk.tirs_cadres_subis }}</b></div>
           <div>Buts subis <b>{{ gk.buts_subis }}</b></div><div>% Arrêts <b>{{ gk.pct_arrets }}%</b></div>
         </div>
-        <div class="relances"><span class="lab">Relances à la main</span>{% if gk.relance_total %}<b>{{ gk.relance_ok }}/{{ gk.relance_total }}</b> réussie{{ "s" if gk.relance_total > 1 }} ({{ gk.pct_relances }} %)<br>{{ pl(gk.relance_facile, 'facile', 'faciles') }}{% if gk.relance_diff_total %} · {{ gk.relance_diff_ok }}/{{ gk.relance_diff_total }} difficile{{ "s" if gk.relance_diff_total > 1 }}{% endif %}{% else %}aucune relance{% endif %}</div>
+        <div class="relances"><span class="lab">Relances à la main</span>{% if gk.relance_total %}<b>{{ gk.relance_ok }}/{{ gk.relance_total }}</b> réussie{{ "s" if gk.relance_total > 1 }} ({{ gk.pct_relances }} %)<br>{{ pl(gk.relance_facile, 'facile', 'faciles') }}{% if gk.relance_diff_total %}, {{ gk.relance_diff_ok }}/{{ gk.relance_diff_total }} difficile{{ "s" if gk.relance_diff_total > 1 }}{% endif %}{% else %}aucune relance{% endif %}</div>
         <div class="hc-grid">
           <div class="hc-lab">Hors cage</div>
           <div>Tirs cadrés <b>{{ gk.tirs_cadres }}/{{ gk.tirs }}</b></div><div>Duels <b>{{ gk.duel_gagne }}/{{ gk.duel_total }}</b></div>
@@ -457,7 +457,7 @@
           <div>Arrêts <b>{{ gk.arrets }}</b></div><div>Tirs subis <b>{{ gk.tirs_cadres_subis }}</b></div>
           <div>Buts subis <b>{{ gk.buts_subis }}</b></div><div>% Arrêts <b>{{ gk.pct_arrets }}%</b></div>
         </div>
-        <div class="relances"><span class="lab">Relances à la main</span>{% if gk.relance_total %}<b>{{ gk.relance_ok }}/{{ gk.relance_total }}</b> réussie{{ "s" if gk.relance_total > 1 }} ({{ gk.pct_relances }} %)<br>{{ pl(gk.relance_facile, 'facile', 'faciles') }}{% if gk.relance_diff_total %} · {{ gk.relance_diff_ok }}/{{ gk.relance_diff_total }} difficile{{ "s" if gk.relance_diff_total > 1 }}{% endif %}{% else %}aucune relance{% endif %}</div>
+        <div class="relances"><span class="lab">Relances à la main</span>{% if gk.relance_total %}<b>{{ gk.relance_ok }}/{{ gk.relance_total }}</b> réussie{{ "s" if gk.relance_total > 1 }} ({{ gk.pct_relances }} %)<br>{{ pl(gk.relance_facile, 'facile', 'faciles') }}{% if gk.relance_diff_total %}, {{ gk.relance_diff_ok }}/{{ gk.relance_diff_total }} difficile{{ "s" if gk.relance_diff_total > 1 }}{% endif %}{% else %}aucune relance{% endif %}</div>
         <div class="hc-grid">
           <div class="hc-lab">Hors cage</div>
           <div>Tirs cadrés <b>{{ gk.tirs_cadres }}/{{ gk.tirs }}</b></div><div>Duels <b>{{ gk.duel_gagne }}/{{ gk.duel_total }}</b></div>
@@ -470,7 +470,7 @@
     </div>
   </div>
   {% endif %}
-  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> · Les gardiens</span><span class="pg">{{ num_gk }}</span></div>
+  <div class="footer"><span class="cap"><b class="insta">@victorfutsalpro</b> &nbsp;Les gardiens</span><span class="pg">{{ num_gk }}</span></div>
 </div>
 {% endif %}
 

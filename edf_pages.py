@@ -104,7 +104,7 @@ def page_match(F):
     elif onglet == "temps-de-jeu":
         haut, groupes, note = edf.temps_jeu(d, F["mobile"])
         eqtj = edf.nom_pays(edf.code(d["temps_jeu"]["equipe"]))
-        o.add(_sec(F, ui.kicker(f"Temps de jeu · {eqtj}") + haut, pad="16px 16px 0"))
+        o.add(_sec(F, ui.kicker(f"Temps de jeu - {eqtj}") + haut, pad="16px 16px 0"))
         for titre, lignes in groupes:
             o.add(_sec(F, f'<div style="font-family: {COND}; font-weight: 700; font-size: 12px; letter-spacing: 0.08em; color: {MUTED}; '
                           f'text-transform: uppercase; padding-bottom: 6px; border-bottom: 2px solid {INK}">{e(titre)}</div>', pad="20px 16px 0"))
@@ -228,13 +228,13 @@ def section_joueur(F, o, id_joueur):
     if not lignes:
         return
     pad = "0" if not F["mobile"] else "0 16px"
-    o.add(ui.section(ui.kicker(f"Équipe de France · {len(lignes)} match{'s' if len(lignes) > 1 else ''} analysé{'s' if len(lignes) > 1 else ''}")
+    o.add(ui.section(ui.kicker(f"Équipe de France - {len(lignes)} match{'s' if len(lignes) > 1 else ''} analysé{'s' if len(lignes) > 1 else ''}")
                      + f'<div style="font-size: 13px; color: {MUTED}; margin-top: 8px">Stats tirées des rapports d’analyse des Bleus. '
                      f'Jamais ajoutées aux totaux de D1.</div>', pad="22px 0 0" if not F["mobile"] else "22px 16px 0"))
     for m, jr in lignes:
         adv = m["exterieur"] if m["domicile"] == edf.FRANCE else m["domicile"]
         pour, contre = (m["sd"], m["se"]) if m["domicile"] == edf.FRANCE else (m["se"], m["sd"])
         score = f"{pour}-{contre}"      # score de la France d'abord
-        tete = " · ".join(x for x in ["ÉQUIPE DE FRANCE", m["phase"]] if x)
+        tete = ", ".join(x for x in ["ÉQUIPE DE FRANCE", m["phase"]] if x)
         o.lien(f'<div style="padding: {pad}">' + analyse.carte_joueur_match(None, None, edf.nom_pays(adv), score, jr, entete=tete) + "</div>",
                "edfmatch", id=m["id"], onglet="analyse")

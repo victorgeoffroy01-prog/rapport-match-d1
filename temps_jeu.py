@@ -167,7 +167,7 @@ def page(pdf, num, tj, couleur):
         fig.text(x + cote + 0.008, yl, lab, fontproperties=C.POPS, fontsize=8 * k_, color=C.ENCRE, va="center")
     fig.text(0.07, C.yb(0.85) if S else 0.083,
              "Entrées : nombre de fois où le joueur est entré sur le terrain\nMoy. : durée moyenne d'une entrée"
-             if S else "Entrées : nombre de fois où le joueur est entré sur le terrain · "
+             if S else "Entrées : nombre de fois où le joueur est entré sur le terrain. "
              "Moy. : durée moyenne d'une entrée", fontproperties=C.POP, fontsize=6.5 * k_, color=C.GRIS,
              linespacing=1.4)
     pdf.savefig(fig, facecolor=C.CREME)

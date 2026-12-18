@@ -224,7 +224,7 @@ def lien_d1(nom, base):
 
 # ------------------------------------------------------------------ calendrier
 def ligne_match(m, analyse_ok, compact=False):
-    """Une ligne de calendrier : date · phase, les deux sélections, le score."""
+    """Une ligne de calendrier : date, phase, les deux sélections, le score."""
     joue = m["sd"] is not None
     w = lambda c: (m["sd"] > m["se"]) if c == m["domicile"] else (m["se"] > m["sd"])
     def eqp(c, s):
@@ -232,7 +232,7 @@ def ligne_match(m, analyse_ok, compact=False):
         return (f'<div style="display: flex; align-items: center; gap: 10px">{logo(c, 26 if compact else 30)}'
                 f'<span style="flex: 1; font-weight: {700 if gras else 500}; font-size: {15 if compact else 16}px">{e(nom_pays(c))}</span>'
                 f'<span style="font-family: {SERIF}; font-size: {22 if compact else 26}px; color: {INK if gras or not joue else MUTED}">{"" if s is None else s}</span></div>')
-    meta = " · ".join(x for x in [m["date"], m["phase"], m["lieu"]] if x) or m["competition"]
+    meta = ", ".join(x for x in [m["date"], m["phase"], m["lieu"]] if x) or m["competition"]
     badge = ui.BADGE_ANALYSE if analyse_ok else ""
     etat = "" if joue else f'<span style="font-family: {COND}; font-size: 11px; letter-spacing: 0.1em; color: {RED}">À VENIR</span>'
     return (f'<div style="display: flex; flex-direction: column; gap: 8px; background: {PAPER}; border: 1.5px solid {INK}; border-radius: 10px; '
@@ -268,11 +268,11 @@ def hero(m, d, mobile=False) -> str:
     taille = 52 if mobile else 72
     eqp = lambda c: (f'<div style="display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0">{logo(c, 48 if mobile else 64, False)}'
                      f'<span style="font-family: {SERIF}; font-size: {20 if mobile else 30}px; text-align: center">{e(nom_pays(c))}</span></div>')
-    meta = " · ".join(x for x in [m["competition"], m["phase"], m["date"], m["lieu"]] if x)
+    meta = ", ".join(x for x in [m["competition"], m["phase"], m["date"], m["lieu"]] if x)
     score = "" if m["sd"] is None else f'{m["sd"]}<span style="color: #8C8273">-</span>{m["se"]}'
     return (f'<section style="background: {INK}; color: #fff; border-radius: {0 if mobile else 14}px; padding: {"18px 16px" if mobile else "26px 32px"}">'
             f'<div style="text-align: center; font-family: {COND}; font-weight: 700; font-size: 11px; letter-spacing: 0.14em; color: #F2B8C0; text-transform: uppercase">'
-            f'Équipe de France{" · " + e(meta) if meta else ""}</div>'
+            f'Équipe de France{", " + e(meta) if meta else ""}</div>'
             f'<div style="display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: {12 if mobile else 28}px; margin-top: 14px">'
             f'{eqp(m["domicile"])}<div style="font-family: {SERIF}; font-size: {taille}px; line-height: 1; text-align: center">{score}</div>{eqp(m["exterieur"])}</div>'
             f'<div style="display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; margin-top: 14px">'
@@ -461,7 +461,7 @@ def momentum_svg(d, mobile=False) -> str:
 
 def momentum_note(d) -> str:
     poids = d["momentum"].get("poids") or []
-    p = " · ".join(f"{e(lab)} {str(v).replace('.', ',')}" for lab, v in poids)
+    p = " ; ".join(f"{e(lab)} {str(v).replace('.', ',')}" for lab, v in poids)
     return (f'<div style="font-size: 12px; color: {MUTED}; line-height: 1.6; margin-top: 10px">Pression offensive par tranche de 2 minutes : '
             f'la barre part du côté de l’équipe qui domine la tranche. Ballon : but. Points par action : {p}.</div>')
 
@@ -488,7 +488,7 @@ def terrain_buts(d) -> str:
     def liste(pres):
         champ = [analyse.nom_rapport(p) for p in pres if p not in gk]
         g = [analyse.nom_rapport(p) for p in pres if p in gk]
-        return " · ".join(champ) + (f" · GB {g[0]}" if g else "")
+        return ", ".join(champ) + (f", GB {g[0]}" if g else "")
 
     h = ""
     for b in t["buts"]:
@@ -504,7 +504,7 @@ def terrain_buts(d) -> str:
             lignes.append(f'<div style="font-size: 13px; color: {MUTED}; margin-top: 3px">joueurs non cochés</div>')
         h += (f'<div style="display: grid; grid-template-columns: 44px minmax(0,1fr); gap: 10px; padding: 10px 0; border-bottom: 1px solid {LINE}">'
               f'<span style="font-family: {SERIF}; font-size: 22px; color: {COUL[k]}">{_minute_officielle(d, b)}</span>'
-              f'<div><div style="font-weight: 700">{e(analyse.nom_rapport(b.get("buteur") or "?"))} <span style="font-weight: 500; color: {MUTED}">· {e(nom_pays(b["equipe"]))}</span></div>'
+              f'<div><div style="font-weight: 700">{e(analyse.nom_rapport(b.get("buteur") or "?"))} <span style="font-weight: 500; color: {MUTED}">({e(nom_pays(b["equipe"]))})</span></div>'
               + "".join(lignes) + '</div></div>')
     return h
 
@@ -551,7 +551,7 @@ def couloirs(d) -> str:
         entrees = v["total"] - sans["n"]
         fav = max(["Gauche", "Axe", "Droite"], key=lambda c: lg.get(c, {}).get("n", 0))
         h += (f'<div style="margin-top: 18px"><div style="font-family: {SERIF}; font-size: 24px; color: {COUL[k]}">{e(nom_pays(eqp))}</div>'
-              f'<div style="font-size: 13px; color: {MUTED}; margin-top: 4px">{v["total"]} possessions parties de sa moitié · '
+              f'<div style="font-size: 13px; color: {MUTED}; margin-top: 4px">{v["total"]} possessions parties de sa moitié, '
               f'{max(v["possessions"] - v["total"], 0)} autres démarrent déjà dans le camp adverse.</div>'
               + ui.tiles(ui.tile(f"{entrees}/{v['total']}", "entrées camp adverse", "dark" if k == 0 else "red"), ui.tile(fav, "couloir favori"), mt=12)
               + '<div style="display: flex; flex-direction: column; gap: 10px; margin-top: 14px">')
@@ -562,8 +562,8 @@ def couloirs(d) -> str:
             h += (f'<div style="display: grid; grid-template-columns: 104px minmax(0,1fr); align-items: center; gap: 4px 10px">'
                   f'<span style="font-weight: 700; font-size: 15px; white-space: nowrap; grid-row: span 2">{e(c)}</span>'
                   f'<div style="height: 16px; background: {SOFT}; border-radius: 3px"><div style="height: 100%; width: {pct}%; background: {fond}; border-radius: 3px"></div></div>'
-                  f'<span style="font-family: {COND}; font-size: 13px; color: {MUTED}"><b style="color: {INK}">{x["n"]}</b> · {pct} % · '
-                  f'{x["tir"]} tir{"s" if x["tir"] > 1 else ""} · {x["but"]} but{"s" if x["but"] > 1 else ""}</span></div>')
+                  f'<span style="font-family: {COND}; font-size: 13px; color: {MUTED}"><b style="color: {INK}">{x["n"]}</b>, {pct} %, '
+                  f'{x["tir"]} tir{"s" if x["tir"] > 1 else ""}, {x["but"]} but{"s" if x["but"] > 1 else ""}</span></div>')
         h += "</div></div>"
     return h + (f'<div style="font-size: 12px; color: {MUTED}; margin-top: 14px; line-height: 1.6">Couloir où le ballon franchit la ligne médiane, une fois par possession, '
                 f'vu dans le sens d’attaque de l’équipe. Tir / but : la possession se termine par un tir ou un but.</div>')
@@ -589,7 +589,7 @@ def temps_jeu(d, mobile=False) -> tuple:
 
     def ligne(j):
         part = f"{round(100 * j['total'] / t_champ)} % du temps de champ" if not j["gardien"] else "gardien"
-        moy = f"{j['entrees']} entrée{'s' if j['entrees'] > 1 else ''}" + (f" · {mmss(j['total'] / j['entrees'])} en moyenne" if j["entrees"] else "")
+        moy = f"{j['entrees']} entrée{'s' if j['entrees'] > 1 else ''}" + (f", {mmss(j['total'] / j['entrees'])} en moyenne" if j["entrees"] else "")
         demi = lambda v, op: (f'<div style="flex: 1; height: 10px; background: {SOFT}; border-radius: 2px; overflow: hidden">'
                               f'<div style="width: {min(100, 100 * v / 1200):.1f}%; height: 100%; background: {c}; opacity: {op}"></div></div>')
         barre = (f'<div style="display: flex; gap: 3px; margin-top: 7px">{demi(j["mt1"], 1)}{demi(j["mt2"], 0.55)}</div>'
@@ -602,7 +602,7 @@ def temps_jeu(d, mobile=False) -> tuple:
                      f'<span style="font-family: {COND}; font-weight: 700; color: {c}">{num}</span>'
                      f'<span style="font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{nom}</span>'
                      f'<span style="font-family: {SERIF}; font-size: 22px; color: {c}">{mmss(j["total"])}</span></div>'
-                     f'<div style="padding-left: 34px">{barre}<div style="font-size: 12px; color: {MUTED}; margin-top: 2px">{e(moy)} · {e(part)}</div></div>')
+                     f'<div style="padding-left: 34px">{barre}<div style="font-size: 12px; color: {MUTED}; margin-top: 2px">{e(moy)}, {e(part)}</div></div>')
         else:
             corps = (f'<div style="display: grid; grid-template-columns: 30px minmax(150px, 1fr) 80px minmax(0, 2.4fr) 210px; gap: 14px; align-items: center">'
                      f'<span style="font-family: {COND}; font-weight: 700; color: {c}">{num}</span>'

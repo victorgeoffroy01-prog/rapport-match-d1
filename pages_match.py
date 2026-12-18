@@ -296,7 +296,7 @@ def _presents_txt(b, data, equipes):
     prefixe = f"{eq_pres} : " if eq_pres != b["equipe"] else ""   # but encaissé : nos joueurs présents
     if not pres:
         return "joueurs non cochés"
-    return prefixe + "  ".join(champ) + (f"  ·  GB {gk[0]}" if gk else "")
+    return prefixe + "  ".join(champ) + (f", GB {gk[0]}" if gk else "")
 
 
 def page_terrain_story(pdf, num, data, equipes):
@@ -315,7 +315,7 @@ def page_terrain_story(pdf, num, data, equipes):
         mn = _min_txt(b["minute"], b["equipe"])
         xt = 0.2 if mn else 0.07          # sans chrono : pas de minute, le texte part du bord
         fig.text(0.07, C.yt(t + 0.08), mn, fontproperties=C.PLAY, fontsize=27, color=c, va="center")
-        fig.text(xt, C.yt(t - 0.06), (b["buteur"] or "?") + f"  ·  {b['equipe']}", fontproperties=C.POPB,
+        fig.text(xt, C.yt(t - 0.06), (b["buteur"] or "?") + f"  ({b['equipe']})", fontproperties=C.POPB,
                  fontsize=13.5, color=c if not mn else C.ENCRE, va="center")
         fig.text(xt, C.yt(t + 0.2), _presents_txt(b, data, equipes), fontproperties=C.POPS, fontsize=10.5,
                  color="#3A3936", va="center")
@@ -344,8 +344,8 @@ def page_terrain_story(pdf, num, data, equipes):
         fig.text(0.93, y, (f"{'+' if pm > 0 else ''}{pm}") if s_["contre_connu"] else "–", fontproperties=C.PLAY,
                  fontsize=17, color=c, ha="right", va="center")
         t += pas_j
-    fig.text(0.07, C.yb(0.85), "Pour : buts de l'équipe avec le joueur sur le terrain · Contre : buts encaissés\n"
-             "avec lui sur le terrain · GB : gardien", fontproperties=C.POP, fontsize=9, color=C.GRIS,
+    fig.text(0.07, C.yb(0.85), "Pour : buts de l'équipe avec le joueur sur le terrain. Contre : buts encaissés\n"
+             "avec lui sur le terrain. GB : gardien", fontproperties=C.POP, fontsize=9, color=C.GRIS,
              linespacing=1.4)
     pdf.savefig(fig, facecolor=C.CREME)
     plt.close(fig)
@@ -363,7 +363,7 @@ def page_terrain(pdf, num, data, equipes):
     for b in data["buts"]:
         c = col[b["equipe"]]
         fig.text(0.07, y, _min_txt(b["minute"], b["equipe"]), fontproperties=C.PLAY, fontsize=20, color=c, va="center")
-        fig.text(0.155, y + 0.019, (b["buteur"] or "?") + f"  ·  {b['equipe']}", fontproperties=C.POPB,
+        fig.text(0.155, y + 0.019, (b["buteur"] or "?") + f"  ({b['equipe']})", fontproperties=C.POPB,
                  fontsize=10, color=C.ENCRE, va="center")
         eq_pres = b["equipe"] if b["presents"][b["equipe"]] else \
             next((e for e in equipes if b["presents"][e]), b["equipe"])
@@ -372,7 +372,7 @@ def page_terrain(pdf, num, data, equipes):
         gk = [p for p in pres if p in data["gardiens"]]
         prefixe = f"{eq_pres} : " if eq_pres != b["equipe"] else ""   # but encaissé : nos joueurs présents
         l1 = prefixe + "  ".join(champ[:2]) if pres else "joueurs non cochés"
-        l2 = "  ".join(champ[2:]) + (f"  ·  GB {gk[0]}" if gk else "")
+        l2 = "  ".join(champ[2:]) + (f", GB {gk[0]}" if gk else "")
         fig.text(0.155, y - 0.004, l1, fontproperties=C.POPS, fontsize=8.5, color="#3A3936", va="center")
         fig.text(0.155, y - 0.026, l2, fontproperties=C.POPS, fontsize=8.5, color="#3A3936", va="center")
         y -= pas
@@ -398,8 +398,8 @@ def page_terrain(pdf, num, data, equipes):
         fig.text(0.93, y, f"{sg}{pm}" if s["contre_connu"] else "–", fontproperties=C.PLAY, fontsize=13,
                  color=c, ha="right", va="center")
         y -= pas
-    fig.text(0.07, 0.09, "Pour : buts de l'équipe avec le joueur sur le terrain · Contre : buts encaissés "
-             "avec lui sur le terrain · GB : gardien", fontproperties=C.POP, fontsize=6, color=C.GRIS)
+    fig.text(0.07, 0.09, "Pour : buts de l'équipe avec le joueur sur le terrain. Contre : buts encaissés "
+             "avec lui sur le terrain. GB : gardien", fontproperties=C.POP, fontsize=6, color=C.GRIS)
     pdf.savefig(fig, facecolor=C.CREME)
     plt.close(fig)
 
@@ -438,7 +438,7 @@ def page_entrees(pdf, num, data, equipes):
                                     alpha=0.35 + 0.65 * v["n"] / entres, zorder=5))
             ax.text(27.3, ycen + 1.1, c, fontproperties=C.PLAY, fontsize=15, color=col, va="center", zorder=6,
                     bbox=dict(fc=C.CREME, ec="none", pad=1.5, alpha=0.9))
-            ax.text(27.3, ycen - 1.4, f"{v['n']}  ·  {round(100 * v['n'] / d['total'])} %",
+            ax.text(27.3, ycen - 1.4, f"{v['n']} ({round(100 * v['n'] / d['total'])} %)",
                     fontproperties=C.POPS, fontsize=11, color=C.ENCRE, va="center", zorder=6,
                     bbox=dict(fc=C.CREME, ec="none", pad=1.5, alpha=0.9))
         s_ = d["lignes"].get("Sans entrée", dict(n=0, tir=0, but=0))

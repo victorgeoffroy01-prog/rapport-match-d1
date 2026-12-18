@@ -270,8 +270,8 @@ def legende_insta(ctx, buteurs_a, buteurs_b, nb_pages, pdf_path=None):
     edf = "FRANCE" in (a.upper(), b.upper())
     tag = lambda e: COMPTES_INSTA.get(e.upper(), e.upper())
     nom = lambda e: "LA FRANCE" if e.upper() == "FRANCE" else e.upper()
-    journee = str(ctx.get("journee", "")).replace(" - ", " · ").strip()
-    tete = f"{journee} · {ctx.get('competition', '')}".strip(" ·") if edf else f"{journee} · D1 Futsal".strip(" ·")
+    journee = str(ctx.get("journee", "")).strip()
+    tete = f"{journee} - {ctx.get('competition', '')}".strip(" -") if edf else f"{journee} - D1 Futsal".strip(" -")
     # accroche : tirs du vainqueur face au gardien adverse, puis le résultat
     ta, tb = _stat(ctx, "TIRS TOTAUX", "a") or 0, _stat(ctx, "TIRS TOTAUX", "b") or 0
     gk = lambda c: max(ctx.get("gardiens_" + c) or [{}], key=lambda g: g.get("arrets", 0))
