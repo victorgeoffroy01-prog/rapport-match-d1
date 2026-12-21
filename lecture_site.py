@@ -177,6 +177,8 @@ def _carte_gardien(nom, carte):
             cle = "tirs_subis" if quoi == "TIRS" else ("buts_subis" if quoi == "BUTS" else None)
             if cle:
                 g[cle] = _entier(_a_droite(carte, x, y, ent) or "")
+        elif s.startswith("PLAY"):   # « Encaissé en power play 1 » : gardien sorti, but et tir cadré pas pour lui
+            g["buts_pp"] = _entier(_a_droite(carte, x, y, ent, 600) or "")
         elif s == "BUT":
             g["hc_buts"] = _entier(_a_droite(carte, x, y, ent) or "")
         elif s == "TIRS" and not _voisin(carte, m, "SUBIS"):
@@ -364,12 +366,15 @@ def controler(r: dict, buts_fichier: tuple[int, int], csc: tuple[int, int] | Non
         for j in r["joueurs"][k]:
             if (j.get("buts") or 0) > (j.get("cadres") or 0):
                 bloquant.append(f"{eq} / {j['nom']} : {j['buts']} but(s) pour {j['cadres']} tir(s) cadré(s)")
+        # but encaissé en power play : le gardien était sorti, il s'ajoute à ses tirs et buts subis pour faire le total
+        pp = sum(g.get("buts_pp") or 0 for g in r["gardiens"][1 - k])
+        txt_pp = f" + {pp} en power play" if pp else ""
         adverse = sum(g.get("tirs_subis") or 0 for g in r["gardiens"][1 - k])
-        if r["gardiens"][1 - k] and adverse != c["cadres"][k]:
-            bloquant.append(f"{eq} : {c['cadres'][k]} tirs cadrés, mais {adverse} tirs subis par les gardiens adverses")
+        if r["gardiens"][1 - k] and adverse + pp != c["cadres"][k]:
+            bloquant.append(f"{eq} : {c['cadres'][k]} tirs cadrés, mais {adverse} tirs subis par les gardiens adverses{txt_pp}")
         bs = sum(g.get("buts_subis") or 0 for g in r["gardiens"][1 - k])
-        if r["gardiens"][1 - k] and bs != c["buts"][k]:
-            bloquant.append(f"{eq} : {c['buts'][k]} buts, mais {bs} buts subis par les gardiens adverses")
+        if r["gardiens"][1 - k] and bs + pp != c["buts"][k]:
+            bloquant.append(f"{eq} : {c['buts'][k]} buts, mais {bs} buts subis par les gardiens adverses{txt_pp}")
         for g in r["gardiens"][k]:
             if None not in (g.get("arrets"), g.get("tirs_subis"), g.get("buts_subis")) and g["arrets"] + g["buts_subis"] != g["tirs_subis"]:
                 bloquant.append(f"{g['nom']} : arrêts + buts subis ≠ tirs subis")

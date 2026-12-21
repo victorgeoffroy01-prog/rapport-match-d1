@@ -15,7 +15,7 @@ import openpyxl
 ICI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ICI)
 os.chdir(ICI)
-import controles_club, garde_fous, rapport_club, render_report, tdj as T  # noqa: E402
+import controles_club, garde_fous, lecture_site, rapport_club, render_report, tdj as T  # noqa: E402
 
 ART = [(1, "MARTINS", 1), (4, "PUCH", 0), (8, "DOUCOURE", 0), (10, "DHEE", 0), (11, "BULBUL", 0), (13, "MARIE SAINTE", 0),
        (17, "KOITA", 0), (21, "IDAASSI", 0), (24, "HAMMAD", 0)]
@@ -175,6 +175,10 @@ def basic(tags, **k):
         fichiers(tags, d, **k)
         _, al, ic = render_report.render(f"{d}/raw.xlsx", f"{d}/compo.xlsx", {"saison": "S", "journee": ""}, f"{d}/r.pdf",
                                          goals_db_path=f"{d}/buts.xlsx", xml_path=f"{d}/m.xml")
+        global LU
+        LU = lecture_site.lire(f"{d}/r.pdf")            # ce que le site D1 lit dans le PDF
+        if os.environ.get("GARDER"):
+            import shutil; shutil.copy(f"{d}/r.pdf", os.environ["GARDER"])
         return list(al) + ic["verif_erreurs"]
 
 
@@ -241,6 +245,24 @@ def principal():
     verdict("gardien : 1 but marqué et 3 encaissés sur le terrain", (f["pour"], f["contre"]) == (1, 3), [str(f)])
     deux = match(True)
     verdict("match juste, deux équipes : aucune erreur Basic", not (o := basic(deux)), o)
+
+    def gk_site():
+        g_ = LU["gardiens"][LU["equipes"].index("ARTISTES")][0]
+        return (g_["arrets"], g_["tirs_subis"], g_["buts_subis"], g_["pct_arrets"], g_.get("buts_pp"))
+    attendu_ = (g["arrets"], g["subis"], g["buts"], g["pct"], 1)
+    verdict("power play : Basic = rapport club", gk_site() == attendu_, [str(gk_site()), str(attendu_)])
+    verdict("power play : le site D1 accepte le rapport", not lecture_site.controler(LU, (4, 2))[0], lecture_site.controler(LU, (4, 2))[0])
+    t = copy.deepcopy(deux); k_ = max(i for i, x in enumerate(t) if x[0] == "But LAVAL"); t[k_][3].remove("1. MARTINS")
+    o = basic(t)
+    verdict("power play, gardien non coché sur le but : mêmes chiffres, aucune erreur", not o and gk_site() == attendu_, o + [str(gk_site())])
+    t = copy.deepcopy(juste); t[max(i for i, x in enumerate(t) if x[0] == "But LAVAL")][3].remove("1. MARTINS")
+    o, c = lancer(t); o = [x for x in o if x.startswith(garde_fous.COR)]; h = c["gardiens"][0]
+    verdict("idem dans le rapport club", not o and (h["subis"], h["buts"], h["buts_pp"]) == (g["subis"], g["buts"], 1), o + [str(h)])
+    t = copy.deepcopy(deux)
+    for x in t:
+        x[3] = ["Gardien Volant" if y == "Power Play" else y for y in x[3]]
+    o = basic(t)
+    verdict("gardien volant : le but reste au gardien", gk_site()[2] == 4 and not gk_site()[4], o + [str(gk_site())])
 
     B = [list(b) for b in BUTS]
     score = copy.deepcopy(B); score[1][0] = 7                       # but de la 10' saisi à la 7'

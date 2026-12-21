@@ -106,8 +106,8 @@ def verifier(pdf_path, ctx, nb_pages_attendu, buts_chrono=None):
         for nom in set(gk_calc) & set(gk_lus):
             g, lu = gk_calc[nom], gk_lus[nom]
             for cl, cc in (("arrets", "arrets"), ("tirs_subis", "tirs_cadres_subis"), ("buts_subis", "buts_subis"),
-                           ("pct_arrets", "pct_arrets")):
-                if lu.get(cl) != int(g[cc]):
+                           ("pct_arrets", "pct_arrets"), ("buts_pp", "buts_pp")):
+                if (lu.get(cl) or 0) != int(g.get(cc) or 0):
                     erreurs.append(f"gardien {nom} : {cl} lu {lu.get(cl)}, calculé {g[cc]}")
 
     # 4. règles de cohérence du site (bloquantes chez lui)

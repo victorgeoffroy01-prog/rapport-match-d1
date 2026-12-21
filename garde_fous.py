@@ -187,6 +187,12 @@ def hors_terrain(m, eq, tdj, marge=3):
     return out
 
 
+def gardien_sorti(buts, eq):
+    """But pris en power play alors que la case terrain T_ du gardien est cochée : l'un des deux est faux."""
+    return [f"{VER}{eq}, but encaissé à {LZ.vid(b['t'])} (vidéo, ID {b['id']}) : power play, mais T_{b['coches_T'][0]} est coché sur le "
+            "terrain. Le but n'est pas compté au gardien : décoche-le, ou retire le descripteur Power Play" for b in buts if b["coches_T"]]
+
+
 # ------------------------------------------------------------------ bases buteurs et passes
 def _lignes_match(path, club, adv, journee, prefixe):
     wb = PM.charger_classeur(path)
@@ -611,9 +617,10 @@ def basic(ctx, raw_path, compo_path, xml_path=None, goals_path=None, seule=None)
         if (seule and cote != seule) or not m.compo.get(eq):
             continue
         L += [(f"actions sans joueur {eq}", lambda eq=eq, base=base: sans_joueur(
-                  m, eq, sum(1 for b in base or [] if b.get("joueur") == "CSC"))),
+                  m, eq, sum(1 for b in base or [] if b.get("joueur") == "CSC"), len((ctx.get("buts_pp") or {}).get(eq, [])))),
               (f"buteurs {eq}", lambda eq=eq, base=base: buteurs(m, eq, base)),
               (f"tir compté deux fois {eq}", lambda eq=eq: tir_double(m, eq))]
+        L.append((f"power play {eq}", lambda eq=eq: gardien_sorti((ctx.get("buts_pp") or {}).get(eq, []), eq)))
     if goals_path:
         L.append(("base buteurs", lambda: bases(goals_path, None, ctx["team_a"], ctx["team_b"], ctx.get("journee_resolue"))))
     return trier(_lancer(L))

@@ -11,6 +11,7 @@ import unicodedata
 import parse_match as PM
 import pages_match as P
 import localiser as LZ
+import power_play
 
 
 
@@ -217,6 +218,8 @@ def regles_site(raw_path, compo_path, equipes, xml_path=None, csc=None):
     csc = csc or {}
     ps, ts, _, _ = PM.compute(raw_path, compo_path)
     compo = PM.load_compo(compo_path)
+    # but pris en power play sans gardien coché : normal, il était sorti
+    pp = power_play.buts_encaisses(xml_path, compo, equipes)
     out = []
     for eq in equipes:
         if eq not in compo:
@@ -242,14 +245,14 @@ def regles_site(raw_path, compo_path, equipes, xml_path=None, csc=None):
                 out.append(f"À corriger : {eq} / {p['nom']} : {p['buts']} but(s) pour {p['tirs_cadres']} tir(s) cadré(s). "
                            f"Tags But : {' ; '.join(LZ.tags(xml_path, 'But', eq)) if xml_path else '-'}")
         cadres = sum(p["tirs_cadres"] for p in J) + csc.get(eq, 0)
-        subis = sum(g["tirs_cadres_subis"] for g in Gadv)
+        subis = sum(g["tirs_cadres_subis"] for g in Gadv) + power_play.non_coches(pp[adv])
         if Gadv and cadres != subis:
             ou = LZ.croises(xml_path, compo, equipes, {"tirs", "buts"}, csc) if xml_path else []
             out.append(f"À corriger : {eq} {cadres} tirs cadrés mais {subis} tirs subis par les gardiens adverses. "
                        + (" ; ".join(o.lstrip("↳ ") for o in ou if f" {eq}" in o.split("»")[0]) or
                           "Chaque tir cadré doit avoir le tireur et le gardien adverse cochés"))
         buts = sum(p["buts"] for p in J) + csc.get(eq, 0)
-        bs = sum(g["buts_subis"] for g in Gadv)
+        bs = sum(g["buts_subis"] for g in Gadv) + power_play.non_coches(pp[adv])
         if Gadv and buts != bs:
             ou = LZ.croises(xml_path, compo, equipes, {"buts"}, csc) if xml_path else []
             out.append(f"À corriger : {eq} {buts} buts joueurs mais {bs} buts subis par les gardiens adverses. "

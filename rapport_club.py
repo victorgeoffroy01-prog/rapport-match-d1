@@ -12,6 +12,7 @@ from weasyprint import HTML
 
 import parse_match as PM
 import logos
+import power_play
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 GABARIT = os.path.join(ICI, "club_v2", "base.html.j2")   # mise en page du canevas validé
@@ -56,20 +57,6 @@ def aussi_gardien(g):
     if g["fc"]:
         out.append(f"{g['fc']} faute{s(g['fc'])} commise{s(g['fc'])}")
     return ", ".join(out)
-
-
-def buts_power_play(gardiens, buts):
-    """But encaissé en power play du club : le gardien est sorti, le but et le tir cadré ne sont pas pour lui,
-    même s'il est coché sur le clip But."""
-    for b in buts:
-        if b["pour"] or b.get("gardien") != "Power play":
-            continue
-        for g in gardiens:
-            if g["nom"].upper() in (b.get("gk_coches") or []) and g["buts"]:
-                g["buts"] -= 1
-                g["subis"] -= 1
-                g["buts_pp"] += 1
-                g["pct"] = round(g["arrets"] / g["subis"] * 100) if g["subis"] else 0
 
 
 def _t(ri, cat, eq):
@@ -216,6 +203,7 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
     # temps_jeu, joueurs. Les pages retirées disparaissent, la numérotation se resserre.
     env = jinja2.Environment(loader=jinja2.FileSystemLoader(os.path.join(ICI, "club_v2")))
     ctx["profils"] = profils or {}
+    ctx["encaisses_pp"] = power_play.buts_encaisses(xml_path, PM.load_compo(compo_path), [club, adv])[club]
     x2 = contexte_v2(ctx, xml_path, tdj)
     ctx["bilan_auto"] = (x2["bilan_plus"], x2["bilan_moins"])   # proposé dans l'appli, modifiable
     if bilan_perso is not None:
@@ -489,9 +477,10 @@ def chrono_buts(ctx, xml_path=None, tdj=None):
             b["champ"] = pres
             # 2. power play du club : gardien sorti, le but ne compte pas pour lui
             coches = gk_coche(clip)
-            b["gk_coches"] = [n for n, terrain_ in coches if not terrain_]
-            pp = (b["pour"] and o == "power play") or (pres is not None and len(pres) >= 5) \
-                or any(p - 3 <= t <= q + 3 for p, q in pp_club)
+            if b["pour"]:
+                pp = o == "power play" or (pres is not None and len(pres) >= 5) or any(p - 3 <= t <= q + 3 for p, q in pp_club)
+            else:                      # but encaissé : même détection que le rapport Basic
+                pp = clip["id"] in {e_["id"] for e_ in ctx.get("encaisses_pp") or []}
             if pp:
                 b["gardien"], b["source_gk"] = "Power play", "power play"
                 if coches and any(c[1] for c in coches):
@@ -698,7 +687,7 @@ def contexte_v2(ctx, xml_path=None, tdj=None):
     x["y_note_pl"] = round(180 + 48 + n * (2 * x["pad_pl"] + 21.4))
     x["bilan_plus"], x["bilan_moins"] = bilan(ctx)
     x["buts_chrono"] = chrono_buts(ctx, xml_path, tdj)
-    buts_power_play(ctx.get("gardiens") or [], x["buts_chrono"])
+    power_play.corriger(ctx.get("gardiens") or [], ctx.get("encaisses_pp") or [], "subis", "buts", "pct")
     x["occ"] = contexte_occasions(ctx, xml_path, tdj) if xml_path else None
     x["zones"] = x["zones_adv"] = None
     if xml_path:

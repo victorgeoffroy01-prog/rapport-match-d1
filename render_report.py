@@ -22,6 +22,7 @@ import verification
 import localiser
 import export_site
 import garde_fous
+import power_play
 from matplotlib.backends.backend_pdf import PdfPages
 from nacsport_xml import XmlError
 
@@ -425,6 +426,10 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     joueurs_b = build_player_rows(player_stats, team_b)
     gardiens_a = build_gk_rows(player_stats, team_a)
     gardiens_b = build_gk_rows(player_stats, team_b)
+    # buts pris en power play : gardien sorti, comptés à part (même règle que le rapport club et le site)
+    buts_pp = power_play.buts_encaisses(xml_path, load_compo(compo_path), [team_a, team_b])
+    for t_, gs_ in ((team_a, gardiens_a), (team_b, gardiens_b)):
+        power_play.corriger(gs_, buts_pp[t_])
 
     context = {
         "team_a": team_a, "team_b": team_b,
@@ -444,6 +449,10 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
         "prochain_logo_a": match_info.get("prochain_logo_a"),
         "prochain_logo_b": match_info.get("prochain_logo_b"),
     }
+
+    # carré d'une seule équipe : 2 lignes de plus sur la carte (but pris en power play), on la resserre au-dessus du pied de page
+    if seule and not story and not post and any(g.get("buts_pp") for g in gardiens_a + gardiens_b):
+        context["gk_k"] *= 0.87
 
     infos_cartes = dict(pdf=None, pages=0, erreurs=[], alertes=[], infos=[], png=[], erreur_xml=None,
                         pdf_extras=None, pages_extras=0, alertes_tags=[], erreur_tj=None, pdf_tj=None)
@@ -634,6 +643,7 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     # garde-fous : action sans joueur coché (elle disparaît des totaux sans bruit), buteur affiché ≠ buteur tagué, base incohérente
     try:
         context["journee_resolue"] = match_info.get("journee_resolue")
+        context["buts_pp"] = buts_pp
         gf = garde_fous.basic(context, raw_path, compo_path, xml_path, goals_db_path, seule)
     except Exception as e_:
         gf = [f"{garde_fous.COR}garde-fous non lancés ({type(e_).__name__} : {e_})"]

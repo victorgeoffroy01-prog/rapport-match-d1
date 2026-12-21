@@ -414,6 +414,7 @@
         <div class="grid2">
           <div>Arrêts <b>{{ gk.arrets }}</b></div><div>Tirs subis <b>{{ gk.tirs_cadres_subis }}</b></div>
           <div>Buts subis <b>{{ gk.buts_subis }}</b></div><div>% Arrêts <b>{{ gk.pct_arrets }}%</b></div>
+          {% if gk.buts_pp %}<div style="grid-column:1/3; white-space:nowrap;"><span>Encaissé{{ "s" if gk.buts_pp > 1 }} en power play</span> <b>{{ gk.buts_pp }}</b></div><div style="grid-column:1/3; font-size:.8em; margin-top:-4px; color:#8A8578;">gardien sorti, non compté{{ "s" if gk.buts_pp > 1 }}</div>{% endif %}
         </div>
         <div class="relances"><span class="lab">Relances à la main</span>{% if gk.relance_total %}<b>{{ gk.relance_ok }}/{{ gk.relance_total }}</b> réussie{{ "s" if gk.relance_total > 1 }} ({{ gk.pct_relances }} %)<br>{{ pl(gk.relance_facile, 'facile', 'faciles') }}{% if gk.relance_diff_total %}, {{ gk.relance_diff_ok }}/{{ gk.relance_diff_total }} difficile{{ "s" if gk.relance_diff_total > 1 }}{% endif %}{% else %}aucune relance{% endif %}</div>
         <div class="hc-grid">
@@ -436,6 +437,7 @@
         <div class="grid2">
           <div>Arrêts <b>{{ gk.arrets }}</b></div><div>Tirs subis <b>{{ gk.tirs_cadres_subis }}</b></div>
           <div>Buts subis <b>{{ gk.buts_subis }}</b></div><div>% Arrêts <b>{{ gk.pct_arrets }}%</b></div>
+          {% if gk.buts_pp %}<div style="grid-column:1/3; white-space:nowrap;"><span>Encaissé{{ "s" if gk.buts_pp > 1 }} en power play</span> <b>{{ gk.buts_pp }}</b></div><div style="grid-column:1/3; font-size:.8em; margin-top:-4px; color:#8A8578;">gardien sorti, non compté{{ "s" if gk.buts_pp > 1 }}</div>{% endif %}
         </div>
         <div class="relances"><span class="lab">Relances à la main</span>{% if gk.relance_total %}<b>{{ gk.relance_ok }}/{{ gk.relance_total }}</b> réussie{{ "s" if gk.relance_total > 1 }} ({{ gk.pct_relances }} %)<br>{{ pl(gk.relance_facile, 'facile', 'faciles') }}{% if gk.relance_diff_total %}, {{ gk.relance_diff_ok }}/{{ gk.relance_diff_total }} difficile{{ "s" if gk.relance_diff_total > 1 }}{% endif %}{% else %}aucune relance{% endif %}</div>
         <div class="hc-grid">
@@ -456,6 +458,7 @@
         <div class="grid2">
           <div>Arrêts <b>{{ gk.arrets }}</b></div><div>Tirs subis <b>{{ gk.tirs_cadres_subis }}</b></div>
           <div>Buts subis <b>{{ gk.buts_subis }}</b></div><div>% Arrêts <b>{{ gk.pct_arrets }}%</b></div>
+          {% if gk.buts_pp %}<div style="grid-column:1/3; white-space:nowrap;"><span>Encaissé{{ "s" if gk.buts_pp > 1 }} en power play</span> <b>{{ gk.buts_pp }}</b></div><div style="grid-column:1/3; font-size:.8em; margin-top:-4px; color:#8A8578;">gardien sorti, non compté{{ "s" if gk.buts_pp > 1 }}</div>{% endif %}
         </div>
         <div class="relances"><span class="lab">Relances à la main</span>{% if gk.relance_total %}<b>{{ gk.relance_ok }}/{{ gk.relance_total }}</b> réussie{{ "s" if gk.relance_total > 1 }} ({{ gk.pct_relances }} %)<br>{{ pl(gk.relance_facile, 'facile', 'faciles') }}{% if gk.relance_diff_total %}, {{ gk.relance_diff_ok }}/{{ gk.relance_diff_total }} difficile{{ "s" if gk.relance_diff_total > 1 }}{% endif %}{% else %}aucune relance{% endif %}</div>
         <div class="hc-grid">

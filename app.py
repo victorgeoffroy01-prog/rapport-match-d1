@@ -14,8 +14,8 @@ import importlib
 import streamlit as st
 # Recharge les modules du générateur à chaque exécution : après un push, Streamlit peut garder
 # l'ancienne version en mémoire (erreur « unexpected keyword argument ») tant qu'on ne fait pas Reboot.
-import fichiers, nacsport_xml, logos, cartes, temps_jeu, tdj, controles_club, possession, pages_match, lecture_site, verification, parse_match, export_site, render_report, story, rapport_club, garde_fous
-for _m in (fichiers, nacsport_xml, logos, cartes, temps_jeu, tdj, controles_club, possession, pages_match, lecture_site, verification, parse_match, garde_fous, export_site,
+import fichiers, nacsport_xml, logos, cartes, temps_jeu, tdj, controles_club, possession, pages_match, lecture_site, verification, parse_match, export_site, render_report, story, rapport_club, garde_fous, power_play
+for _m in (fichiers, nacsport_xml, logos, cartes, temps_jeu, tdj, controles_club, possession, pages_match, lecture_site, verification, parse_match, power_play, garde_fous, export_site,
            render_report, story, rapport_club):
     importlib.reload(_m)
 from parse_match import CompoError
