@@ -103,6 +103,23 @@ def depuis_appli(path):
 
 
 # ------------------------------------------------------------------ source B
+def boutons_du_club(pres, compo):
+    """Garde les boutons « N. NOM » des joueurs du club, au nom de la compo. compo : [dict(nom, numero, alias)].
+    Sans ce tri, le rapport d'un club affichait le temps de jeu de son adversaire quand lui seul a des boutons."""
+    import difflib
+    garde, intrus = {}, []
+    for (num, nom), iv in pres.items():
+        cand = [p for p in compo if any(_norm(x).upper() == nom for x in (p["nom"], p.get("alias")) if x)
+                and str(p["numero"]) == num]
+        cand = cand or [p for p in compo if str(p["numero"]) == num
+                        and difflib.SequenceMatcher(None, _norm(p["nom"]).upper(), nom).ratio() >= 0.75]
+        if cand:
+            garde.setdefault((num, cand[0]["nom"]), []).extend(iv)
+        else:
+            intrus.append(f"{num}. {nom}")
+    return garde, intrus
+
+
 def _lire_instances(xml_path):
     try:
         root = ET.parse(xml_path).getroot()
@@ -118,7 +135,7 @@ def _lire_instances(xml_path):
     return out
 
 
-def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
+def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None, compo=None):
     """equipe : nom du club tagué (affichage). gardiens_compo : {nom: numéro} des gardiens de la compo.
     gardien : gardien qui a joué s'il n'a pas de bouton (sinon le 1er gardien de la compo, avec alerte),
     ou liste [(nom, minute_debut, minute_fin)] en minutes de match (0-40) s'il y a eu changement de gardien."""
@@ -138,6 +155,14 @@ def depuis_nacsport(xml_path, equipe, gardiens_compo=None, gardien=None):
             pres.setdefault(cle, []).append((i["t"], i["fin"]))
     if not pres:
         raise TdjError("aucun bouton joueur (« 13. NOM ») dans le XML : temps de jeu Nacsport impossible")
+    if compo:
+        pres, intrus = boutons_du_club(pres, compo)
+        if len(pres) < 4:
+            raise TdjError(f"les boutons joueurs du XML ne sont pas ceux de {equipe} ({', '.join(sorted(intrus)[:6])}...) : "
+                           "pas de temps de jeu pour ce club")
+        for x in sorted(intrus):
+            alertes.append(f"Temps de jeu : bouton « {x} » ignoré, il n'est pas dans la compo {equipe} "
+                           "(nom ou numéro à corriger s'il joue bien dans ce club)")
     gardiens_compo = {str(g).upper(): str(n) for g, n in (gardiens_compo or {}).items()}
     gk_set = set(gardiens_compo)
     est_gk = {k: k[1] in gk_set for k in pres}

@@ -21,6 +21,7 @@ import logos
 import verification
 import localiser
 import export_site
+import garde_fous
 from matplotlib.backends.backend_pdf import PdfPages
 from nacsport_xml import XmlError
 
@@ -73,7 +74,7 @@ def tj_depuis_xml(xml_path, compo_path, team_a, team_b, equipe_analysee=None, ga
         elif g1 or g2:
             gardien = g1 or g2
     try:
-        r = _tdj.depuis_nacsport(xml_path, eq, gks, gardien)
+        r = _tdj.depuis_nacsport(xml_path, eq, gks, gardien, compo.get(eq))
     except _tdj.TdjError as e:
         raise temps_jeu.TempsJeuError(f"calcul depuis le XML impossible : {e}")
     joueurs = [dict(num=str(j["num"]), nom=str(j["nom"]).upper(), gardien=bool(j["gardien"]),
@@ -630,6 +631,14 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
             infos_cartes["verif_alertes"] = reste
     except Exception as e_:
         infos_cartes["alertes"].append(f"Localisation des erreurs impossible : {e_}")
+    # garde-fous : action sans joueur coché (elle disparaît des totaux sans bruit), buteur affiché ≠ buteur tagué, base incohérente
+    try:
+        context["journee_resolue"] = match_info.get("journee_resolue")
+        gf = garde_fous.basic(context, raw_path, compo_path, xml_path, goals_db_path, seule)
+    except Exception as e_:
+        gf = [f"{garde_fous.COR}garde-fous non lancés ({type(e_).__name__} : {e_})"]
+    infos_cartes["verif_erreurs"] += [g[len(garde_fous.COR):] for g in gf if g.startswith(garde_fous.COR)]
+    infos_cartes["verif_alertes"] += [g for g in gf if not g.startswith(garde_fous.COR)]
     infos_cartes["nb_pages"] = nb_pages
     return output_pdf, alertes, infos_cartes
 

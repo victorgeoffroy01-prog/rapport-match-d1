@@ -40,6 +40,38 @@ NOMS_LONGS = {"ARTISTES": "Artistes Futsal", "MTP": "Montpellier", "NMF": "Nante
               "SCP": "Sporting Paris", "GOAL": "Goal FC", "ACASA": "Paris Acasa", "LAVAL": "Laval", "NICE": "Nice", "TOULON": "Toulon", "GARGES": "Garges", "AVION": "Avion", "NANTES": "Nantes", "TOULOUSE": "Toulouse", "SPORTING": "Sporting Paris", "FRANCE": "France"}
 
 
+def aussi_gardien(g):
+    """Actions du gardien qui comptent dans les totaux de l'équipe sans avoir de ligne au tableau : « 1 tir (1 cadré) »."""
+    s = lambda n: "s" if n > 1 else ""
+    d_g, d_t = g["doff"][0] + g["ddef"][0], g["doff"][1] + g["ddef"][1]
+    out = []
+    if g["buts_m"]:
+        out.append(f"{g['buts_m']} but{s(g['buts_m'])} marqué{s(g['buts_m'])}")
+    if g["tirs"]:
+        out.append(f"{g['tirs']} tir{s(g['tirs'])} ({g['cadres']} cadré{s(g['cadres'])})")
+    if d_t:
+        out.append(f"{d_g}/{d_t} duel{s(d_t)} gagné{s(d_g)}")
+    if g["fs"]:
+        out.append(f"{g['fs']} faute{s(g['fs'])} subie{s(g['fs'])}")
+    if g["fc"]:
+        out.append(f"{g['fc']} faute{s(g['fc'])} commise{s(g['fc'])}")
+    return ", ".join(out)
+
+
+def buts_power_play(gardiens, buts):
+    """But encaissé en power play du club : le gardien est sorti, le but et le tir cadré ne sont pas pour lui,
+    même s'il est coché sur le clip But."""
+    for b in buts:
+        if b["pour"] or b.get("gardien") != "Power play":
+            continue
+        for g in gardiens:
+            if g["nom"].upper() in (b.get("gk_coches") or []) and g["buts"]:
+                g["buts"] -= 1
+                g["subis"] -= 1
+                g["buts_pp"] += 1
+                g["pct"] = round(g["arrets"] / g["subis"] * 100) if g["subis"] else 0
+
+
 def _t(ri, cat, eq):
     return PM.get_total(ri, cat, eq)
 
@@ -105,14 +137,20 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
                 rel_fac=s["relance_facile"], rel_dok=s["relance_diff_ok"],
                 rel_dtot=s["relance_diff_ok"] + s["relance_diff_ko"],
                 pl_jeu=max(0, s["passe_loupee"] - s["relance_diff_ko"]), pertes=s["perte_balle"],
-                inter=s["interception"], recup=s["recuperation"]))
+                inter=s["interception"], recup=s["recuperation"], buts_pp=0,
+                # le gardien peut aussi tirer, disputer un duel, faire ou subir une faute : compté dans les totaux de l'équipe
+                buts_m=s["buts"], tirs=s["tirs"], cadres=s["tirs_cadres"], hc=s["tirs_hc"], contres=s["tirs_contres"],
+                doff=(s["duel_off_gagne"], s["duel_off_gagne"] + s["duel_off_perdu"]),
+                ddef=(s["duel_def_gagne"], s["duel_def_gagne"] + s["duel_def_perdu"]),
+                fs=s["faute_subie"], fc=s["faute_commise"]))
+            gardiens[-1]["aussi"] = aussi_gardien(gardiens[-1])
             continue
         if sum(s[k] for k in ("tirs", "perte_balle", "recuperation", "interception", "passe_loupee",
-                              "duel_off_total" if "duel_off_total" in s else "duel_off_gagne",
-                              "faute_subie", "faute_commise")) == 0 and not s["duel_off_perdu"]:
+                              "duel_off_gagne", "duel_off_perdu", "duel_def_gagne", "duel_def_perdu", "passe_decisive",
+                              "faute_subie", "faute_commise")) == 0:
             continue   # joueur sans aucune action taguée
         joueurs.append(dict(
-            nom=s["nom"], buts=s["buts"], tirs=s["tirs"], cadres=s["tirs_cadres"],
+            nom=s["nom"], buts=s["buts"], buts_m=s["buts"], tirs=s["tirs"], cadres=s["tirs_cadres"],
             pct=round(s["tirs_cadres"] / s["tirs"] * 100) if s["tirs"] else None,
             pertes=s["perte_balle"], pl=s["passe_loupee"], recup=s["recuperation"], inter=s["interception"],
             doff=(s["duel_off_gagne"], s["duel_off_gagne"] + s["duel_off_perdu"]),
@@ -129,6 +167,7 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
 
     # buts : minute, buteur et origine depuis la base buteurs (sinon pas de page buts)
     buts_club, buts_adv = [], []
+    j = journee_num
     if goals_db_path:
         j = PM.resolve_journee(goals_db_path, club, adv, journee_num)
         dom, ext = PM.get_home_away(goals_db_path, club, adv, j)
@@ -171,7 +210,7 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
                A=A, B=B, joueurs=joueurs, gardiens=gardiens, top=top, resultat=res, c1=c1, c2=c2,
                logo_club=logos.uri(club), logo_adv=logos.uri(adv), journee=journee, competition=competition,
                saison=saison, date=date, buts_club=buts_club, buts_adv=buts_adv, origines=origines,
-               origines_adv=origines_adv, poss=poss, tdj=tdj_ctx)
+               origines_adv=origines_adv, poss=poss, tdj=tdj_ctx, journee_num=j)
     # mise en page club_v2 : celle du canevas ARTISTES - MTP validé et envoyé au coach (déc. 2026).
     # sections cochées dans l'appli (None = tout) : couverture, essentiel, buts, tirs_duels, possession,
     # temps_jeu, joueurs. Les pages retirées disparaissent, la numérotation se resserre.
@@ -183,6 +222,7 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
         x2["bilan_plus"], x2["bilan_moins"] = bilan_perso
     ctx["occ"] = x2["occ"]                       # gardé pour les contrôles de l'appli
     ctx["zones"], ctx["zones_adv"] = x2["zones"], x2["zones_adv"]
+    ctx["buts_chrono"], ctx["fiches_joueurs"] = x2["buts_chrono"], x2["fiches_joueurs"]   # relus par garde_fous
     # Ajustement automatique : si un bloc sort du cadre, il passe sur une page suivante ; sinon on resserre les lignes.
     vois = lambda k: sections is None or k in sections
     for _ in range(6):
@@ -449,6 +489,7 @@ def chrono_buts(ctx, xml_path=None, tdj=None):
             b["champ"] = pres
             # 2. power play du club : gardien sorti, le but ne compte pas pour lui
             coches = gk_coche(clip)
+            b["gk_coches"] = [n for n, terrain_ in coches if not terrain_]
             pp = (b["pour"] and o == "power play") or (pres is not None and len(pres) >= 5) \
                 or any(p - 3 <= t <= q + 3 for p, q in pp_club)
             if pp:
@@ -582,7 +623,14 @@ def pages_joueurs(ctx, x):
                                                 dict(lib="Passes loupées dans le jeu", val=str(g["pl_jeu"])),
                                                 dict(lib="Pertes de balle", val=str(g["pertes"])),
                                                 dict(lib="Interceptions", val=str(g["inter"])),
-                                                dict(lib="Récupérations", val=str(g["recup"]))])])
+                                                dict(lib="Récupérations", val=str(g["recup"]))]
+                         + ([dict(lib="Tirs", val=str(g["tirs"])), dict(lib="Tirs cadrés", val=str(g["cadres"]))] if g["tirs"] else [])
+                         + ([dict(lib="Duels gagnés", val=f"{g['doff'][0] + g['ddef'][0]}/{g['doff'][1] + g['ddef'][1]}")]
+                            if g["doff"][1] + g["ddef"][1] else [])
+                         + ([dict(lib="Fautes subies", val=str(g["fs"]))] if g["fs"] else [])
+                         + ([dict(lib="Fautes commises", val=str(g["fc"]))] if g["fc"] else []))])
+        if g.get("buts_pp"):
+            f["blocs"][0][1].append(dict(lib="Encaissés en power play, gardien sorti (non comptés)", val=str(g["buts_pp"])))
         pages.append(f)
     for j in sorted(tous, key=lambda k: (int(k["num"]) if str(k.get("num", "")).isdigit() else 999, k["nom"])):
         pd = pd_base.get(j["nom"], 0) if pd_base is not None else j.get("pd", 0)
@@ -650,6 +698,7 @@ def contexte_v2(ctx, xml_path=None, tdj=None):
     x["y_note_pl"] = round(180 + 48 + n * (2 * x["pad_pl"] + 21.4))
     x["bilan_plus"], x["bilan_moins"] = bilan(ctx)
     x["buts_chrono"] = chrono_buts(ctx, xml_path, tdj)
+    buts_power_play(ctx.get("gardiens") or [], x["buts_chrono"])
     x["occ"] = contexte_occasions(ctx, xml_path, tdj) if xml_path else None
     x["zones"] = x["zones_adv"] = None
     if xml_path:
@@ -679,7 +728,7 @@ def contexte_v2(ctx, xml_path=None, tdj=None):
     x["p3_suite"] = x["p3_y_terrain"] + 36 + 34 + 40 * len(x["buts_chrono"]) > 1123 - 80
     # gardiens sous le tableau joueurs : 1 carte (~330 px), 2 cartes côte à côte (~330 px), sinon empilées
     ng = len(ctx.get("gardiens") or [])
-    h_gk = 55 + (340 if ng <= 2 else 340 * ng)
+    h_gk = 55 + (340 if ng <= 2 else 340 * ng) + 30 * any(g.get("aussi") or g.get("buts_pp") for g in ctx.get("gardiens") or [])
     x["p7_suite"] = bool(ng) and x["y_note_pl"] + 39 + h_gk > 1123 - 80
     return x
 

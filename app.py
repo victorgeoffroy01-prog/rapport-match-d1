@@ -7,13 +7,15 @@ import io
 import zipfile
 import shutil
 import tempfile
+import hashlib
 import os
+import time
 import importlib
 import streamlit as st
 # Recharge les modules du générateur à chaque exécution : après un push, Streamlit peut garder
 # l'ancienne version en mémoire (erreur « unexpected keyword argument ») tant qu'on ne fait pas Reboot.
-import fichiers, nacsport_xml, logos, cartes, temps_jeu, tdj, controles_club, possession, pages_match, lecture_site, verification, parse_match, export_site, render_report, story, rapport_club
-for _m in (fichiers, nacsport_xml, logos, cartes, temps_jeu, tdj, controles_club, possession, pages_match, lecture_site, verification, parse_match, export_site,
+import fichiers, nacsport_xml, logos, cartes, temps_jeu, tdj, controles_club, possession, pages_match, lecture_site, verification, parse_match, export_site, render_report, story, rapport_club, garde_fous
+for _m in (fichiers, nacsport_xml, logos, cartes, temps_jeu, tdj, controles_club, possession, pages_match, lecture_site, verification, parse_match, garde_fous, export_site,
            render_report, story, rapport_club):
     importlib.reload(_m)
 from parse_match import CompoError
@@ -294,7 +296,10 @@ def faire_club(p, bilan_perso=None):
             except Exception as e_:
                 controles_rc_premium = f"À corriger : Premium, cartes non ajoutées ({e_})"
         ctx_club["nom_compo"] = p["nom_compo"]
-        controles_rc = controles_club.tout(ctx_club, raw_path, xml_path, p["tdj"], compo_path)
+        # relecture du PDF fini et croisement de toutes les sources (garde_fous.py)
+        gf_ = garde_fous.club(ctx_club, raw_path, compo_path, xml_path, p["tdj"], p["goals"], p["passes"], chemin_club,
+                              p["sections"], bilan_perso)
+        controles_rc = gf_ + controles_club.tout(ctx_club, raw_path, xml_path, p["tdj"], compo_path)
         occ_ = ctx_club.get("occ") or {}
         controles_rc += [f"À vérifier : occasion {x_}" for x_ in occ_.get("a_verifier", [])]
         zo_ = ctx_club.get("zones") or {}
@@ -315,7 +320,7 @@ def faire_club(p, bilan_perso=None):
                          if t_ == "P02b" or (t_ == "P02" and bilan_perso) else
                          f"À corriger : texte qui sort du cadre page {p_} du rapport club"
                          for p_, t_ in ctx_club.get("debordements") or []]
-        controles_rc = list(dict.fromkeys(controles_rc))      # une seule fois chaque message
+        controles_rc = garde_fous.trier(controles_rc)         # une seule fois chaque message, À corriger d'abord
         if controles_rc_premium:
             controles_rc = [controles_rc_premium] + controles_rc
         out["controles_rc"] = controles_rc
@@ -441,7 +446,8 @@ if generer:
                                                f"pas de {equipe_analysee}")
                         tdj_res["equipe"] = equipe_analysee
                     else:
-                        tdj_res = tdj.depuis_nacsport(xml_path, equipe_analysee, gardiens_tdj, gardien_tdj)
+                        tdj_res = tdj.depuis_nacsport(xml_path, equipe_analysee, gardiens_tdj, gardien_tdj,
+                                                      parse_match.load_compo(compo_path).get(equipe_analysee))
                 except Exception as e:
                     tdj_res, erreur_tdj = None, str(e)
             club_story, club_post, club_args, bilan_auto = None, None, None, None
@@ -477,7 +483,7 @@ if generer:
             for k_ in ("bilan_plus", "bilan_moins"):      # tableaux du bilan : repartir de la nouvelle proposition
                 st.session_state.pop(k_, None)
             # Gardé en mémoire : les boutons de téléchargement restent après un clic
-            st.session_state["resultat"] = dict(story=story_zip, erreur_story=erreur_story,
+            st.session_state["resultat"] = dict(gen=time.time(), story=story_zip, erreur_story=erreur_story,
                 club=club_pdf, club_html=club_html, erreur_club=erreur_club, controles_rc=controles_rc, tdj=tdj_res, erreur_tdj=erreur_tdj,
                 club_story=club_story, club_post=club_post, niveau=niveau, club_args=club_args, bilan_auto=bilan_auto,
                 club_nom=nom_fichier(match_info).replace(".pdf", "_club.pdf"),
@@ -504,27 +510,51 @@ if res:
     ic = res["cartes"]
     nom = res["nom"]
     # ---------------- bilan : ce qui bloque d'abord, en une ligne si tout va bien
-    erreurs = list(ic.get("verif_erreurs") or []) + ([f"Page temps de jeu non ajoutée : {ic['erreur_tj']}"] if ic.get("erreur_tj") else []) \
+    rc_ = res.get("controles_rc", [])
+    erreurs = list(ic.get("verif_erreurs") or []) + list(res["alertes"]) \
+        + ([f"Page temps de jeu non ajoutée : {ic['erreur_tj']}"] if ic.get("erreur_tj") else []) \
         + ([f"XML inutilisable : {ic['erreur_xml']}"] if ic.get("erreur_xml") else []) \
         + [f"Action sans position : {e}" for e in ic.get("erreurs", [])] \
         + ([f"Story : {res['erreur_story']}"] if res.get("erreur_story") else []) + ([f"Post : {res['erreur_post']}"] if res.get("erreur_post") else []) \
         + ([f"Rapport club : {res['erreur_club']}"] if res.get("erreur_club") else []) \
-        + [c for c in res.get("controles_rc", []) if c.startswith("À corriger")]
-    a_verifier = list(res["alertes"]) + list(ic.get("verif_alertes") or []) + list(ic.get("alertes") or []) \
-        + list(ic.get("alertes_tags") or []) + [c for c in res.get("controles_rc", []) if not c.startswith("À corriger")]
+        + ([f"Temps de jeu non calculé : {res['erreur_tdj']}"] if res.get("erreur_tdj") else []) \
+        + [c[len("À corriger : "):] for c in rc_ if c.startswith("À corriger : ")]
+    autres = [c for c in rc_ if not c.startswith("À corriger : ")] + list(ic.get("verif_alertes") or []) \
+        + list(ic.get("alertes") or []) + list(ic.get("alertes_tags") or [])
+    erreurs = list(dict.fromkeys(erreurs))
+    # ce qui n'est pas un point à regarder : contrôles réussis, contrôles impossibles faute de source
+    infos_ctrl = [c for c in dict.fromkeys(autres) if c.startswith(("OK : ", "Non contrôlé : ", "Temps de jeu calculé depuis"))]
+    a_verifier = [c for c in dict.fromkeys(c.removeprefix("À vérifier : ") for c in autres if c not in infos_ctrl)]
     st.subheader(f"3. {nom.replace('.pdf', '')}")
+    # Rien ne se télécharge tant qu'il reste un point ouvert. Les coches repartent à zéro à chaque génération.
+    gen_ = res.get("gen", 0)
+    cle_ = lambda t: f"ok_{gen_}_{hashlib.md5(t.encode()).hexdigest()}"
+    restent = 0
     if erreurs:
-        st.error(f"{len(erreurs)} erreur(s) à corriger avant d'envoyer quoi que ce soit :\n\n" + "\n".join(f"- {e}" for e in erreurs))
-    else:
-        st.success(f"Tout est vérifié : {ic.get('nb_pages', '?')} pages relues, chiffres, numérotation et lecture par le site conformes."
-                   + (f" {len(a_verifier)} point(s) à vérifier ci-dessous." if a_verifier else ""))
+        st.error(f"{len(erreurs)} erreur(s) : des chiffres se contredisent. Corrige dans Nacsport ou dans les bases, réexporte et "
+                 "régénère. Ne coche une ligne que si tu as revu l'action et que le rapport est juste quand même.")
+        for e in erreurs:
+            restent += not st.checkbox(e, key=cle_(e))
     if a_verifier:
-        with st.expander(f"À vérifier dans Nacsport ({len(a_verifier)})"):
+        with st.expander(f"À vérifier à la vidéo ({len(a_verifier)})", expanded=True):
             st.markdown("\n".join(f"- {a}" for a in a_verifier))
+        restent += not st.checkbox(f"J'ai vérifié ces {len(a_verifier)} point(s)" if len(a_verifier) > 1 else "J'ai vérifié ce point",
+                                   key=cle_("\n".join(a_verifier)))
+    if infos_ctrl:
+        with st.expander(f"Contrôles réussis ou impossibles ({len(infos_ctrl)})",
+                         expanded=any(c.startswith("Non contrôlé") for c in infos_ctrl)):
+            st.markdown("\n".join(f"- {a}" for a in infos_ctrl))
+    bloque = restent > 0
+    if bloque:
+        st.warning(f"Téléchargements bloqués : {restent} point(s) à traiter ci-dessus.")
+    elif erreurs or a_verifier:
+        st.success("Tous les points sont traités, téléchargements débloqués.")
+    else:
+        st.success(f"Aucune incohérence : {ic.get('nb_pages', '?')} pages du Basic relues"
+                   + (", rapport club relu chiffre par chiffre" if res.get("club") else "") + ".")
+    st.caption("Limite : une action mal vue mais taguée de façon cohérente partout ne se voit qu'à la vidéo.")
     for info in ic.get("infos", []):
         st.caption(info)
-    bloque = bool([c for c in res.get("controles_rc", []) if c.startswith("À corriger")]) and not st.checkbox(
-        "Les erreurs « À corriger » du rapport club sont corrigées ou vérifiées : débloquer le rapport club")
 
     onglets = ["Insta (Basic)"] + (["Rapport club"] if res.get("club") or res.get("erreur_club") else []) \
         + (["Temps de jeu"] if res.get("tdj") or res.get("erreur_tdj") else []) + ["Site D1"]
@@ -533,15 +563,15 @@ if res:
     with T["Insta (Basic)"]:
         a1, a2, a3 = st.columns(3)
         with a1:
-            st.download_button("PDF carré" + (" (contenu coché)" if res.get("partiel") else ""), data=res["pdf"],
+            st.download_button("PDF carré" + (" (contenu coché)" if res.get("partiel") else ""), data=res["pdf"], disabled=bloque,
                                file_name=nom, mime="application/pdf", use_container_width=True)
         with a2:
             if res.get("post"):
-                st.download_button("Post 4:5 (images)", data=res["post"], file_name=nom.replace(".pdf", "_post.zip"),
+                st.download_button("Post 4:5 (images)", data=res["post"], disabled=bloque, file_name=nom.replace(".pdf", "_post.zip"),
                                    mime="application/zip", use_container_width=True)
         with a3:
             if res.get("story"):
-                st.download_button("Story 9:16 (images)", data=res["story"], file_name=nom.replace(".pdf", "_story.zip"),
+                st.download_button("Story 9:16 (images)", data=res["story"], disabled=bloque, file_name=nom.replace(".pdf", "_story.zip"),
                                    mime="application/zip", use_container_width=True)
         if ic.get("legende"):
             st.caption("Légende du post (bouton copier en haut à droite)")
@@ -625,7 +655,8 @@ if res:
                         st.download_button("Story 9:16 (images)", data=res["club_story"], disabled=bloque,
                                            file_name=cn.replace(".pdf", "_story.zip"), mime="application/zip",
                                            use_container_width=True)
-                st.caption("Privé : ce rapport ne va jamais sur le site D1.")
+                st.caption("Privé : ce rapport ne va jamais sur le site D1. Version modifiable : ce que tu changes dans Chrome n'est plus contrôlé, "
+                           "relis chaque chiffre touché.")
                 if st.checkbox("Voir l'aperçu du rapport club", value=False):
                     import pymupdf
                     for page_ in pymupdf.open(stream=res["club"], filetype="pdf"):
@@ -671,15 +702,15 @@ if res:
                 "de publier ce match.")
         s1, s2, s3 = st.columns(3)
         with s1:
-            st.download_button("PDF complet (lu par le site)", data=res.get("pdf_complet") or res["pdf"], file_name=nom,
+            st.download_button("PDF complet (lu par le site)", data=res.get("pdf_complet") or res["pdf"], disabled=bloque, file_name=nom,
                                mime="application/pdf", use_container_width=True)
         with s2:
             if res.get("json"):
-                st.download_button("Données (.json)", data=res["json"].encode("utf-8"), file_name=nom.replace(".pdf", ".json"),
+                st.download_button("Données (.json)", data=res["json"].encode("utf-8"), disabled=bloque, file_name=nom.replace(".pdf", ".json"),
                                    mime="application/json", use_container_width=True)
         with s3:
             if res["zip"]:
-                st.download_button("Cartes en images", data=res["zip"], file_name=nom.replace(".pdf", "_cartes.zip"),
+                st.download_button("Cartes en images", data=res["zip"], disabled=bloque, file_name=nom.replace(".pdf", "_cartes.zip"),
                                    mime="application/zip", use_container_width=True)
         if ic.get("erreur_json"):
             st.error("Données pour le site non créées : " + ic["erreur_json"])
