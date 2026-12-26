@@ -1,0 +1,98 @@
+"""
+Section Nouvelle-Calédonie (comme la section des Bleus) : rapports staff collectifs de chaque match et bilan de tous les matchs.
+Rien n'est stocké ni mis en ligne : tu déposes les fichiers à chaque fois, le bilan se refait avec ce que tu déposes.
+"""
+import hashlib
+import importlib
+import os
+import re
+import tempfile
+
+import streamlit as st
+
+import bilan_equipe
+import controles_equipe
+import equipe_xml
+import rapport_equipe
+for _m in (equipe_xml, controles_equipe, rapport_equipe, bilan_equipe):
+    importlib.reload(_m)
+
+ICI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+NOM, EQ, ADV, ROUGE = "NOUVELLE-CALÉDONIE", "NC", "ADV", "#FF1F15"
+LOGO = open(os.path.join(ICI, "assets", "nc_logo.png"), "rb").read()
+TYPES = ["Match de préparation", "Match d'entraînement", "Match de qualification", "Match de tournoi"]
+DUREES = {"Match entier": None, "1re mi-temps seulement": 1, "2e mi-temps seulement": 2}
+
+st.set_page_config(page_title="Nouvelle-Calédonie", page_icon="🇳🇨", layout="wide")
+st.title("Sélection Nouvelle-Calédonie")
+st.caption("Rapports staff, collectif seulement. Codes des tags : NC et ADV. Rien n'est stocké ni mis en ligne.")
+titre = st.text_input("Titre du bilan", "Bilan des matchs de préparation")
+n = st.number_input("Nombre de matchs", 1, 10, 3)
+
+matchs = []
+for i in range(int(n)):
+    with st.expander(f"Match {i + 1}", expanded=True):
+        c1, c2, c3 = st.columns(3)
+        xml = c1.file_uploader("XML Nacsport", type=["xml"], key=f"x{i}")
+        fe = c1.file_uploader("Feuille Nacsport (.xlsx)", type=["xlsx"], key=f"f{i}")
+        adv = c2.text_input("Adversaire", key=f"a{i}")
+        typ = c2.selectbox("Type de match", TYPES, key=f"t{i}")
+        date = c3.text_input("Date (facultatif)", key=f"d{i}")
+        dur = c3.radio("Le XML couvre", list(DUREES), key=f"u{i}")
+        matchs.append(dict(xml=xml, fe=fe, adv=adv.strip().upper(), type=typ, date=date.strip(), seule=DUREES[dur]))
+
+prets = [m for m in matchs if m["xml"] and m["adv"]]
+if st.button("Contrôler et générer", type="primary", disabled=not prets):
+    d = tempfile.mkdtemp(); res = []
+    for j, m in enumerate(prets):
+        xp = os.path.join(d, f"{j}.xml"); open(xp, "wb").write(m["xml"].getvalue())
+        fp = None
+        if m["fe"]:
+            fp = os.path.join(d, f"{j}.xlsx"); open(fp, "wb").write(m["fe"].getvalue())
+        try:
+            ctrl = controles_equipe.tout(xp, EQ, ADV, fp, m["seule"])
+            pdf = os.path.join(d, f"{j}.pdf")
+            R = rapport_equipe.generer(xp, pdf, EQ, ADV, NOM, m["adv"], m["type"], m["date"], LOGO, None, ROUGE, m["seule"])
+            nom = re.sub(r"[^A-Za-z0-9]+", "-", f"NC-{m['adv']}").upper().strip("-") + ".pdf"
+            res.append(dict(adv=m["adv"], ctrl=ctrl, pdf=open(pdf, "rb").read(), nom=nom, xml=xp, type=m["type"], date=m["date"], seule=m["seule"],
+                            score=(R["S"][EQ]["buts"], R["S"][ADV]["buts"])))
+        except Exception as e:
+            st.error(f"{m['adv']} : {e}")
+    if res:
+        bp = os.path.join(d, "bilan.pdf")
+        try:
+            bilan_equipe.bilan([dict(xml=r["xml"], adv=r["adv"], type=r["type"], date=r["date"], seule=r["seule"]) for r in res], bp, EQ, ADV, NOM, titre, LOGO, ROUGE)
+            bil = open(bp, "rb").read()
+        except Exception as e:
+            st.error(f"Bilan : {e}"); bil = None
+        st.session_state["nc"] = dict(res=res, bilan=bil, gen=st.session_state.get("nc", {}).get("gen", 0) + 1)
+
+S = st.session_state.get("nc")
+if S:
+    tous_ok = True
+    for r in S["res"]:
+        st.subheader(f"{NOM} {r['score'][0]}-{r['score'][1]} {r['adv']}")
+        err = [c.removeprefix("À corriger : ") for c in r["ctrl"] if c.startswith("À corriger : ")]
+        ver = [c.removeprefix("À vérifier : ") for c in r["ctrl"] if not c.startswith("À corriger : ")]
+        cle = lambda t: f"nc_{S['gen']}_{r['adv']}_{hashlib.md5(t.encode()).hexdigest()}"
+        restent = 0
+        if err:
+            st.error(f"{len(err)} erreur(s). Corrige dans Nacsport, réexporte et régénère.")
+            for e in err:
+                restent += not st.checkbox(e, key=cle(e))
+        if ver:
+            with st.expander(f"À vérifier à la vidéo ({len(ver)})", expanded=True):
+                st.markdown("\n".join(f"- {a}" for a in ver))
+            restent += not st.checkbox("J'ai vérifié ces points", key=cle("\n".join(ver)))
+        if restent:
+            st.warning(f"Téléchargement bloqué : {restent} point(s) à traiter.")
+            tous_ok = False
+        else:
+            st.success("Tous les contrôles sont passés." if not (err or ver) else "Tous les points sont traités.")
+        st.download_button(f"Rapport {r['adv']} (PDF A4)", r["pdf"], r["nom"], "application/pdf", disabled=restent > 0, key=f"dl_{S['gen']}_{r['adv']}")
+    st.divider()
+    st.subheader("Bilan de tous les matchs")
+    if S["bilan"]:
+        if not tous_ok:
+            st.warning("Bilan bloqué tant qu'un match a un point ouvert.")
+        st.download_button("Bilan (PDF A4)", S["bilan"], "NC-BILAN.pdf", "application/pdf", disabled=not tous_ok, key=f"dlb_{S['gen']}")

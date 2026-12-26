@@ -4,6 +4,36 @@ import equipe_xml as EX
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 
+CSS_EQ = '''@font-face{font-family:PF;src:url(Playfair-Black.ttf)}@font-face{font-family:Po;src:url(Poppins-Regular.ttf)}@font-face{font-family:Po;font-weight:600;src:url(Poppins-SemiBold.ttf)}@font-face{font-family:Po;font-weight:700;src:url(Poppins-Bold.ttf)}
+    @page{size:A4;margin:0}body{margin:0;font-family:Po;color:#151515}
+    section{width:210mm;height:297mm;box-sizing:border-box;padding:16mm 15mm 22mm;background:#F3F1EA;border:3mm solid #151515;position:relative;page-break-after:always}
+    .haut{display:flex;justify-content:space-between;font-size:8pt;font-weight:600;color:#7a7a7a;border-bottom:1.5pt solid #151515;padding-bottom:3mm}
+    h1{font-family:PF;font-size:28pt;margin:8mm 0 2mm;font-weight:900}h1 em{color:#EF3B30;font-style:normal}
+    h2{font-size:10pt;font-weight:700;text-transform:uppercase;margin:7mm 0 3mm;border-left:3pt solid #EF3B30;padding-left:2mm}
+    .sous{font-size:8pt;color:#7a7a7a;margin:0}
+    .pied{position:absolute;bottom:8mm;left:15mm;right:15mm;display:flex;justify-content:space-between;font-size:7.5pt;color:#7a7a7a;border-top:.5pt solid #ccc;padding-top:2mm}.pied b{color:#151515}
+    .note{font-size:7.5pt;color:#7a7a7a;margin-top:3mm}
+    table{width:100%;border-collapse:collapse}
+    .ff td{padding:1.3mm 0;font-size:9pt}.ff th{font-size:8pt;color:#7a7a7a}.ff .n{width:18%;text-align:center;font-weight:700;font-size:11pt}.ff .l{text-align:center;font-size:8pt;font-weight:600}
+    .bar{display:flex;height:2mm;margin-top:1mm;background:#ddd}.bar i{background:#EF3B30}.bar b{background:#151515}
+    .gk{display:flex;gap:3mm}.gk div{flex:1;background:#fff;padding:3mm;text-align:center;font-size:8pt;color:#7a7a7a}.gk b{display:block;font-size:18pt;color:#EF3B30}
+    .cover{background:#151515;color:#fff;border-color:#151515}.kick{color:#EF3B30;font-weight:700;letter-spacing:1pt;font-size:10pt;text-align:center;margin-top:12mm}
+    .logos{display:flex;align-items:center;justify-content:space-around;margin-top:20mm}.logo{width:38mm;height:38mm;border:1pt dashed #EF3B30;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9pt;color:#EF3B30}.logo.gris{border-color:#777;color:#bbb}
+    .score{font-family:PF;font-size:60pt}.score span{color:#EF3B30;margin:0 4mm}
+    .eqs{display:flex;justify-content:space-around;font-weight:700;font-size:11pt;margin-top:4mm}
+    .buteurs{display:flex;gap:10mm;margin-top:14mm}.buteurs ul{flex:1;list-style:none;padding:0;border-top:1pt solid #444}.buteurs li{font-size:9pt;padding:1.2mm 0;border-bottom:.5pt solid #333}.buteurs li b{color:#EF3B30;display:inline-block;width:10mm}.buteurs small{color:#999;margin-left:3mm}
+    .cover .note{color:#999;text-align:center}.cover .pied{border-color:#333}.cover .pied b{color:#fff}
+    .buts td,.buts th{font-size:8.5pt;padding:1.4mm 1.5mm;text-align:left;border-bottom:.5pt solid #ddd}.buts th{color:#7a7a7a;font-size:7.5pt}.buts tr.adv{color:#7a7a7a}.buts tr.nc td:first-child b{color:#EF3B30}
+    .tl{position:relative;height:12mm;border-bottom:1.5pt solid #151515;margin:4mm 0 8mm}.tl i{position:absolute;bottom:-1.5mm;width:3mm;height:3mm;border-radius:50%;background:#EF3B30;margin-left:-1.5mm}.tl i.adv{background:#151515;bottom:3mm}.tl .mi{position:absolute;left:50%;bottom:-5mm;font-size:7pt;color:#7a7a7a;border-left:1pt dashed #999;height:16mm;padding-left:1mm}
+    .oris{display:flex;flex-wrap:wrap;gap:3mm}.o{background:#fff;padding:2.5mm 4mm;font-size:8.5pt}.o b{color:#EF3B30;font-size:14pt;margin-right:2mm}
+    .poss{display:flex;gap:4mm;margin:4mm 0}.poss div{flex:1;background:#fff;padding:4mm;font-size:9pt}.poss b{display:block;font-family:PF;font-size:28pt;color:#EF3B30}.poss .g b{color:#151515}.poss small{display:block;color:#7a7a7a;font-size:7.5pt}
+    .rend td,.rend th{font-size:8.5pt;padding:1.4mm;text-align:center;border-bottom:.5pt solid #ddd}.rend td:first-child,.rend th:first-child{text-align:left}.rend th{font-size:7.5pt;color:#7a7a7a}.sep{border-left:1pt solid #151515}
+    .leg{font-size:8pt;margin-top:4mm}.leg i,.leg b{display:inline-block;width:3mm;height:3mm;background:#EF3B30;margin:0 1.5mm 0 0}.leg b{background:#151515;margin-left:5mm}
+    .tr{display:flex;gap:2mm;height:38mm}.tr .c{flex:1;display:flex;flex-direction:column}.tr .b{height:34mm;display:flex;align-items:flex-end;gap:1mm}.tr .b i,.tr .b b{flex:1;background:#EF3B30;position:relative;min-height:.3mm}.tr .b b{background:#151515}.tr s{position:absolute;top:-4mm;width:100%;text-align:center;font-size:7pt;text-decoration:none;color:#151515}.tr small{font-size:6.5pt;text-align:center;color:#7a7a7a;margin-top:1mm}
+    .ench{display:flex;gap:4mm}.ench div{flex:1;background:#fff;padding:4mm;font-size:8.5pt}.ench b{display:block;font-family:PF;font-size:26pt;color:#EF3B30}.ench .g b{color:#151515}.ench small{display:block;color:#7a7a7a;font-size:7.5pt;margin-top:1mm}
+    .avenir{display:flex;gap:5mm;align-items:center;margin-top:7mm;opacity:.9}.avenir p{flex:1;font-size:9pt}.terrain{width:80mm;height:42mm;border:1pt dashed #999;display:flex;background:#e8e5dc}.terrain span{flex:1;border-right:1pt dashed #999;display:flex;align-items:flex-end;justify-content:center;font-size:6.5pt;color:#999;padding-bottom:2mm}.terrain.carte{background:repeating-linear-gradient(45deg,#e8e5dc,#e8e5dc 3mm,#efece4 3mm,#efece4 6mm)}
+    .terrain.plein span{flex-direction:column;align-items:center;justify-content:center;font-size:9pt;color:#151515;background:#fff;border-right:1pt solid #151515}.terrain.plein b{font-family:PF;font-size:22pt;color:#EF3B30}.terrain.plein small{color:#7a7a7a;font-size:7pt}.terrain.plein{width:100%;height:30mm;border:1pt solid #151515}img.logo{border:none;border-radius:0;object-fit:contain}.numeros{width:80mm;height:20mm;border:1pt dashed #999;display:flex;align-items:center;justify-content:center;color:#999;font-size:10pt}'''
+
 
 def generer(xml, sortie, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', adv='ADVERSAIRE', type_match='Match de préparation',
             date='', logo=None, logo_adv=None, accent='#EF3B30', seule_mt=None):
@@ -81,36 +111,7 @@ def generer(xml, sortie, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', 
             t = sum(z) or 1
             return f'<h2>{lib}, {sum(z)} ballons perdus placés</h2><div class="terrain plein">' + ''.join(f'<span><b>{v}</b>{round(v/t*100)} %<small>{n}</small></span>' for v, n in zip(z, ("Zone défensive", "Milieu", "Zone offensive"))) + '</div>'
         P.append(page(6, 'Ballons perdus : <em>où sur le terrain</em>', bande(zn, NC) + bande(za, adv) + '<p class="note">Ballons perdus = pertes de balle, ballons rendus, passes loupées, interceptions et récupérations de l\'adversaire. Terrain coupé en 3 dans le sens du jeu de l\'équipe qui perd le ballon.</p>'))
-    CSS = '''@font-face{font-family:PF;src:url(Playfair-Black.ttf)}@font-face{font-family:Po;src:url(Poppins-Regular.ttf)}@font-face{font-family:Po;font-weight:600;src:url(Poppins-SemiBold.ttf)}@font-face{font-family:Po;font-weight:700;src:url(Poppins-Bold.ttf)}
-    @page{size:A4;margin:0}body{margin:0;font-family:Po;color:#151515}
-    section{width:210mm;height:297mm;box-sizing:border-box;padding:16mm 15mm 22mm;background:#F3F1EA;border:3mm solid #151515;position:relative;page-break-after:always}
-    .haut{display:flex;justify-content:space-between;font-size:8pt;font-weight:600;color:#7a7a7a;border-bottom:1.5pt solid #151515;padding-bottom:3mm}
-    h1{font-family:PF;font-size:28pt;margin:8mm 0 2mm;font-weight:900}h1 em{color:#EF3B30;font-style:normal}
-    h2{font-size:10pt;font-weight:700;text-transform:uppercase;margin:7mm 0 3mm;border-left:3pt solid #EF3B30;padding-left:2mm}
-    .sous{font-size:8pt;color:#7a7a7a;margin:0}
-    .pied{position:absolute;bottom:8mm;left:15mm;right:15mm;display:flex;justify-content:space-between;font-size:7.5pt;color:#7a7a7a;border-top:.5pt solid #ccc;padding-top:2mm}.pied b{color:#151515}
-    .note{font-size:7.5pt;color:#7a7a7a;margin-top:3mm}
-    table{width:100%;border-collapse:collapse}
-    .ff td{padding:1.3mm 0;font-size:9pt}.ff th{font-size:8pt;color:#7a7a7a}.ff .n{width:18%;text-align:center;font-weight:700;font-size:11pt}.ff .l{text-align:center;font-size:8pt;font-weight:600}
-    .bar{display:flex;height:2mm;margin-top:1mm;background:#ddd}.bar i{background:#EF3B30}.bar b{background:#151515}
-    .gk{display:flex;gap:3mm}.gk div{flex:1;background:#fff;padding:3mm;text-align:center;font-size:8pt;color:#7a7a7a}.gk b{display:block;font-size:18pt;color:#EF3B30}
-    .cover{background:#151515;color:#fff;border-color:#151515}.kick{color:#EF3B30;font-weight:700;letter-spacing:1pt;font-size:10pt;text-align:center;margin-top:12mm}
-    .logos{display:flex;align-items:center;justify-content:space-around;margin-top:20mm}.logo{width:38mm;height:38mm;border:1pt dashed #EF3B30;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9pt;color:#EF3B30}.logo.gris{border-color:#777;color:#bbb}
-    .score{font-family:PF;font-size:60pt}.score span{color:#EF3B30;margin:0 4mm}
-    .eqs{display:flex;justify-content:space-around;font-weight:700;font-size:11pt;margin-top:4mm}
-    .buteurs{display:flex;gap:10mm;margin-top:14mm}.buteurs ul{flex:1;list-style:none;padding:0;border-top:1pt solid #444}.buteurs li{font-size:9pt;padding:1.2mm 0;border-bottom:.5pt solid #333}.buteurs li b{color:#EF3B30;display:inline-block;width:10mm}.buteurs small{color:#999;margin-left:3mm}
-    .cover .note{color:#999;text-align:center}.cover .pied{border-color:#333}.cover .pied b{color:#fff}
-    .buts td,.buts th{font-size:8.5pt;padding:1.4mm 1.5mm;text-align:left;border-bottom:.5pt solid #ddd}.buts th{color:#7a7a7a;font-size:7.5pt}.buts tr.adv{color:#7a7a7a}.buts tr.nc td:first-child b{color:#EF3B30}
-    .tl{position:relative;height:12mm;border-bottom:1.5pt solid #151515;margin:4mm 0 8mm}.tl i{position:absolute;bottom:-1.5mm;width:3mm;height:3mm;border-radius:50%;background:#EF3B30;margin-left:-1.5mm}.tl i.adv{background:#151515;bottom:3mm}.tl .mi{position:absolute;left:50%;bottom:-5mm;font-size:7pt;color:#7a7a7a;border-left:1pt dashed #999;height:16mm;padding-left:1mm}
-    .oris{display:flex;flex-wrap:wrap;gap:3mm}.o{background:#fff;padding:2.5mm 4mm;font-size:8.5pt}.o b{color:#EF3B30;font-size:14pt;margin-right:2mm}
-    .poss{display:flex;gap:4mm;margin:4mm 0}.poss div{flex:1;background:#fff;padding:4mm;font-size:9pt}.poss b{display:block;font-family:PF;font-size:28pt;color:#EF3B30}.poss .g b{color:#151515}.poss small{display:block;color:#7a7a7a;font-size:7.5pt}
-    .rend td,.rend th{font-size:8.5pt;padding:1.4mm;text-align:center;border-bottom:.5pt solid #ddd}.rend td:first-child,.rend th:first-child{text-align:left}.rend th{font-size:7.5pt;color:#7a7a7a}.sep{border-left:1pt solid #151515}
-    .leg{font-size:8pt;margin-top:4mm}.leg i,.leg b{display:inline-block;width:3mm;height:3mm;background:#EF3B30;margin:0 1.5mm 0 0}.leg b{background:#151515;margin-left:5mm}
-    .tr{display:flex;gap:2mm;height:38mm}.tr .c{flex:1;display:flex;flex-direction:column}.tr .b{height:34mm;display:flex;align-items:flex-end;gap:1mm}.tr .b i,.tr .b b{flex:1;background:#EF3B30;position:relative;min-height:.3mm}.tr .b b{background:#151515}.tr s{position:absolute;top:-4mm;width:100%;text-align:center;font-size:7pt;text-decoration:none;color:#151515}.tr small{font-size:6.5pt;text-align:center;color:#7a7a7a;margin-top:1mm}
-    .ench{display:flex;gap:4mm}.ench div{flex:1;background:#fff;padding:4mm;font-size:8.5pt}.ench b{display:block;font-family:PF;font-size:26pt;color:#EF3B30}.ench .g b{color:#151515}.ench small{display:block;color:#7a7a7a;font-size:7.5pt;margin-top:1mm}
-    .avenir{display:flex;gap:5mm;align-items:center;margin-top:7mm;opacity:.9}.avenir p{flex:1;font-size:9pt}.terrain{width:80mm;height:42mm;border:1pt dashed #999;display:flex;background:#e8e5dc}.terrain span{flex:1;border-right:1pt dashed #999;display:flex;align-items:flex-end;justify-content:center;font-size:6.5pt;color:#999;padding-bottom:2mm}.terrain.carte{background:repeating-linear-gradient(45deg,#e8e5dc,#e8e5dc 3mm,#efece4 3mm,#efece4 6mm)}
-    .terrain.plein span{flex-direction:column;align-items:center;justify-content:center;font-size:9pt;color:#151515;background:#fff;border-right:1pt solid #151515}.terrain.plein b{font-family:PF;font-size:22pt;color:#EF3B30}.terrain.plein small{color:#7a7a7a;font-size:7pt}.terrain.plein{width:100%;height:30mm;border:1pt solid #151515}img.logo{border:none;border-radius:0;object-fit:contain}.numeros{width:80mm;height:20mm;border:1pt dashed #999;display:flex;align-items:center;justify-content:center;color:#999;font-size:10pt}'''
-    CSS = CSS.replace('#EF3B30', accent)
+    CSS = CSS_EQ.replace('#EF3B30', accent)
     html = f'<html><head><meta charset="utf-8"><style>{CSS}</style></head><body>{"".join(P)}</body></html>'
     weasyprint.HTML(string=html, base_url=ICI + '/').write_pdf(sortie)
     return R
