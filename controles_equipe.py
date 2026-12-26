@@ -80,4 +80,62 @@ def tout(xml_path, eq, adv, xlsx_path=None, seule_mt=None, buts_base=None):
     for k, v in R['brut'].items():
         if not 900 <= v <= 1500:
             out.append(f"À vérifier : jeu effectif {k.replace('mt', '')}e mi-temps = {_vid(v)} : minutes des buts peu fiables")
+    # 9. chaque total du rapport retrouvé par un autre chemin
+    out += coherence(R)
+    return out
+
+
+def coherence(R):
+    """Second regard sur les chiffres du rapport d'équipe : chaque total se retrouve par un autre chemin."""
+    out, eq, adv = [], R["eq"], R["adv"]
+    S = R["S"]
+    for t, o in ((eq, adv), (adv, eq)):
+        s = S[t]
+        if s["tirs"] != s["cadres"] + s["hc"] + s["contres"]:
+            out.append(f"À corriger : {t}, {s['tirs']} tirs mais {s['cadres']} cadrés + {s['hc']} hors cadre + {s['contres']} contrés")
+        if s["buts"] > s["cadres"]:
+            out.append(f"À corriger : {t}, plus de buts ({s['buts']}) que de tirs cadrés ({s['cadres']})")
+        nb = sum(1 for b in R["buts"] if b["t"] == t)
+        if nb != s["buts"]:
+            out.append(f"À corriger : {t}, {nb} buts dans la liste des buts, {s['buts']} au tableau")
+        rd = R["rend"][t]
+        for k, lib in ((0, "possessions"), (1, "tirs"), (2, "buts")):
+            tot = sum(v[k] for v in rd.values())
+            att = {0: s["poss"], 1: s["tirs"], 2: s["buts"]}[k]
+            if tot != att:
+                out.append(f"À corriger : {t}, {tot} {lib} dans le rendement par type de possession, {att} au total")
+        if sum(s["types"].values()) != s["poss"]:
+            out.append(f"À corriger : {t}, {sum(s['types'].values())} phases par type, {s['poss']} possessions")
+        tr = R["tr"][t]
+        if sum(tr["tirs"]) != s["tirs"] or sum(tr["buts"]) != s["buts"] or sum(tr["pertes"]) != s["pertes"]:
+            out.append(f"À corriger : {t}, tranches de 5 min ({sum(tr['tirs'])} tirs, {sum(tr['buts'])} buts, {sum(tr['pertes'])} pertes) "
+                       f"différentes du total ({s['tirs']}, {s['buts']}, {s['pertes']})")
+        g, p = R["ench"][t]["gain"], R["ench"][t]["perte"]
+        if g[0] != s["recup"] + s["inter"]:
+            out.append(f"À corriger : {t}, enchaînements sur {g[0]} ballons gagnés, {s['recup'] + s['inter']} au tableau")
+        if p[0] != s["pertes"] + s["pl"]:
+            out.append(f"À corriger : {t}, enchaînements sur {p[0]} ballons perdus, {s['pertes'] + s['pl']} au tableau")
+        if g[1] > S[t]["tirs"] or p[1] > S[o]["tirs"]:
+            out.append(f"À corriger : {t}, plus de tirs après un ballon gagné ou perdu que de tirs")
+        z = R["zones"][t]
+        if sum(z) and sum(z) != s["pertes"] + s["pl"]:
+            out.append(f"À vérifier : {t}, {sum(z)} ballons perdus placés en zone sur {s['pertes'] + s['pl']} (zone oubliée ?)")
+        rf, rdo, rdl = s["rel"]
+        if min(rf, rdo, rdl) < 0:
+            out.append(f"À corriger : {t}, relances négatives")
+    # score au fil du match : +1 à chaque but, et score final = tableau
+    sc = (0, 0)
+    for b in sorted(R["buts"], key=lambda b: b["v"]):
+        sc = (sc[0] + (b["t"] == eq), sc[1] + (b["t"] == adv))
+        if tuple(b["score"]) != sc:
+            out.append(f"À corriger : but {b['t']} {b['min']}', score affiché {b['score'][0]}-{b['score'][1]} au lieu de {sc[0]}-{sc[1]}")
+    if sc != (S[eq]["buts"], S[adv]["buts"]):
+        out.append(f"À corriger : score final {sc[0]}-{sc[1]} au fil des buts, {S[eq]['buts']}-{S[adv]['buts']} au tableau")
+    mins = [b["min"] for b in sorted(R["buts"], key=lambda b: b["v"])]
+    lo, hi = {None: (1, 40), 1: (1, 20), 2: (21, 40)}[R.get("seule")]
+    if mins != sorted(mins) or any(not lo <= m <= hi for m in mins):
+        out.append(f"À corriger : minutes des buts hors de {lo}'-{hi}' ou dans le désordre ({', '.join(map(str, mins))})")
+    pt = sum(R["poss"].values())
+    if pt <= 0:
+        out.append("À corriger : aucun temps de possession")
     return out

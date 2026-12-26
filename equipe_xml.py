@@ -97,14 +97,16 @@ def calc(xml, eq='NC', adv='ADV', seule_mt=None):
         if i['c'].startswith('Recuperation'): tr[a]['pertes'][k]+=1
     # enchaînements : récup/interception -> tir en moins de 10 s ; perte -> tir adverse en moins de 10 s
     ev=[(i['s']+5,i['c']) for i in I]
-    def suite(dep,arr,t,ta):
-        D=[v for v,c in ev if any(c==f'{d} {t}' for d in dep)]
+    def suite(dep,arr,t,ta,dep_adv=()):
+        # dep_adv : actions de l'adversaire qui sont un ballon perdu par t (récupération, interception adverses),
+        # comme dans le tableau (pertes = pertes + ballons rendus + récupérations adverses ; passes loupées + interceptions adverses)
+        D=[v for v,c in ev if any(c==f'{d} {t}' for d in dep) or any(c==f'{d} {ta}' for d in dep_adv)]
         A=[v for v,c in ev if c.split()[0] in arr and c.split()[-1]==ta]
         return len(D),sum(1 for d in D if any(0<a-d<=10 for a in A))
     ench={}
     for t,a in ((eq,adv),(adv,eq)):
         ench[t]=dict(gain=suite(['Recuperation','Interception'],('Tir','But','Poteau'),t,t),
-                     perte=suite(['Perte de balle','Ballon Rendu','Passe Loupee'],('Tir','But','Poteau'),t,a))
+                     perte=suite(['Perte de balle','Ballon Rendu','Passe Loupee'],('Tir','But','Poteau'),t,a,['Recuperation','Interception']))
     pp=sum(1 for i in I if 'Power Play' in i['lab']); gv=sum(1 for i in I if 'Gardien Volant' in i['lab'])
     # zones de perte (descripteurs Zone 1/2/3 dans le sens de l'équipe qui perd le ballon), si taguées
     zones={t:[0,0,0] for t in (eq,adv)}

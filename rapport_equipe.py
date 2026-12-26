@@ -78,7 +78,7 @@ def generer(xml, sortie, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', 
       ligne('Récupérations',N['recup'],A['recup']), ligne('Interceptions',N['inter'],A['inter']),
       ligne('Fautes commises',N['fc'],A['fc']), ligne('Corners',N['corners'],A['corners']), ligne('Coups francs',N['cf'],A['cf'])])
     rf, rdo, rdl = N['rel']
-    gk = f'''<div class="gk"><div><b>{A["cadres"]-A["buts"]}/{A["cadres"]}</b>arrêts</div><div><b>{round((A["cadres"]-A["buts"])/A["cadres"]*100)} %</b>d'arrêts</div>
+    gk = f'''<div class="gk"><div><b>{A["cadres"]-A["buts"]}/{A["cadres"]}</b>arrêts</div><div><b>{f"{round((A['cadres']-A['buts'])/A['cadres']*100)} %" if A["cadres"] else "-"}</b>d'arrêts</div>
     <div><b>{rf+rdo}/{rf+rdo+rdl}</b>relances réussies</div><div><b>{rdo}/{rdo+rdl}</b>relances difficiles</div></div>'''
     P.append(page(2,'L\'essentiel <em>du match</em>', f'<table class="ff"><tr><th>{NC}</th><th></th><th>{adv}</th></tr>{t}</table><h2>Les gardiens de {NC}</h2>{gk}<p class="note">Chiffres de tous les gardiens réunis.</p>'))
     # 3. Les buts
@@ -92,7 +92,7 @@ def generer(xml, sortie, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', 
     LIB = {'ATT 1-2-1':'Attaque placée 1-2-1','ATT 4-0':'Attaque placée 4-0','ATT':'Attaque placée (autre)','Trans OFF':'Transition offensive','Touche OFF':'Touche offensive','Touche DEF':'Touche défensive','Corner':'Corner','Coup Franc':'Coup franc'}
     rows = ''.join(f'<tr><td>{LIB[p]}</td><td>{R["rend"]["NC"][p][0]}</td><td>{R["rend"]["NC"][p][1]}</td><td><b>{R["rend"]["NC"][p][2]}</b></td><td class="sep">{R["rend"]["ADV"][p][0]}</td><td>{R["rend"]["ADV"][p][1]}</td><td><b>{R["rend"]["ADV"][p][2]}</b></td></tr>' for p in LIB if R['rend']['NC'][p][0] or R['rend']['ADV'][p][0])
     mt = lambda k: pc(R['poss'][('NC',k)], R['poss'][('ADV',k)])
-    P.append(page(4,'Possessions <em>et rendement</em>', f'''<div class="poss"><div><b>{pc(pN,pA)} %</b>{mmss(pN)} avec le ballon<small>{N["poss"]} possessions, {round(pN/N["poss"])} s en moyenne</small></div><div class="g"><b>{pc(pA,pN)} %</b>{mmss(pA)} avec le ballon<small>{A["poss"]} possessions, {round(pA/A["poss"])} s en moyenne</small></div></div>
+    P.append(page(4,'Possessions <em>et rendement</em>', f'''<div class="poss"><div><b>{pc(pN,pA)} %</b>{mmss(pN)} avec le ballon<small>{N["poss"]} possessions, {round(pN/N["poss"]) if N["poss"] else 0} s en moyenne</small></div><div class="g"><b>{pc(pA,pN)} %</b>{mmss(pA)} avec le ballon<small>{A["poss"]} possessions, {round(pA/A["poss"]) if A["poss"] else 0} s en moyenne</small></div></div>
     {"" if R.get("seule") else chr(60)+"table class=ff>"+chr(60)+"tr>"+chr(60)+"th>NC"+chr(60)+"/th>"+chr(60)+"th>"+chr(60)+"/th>"+chr(60)+"th>"+adv+chr(60)+"/th>"+chr(60)+"/tr>" + ligne("1re mi-temps (%)",mt("mt1"),100-mt("mt1")) + ligne("2e mi-temps (%)",mt("mt2"),100-mt("mt2")) + chr(60)+"/table>"}
     <h2>Ce que donne chaque type de possession</h2><table class="rend"><tr><th></th><th colspan="3">{NC}</th><th colspan="3" class="sep">{adv}</th></tr><tr><th>Type</th><th>Poss.</th><th>Tirs</th><th>Buts</th><th class="sep">Poss.</th><th>Tirs</th><th>Buts</th></tr>{rows}</table>'''))
     # 5. Tranches et enchaînements
