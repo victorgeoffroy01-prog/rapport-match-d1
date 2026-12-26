@@ -80,7 +80,7 @@ def occasions(occ, buts_equipe=None):
     """occ : résultat de occasions.lire (ctx['occ'])."""
     if not occ or not occ.get("n"):
         return []
-    out = [f"{VER}occasions : {a}" for a in occ.get("a_verifier") or []]
+    out = []                       # les « à vérifier » de la lecture sont déjà affichés par l'appli
     n = occ["n"]
     for o in occ["occasions"]:
         if not o["issue"]:

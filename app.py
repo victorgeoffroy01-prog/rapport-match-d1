@@ -323,6 +323,11 @@ def faire_club(p, bilan_perso=None):
         controles_rc = garde_fous.trier(controles_rc)         # une seule fois chaque message, À corriger d'abord
         if controles_rc_premium:
             controles_rc = [controles_rc_premium] + controles_rc
+        try:                                   # empreinte rangée dans le PDF, relue par « Vérifier un PDF final »
+            import empreinte
+            empreinte.ranger(chemin_club, ctx_club)
+        except Exception as e_:
+            controles_rc = [f"À corriger : empreinte du PDF non rangée ({e_}), la vérification du PDF final ne pourra pas comparer"] + controles_rc
         out["controles_rc"] = controles_rc
         with open(chemin_club, "rb") as f:
             out["club"] = f.read()

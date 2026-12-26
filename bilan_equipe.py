@@ -106,4 +106,6 @@ def bilan(matchs, sortie, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE',
         P.append(page(6, 'Ballons perdus : <em>où sur le terrain</em>', bande(z[eq], NC) + bande(z[adv_code], 'ADVERSAIRES')))
     css = CSS_EQ.replace('#EF3B30', accent) + '.buts small{color:#7a7a7a}.buteurs li small{display:block;margin-left:10mm}'
     weasyprint.HTML(string=f'<html><head><meta charset="utf-8"><style>{css}</style></head><body>{"".join(P)}</body></html>', base_url=ICI + '/').write_pdf(sortie)
+    import empreinte
+    empreinte.ranger(sortie, {})               # pour la vérification du PDF final
     return dict(L=L, tot=tot, eff=eff, rend=rend, ori=ori)

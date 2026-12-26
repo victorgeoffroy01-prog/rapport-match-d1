@@ -650,6 +650,11 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     infos_cartes["verif_erreurs"] += [g[len(garde_fous.COR):] for g in gf if g.startswith(garde_fous.COR)]
     infos_cartes["verif_alertes"] += [g for g in gf if not g.startswith(garde_fous.COR)]
     infos_cartes["nb_pages"] = nb_pages
+    try:                                        # empreinte pour la vérification du PDF final
+        import empreinte
+        empreinte.ranger(output_pdf, {})
+    except Exception as e_:
+        infos_cartes["verif_erreurs"].append(f"empreinte du PDF non rangée ({e_}) : la vérification du PDF final ne pourra pas comparer")
     return output_pdf, alertes, infos_cartes
 
 

@@ -114,4 +114,6 @@ def generer(xml, sortie, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', 
     CSS = CSS_EQ.replace('#EF3B30', accent)
     html = f'<html><head><meta charset="utf-8"><style>{CSS}</style></head><body>{"".join(P)}</body></html>'
     weasyprint.HTML(string=html, base_url=ICI + '/').write_pdf(sortie)
+    import empreinte
+    empreinte.ranger(sortie, {})               # pour la vérification du PDF final
     return R
