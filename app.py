@@ -514,7 +514,7 @@ if res:
     erreurs = list(ic.get("verif_erreurs") or []) + list(res["alertes"]) \
         + ([f"Page temps de jeu non ajoutée : {ic['erreur_tj']}"] if ic.get("erreur_tj") else []) \
         + ([f"XML inutilisable : {ic['erreur_xml']}"] if ic.get("erreur_xml") else []) \
-        + [f"Action sans position : {e}" for e in ic.get("erreurs", [])] \
+        + [e if e.startswith("carte ") else f"Action sans position : {e}" for e in ic.get("erreurs", [])] \
         + ([f"Story : {res['erreur_story']}"] if res.get("erreur_story") else []) + ([f"Post : {res['erreur_post']}"] if res.get("erreur_post") else []) \
         + ([f"Rapport club : {res['erreur_club']}"] if res.get("erreur_club") else []) \
         + ([f"Temps de jeu non calculé : {res['erreur_tdj']}"] if res.get("erreur_tdj") else []) \

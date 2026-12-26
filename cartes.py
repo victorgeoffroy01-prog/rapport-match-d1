@@ -233,10 +233,14 @@ def vers_horizontal(d, vers_droite=True):
     return (L - d.Y).values, d.X.values
 
 
+ECARTS = []   # points des cartes qui ne collent pas au tableau (vidé par generer, lu par garde_fous)
+
+
 def tracer(ax, df, fam, equipes, mode):
     """mode = 'commune' (site uniquement) ou nom d'équipe."""
     demi = fam.get("demi", False)
     terrain(ax, demi=demi)
+    x0, x1 = ax.get_xlim(); y0, y1 = ax.get_ylim()
     for k, eq in enumerate(equipes):
         if mode != "commune" and eq != mode:
             continue
@@ -246,6 +250,16 @@ def tracer(ax, df, fam, equipes, mode):
         hx, hy = vers_horizontal(p, vers_droite=droite)
         hx, hy = ecarter(hx, hy)
         acts = p.action.values
+        # contrôle : chaque action de l'équipe = un point visible sur la carte
+        for act in fam["actions"]:
+            tot = int(((df.equipe == eq) & (df.action == act)).sum())
+            m = acts == act
+            vis = int((np.isfinite(hx[m]) & np.isfinite(hy[m]) & (hx[m] >= x0) & (hx[m] <= x1)
+                       & (hy[m] >= y0) & (hy[m] <= y1)).sum())
+            if vis != tot:
+                e = (fam["kicker"], eq, act, vis, tot)
+                if e not in ECARTS:
+                    ECARTS.append(e)
         # buts dessinés en dernier (au-dessus)
         for act, (mk, plein) in sorted(fam["actions"].items(), key=lambda a: a[1][0] == "ballon"):
             m = acts == act
@@ -524,6 +538,7 @@ def generer(xml_path, equipes, out_pdf, num_depart=1, team_stats=None, dossier_p
     # France en bleu si elle joue, sinon la 1re équipe (domicile)
     equipes = sorted(equipes, key=lambda e: e.upper() != "FRANCE")
     df = lire_xml(xml_path, equipes)
+    ECARTS.clear()
     erreurs = controler(df)
     alertes = []
     if team_stats:
@@ -542,6 +557,7 @@ def generer(xml_path, equipes, out_pdf, num_depart=1, team_stats=None, dossier_p
                         else:
                             msg += ". Aucun tag suspect dans le XML : vérifie que feuille brute et XML viennent du même export"
                     alertes.append(msg)
+    df_brut = df
     df, retires = dedoublonner_duels(df, equipes)
     infos = [f"Duel ID {i} retiré : doublon d'un duel {equipes[0]} au même moment" for i in retires]
     df = ajouter_pertes_adverses(df, equipes)
@@ -556,4 +572,12 @@ def generer(xml_path, equipes, out_pdf, num_depart=1, team_stats=None, dossier_p
                 png_site(dossier_png, fam, df, equipes)
     if dossier_png:
         pngs = sorted(os.path.join(dossier_png, f) for f in os.listdir(dossier_png))
+    for fam_, eq, act, vis, tot in ECARTS:
+        erreurs.append(f"carte « {fam_} » {eq} : {vis} point(s) « {act} » visibles pour {tot} action(s) au tableau "
+                       f"(position manquante ou hors du terrain dessiné)")
+    # le tableau compte tous les tags, la carte retire les duels en double : l'écart doit se voir
+    for i in retires:
+        r = df_brut[df_brut.id == i].iloc[0]
+        alertes.append(f"carte « Duels offensifs » : duel {r.equipe} ID {i} ({_vid_(r.t)} vidéo) retiré de la carte "
+                       f"car doublon d'un duel {equipes[0]} au même moment, alors que le tableau le compte")
     return dict(pdf=out_pdf, pages=len(FAMILLES), erreurs=erreurs, alertes=alertes, infos=infos, png=pngs)
