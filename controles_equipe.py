@@ -116,11 +116,11 @@ def coherence(R):
             out.append(f"À corriger : {t}, {nb} buts dans la liste des buts, {s['buts']} au tableau")
         rd = R["rend"][t]
         for k, lib in ((0, "possessions"), (1, "tirs"), (2, "buts")):
-            tot = sum(v[k] for v in rd.values())
+            tot = sum(v[k] for p, v in rd.items() if not (k == 0 and p in ('Penalty', 'Jet Franc')))
             att = {0: s["poss"], 1: s["tirs"], 2: s["buts"]}[k]
             if tot != att:
                 out.append(f"À corriger : {t}, {tot} {lib} dans le rendement par type de possession, {att} au total")
-        if sum(s["types"].values()) != s["poss"]:
+        if sum(v for p, v in s["types"].items() if p not in ('Penalty', 'Jet Franc')) != s["poss"]:
             out.append(f"À corriger : {t}, {sum(s['types'].values())} phases par type, {s['poss']} possessions")
         tr = R["tr"][t]
         if sum(tr["tirs"]) != s["tirs"] or sum(tr["buts"]) != s["buts"] or sum(tr["pertes"]) != s["pertes"]:

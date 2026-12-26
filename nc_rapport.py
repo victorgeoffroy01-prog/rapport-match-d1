@@ -70,8 +70,8 @@ def contexte(xml, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', adv='AD
     x = dict(club=eq, adv=adv.upper(), club_long=nom_eq.upper(), adv_long=adv.upper(), A=A, B=B, c1=accent, c2='#111111',
              logo_club=_uri(logo) or _logo_texte(eq), logo_adv=_uri(logo_adv) or _logo_texte(adv),
              journee=date, competition='', type_match=type_match, seule=R.get('seule'))
-    de_ = lambda n: f"d'{n}" if n[:1].upper() in "AEIOUYÉÈÊ" else f"de {n}"
-    x['de_adv'], x['de_club'] = de_(x['adv_long']), de_(x['club_long'])      # élision : d'ATJD, de U23
+    import pages_communes as PC
+    x['de_adv'], x['de_club'] = PC.de_(x['adv_long']), PC.de_(x['club_long'])      # élision : d'ATJD, de NOUVELLE-CALÉDONIE
     x['kicker'] = 'Rapport de match - ' + type_match + (f' - {date}' if date else '') + \
         (f" - {'1re' if R['seule'] == 1 else '2e'} mi-temps seulement" if R.get('seule') else '')
     x['resultat'] = 'VICTOIRE' if A['buts'] > B['buts'] else ('DÉFAITE' if A['buts'] < B['buts'] else 'MATCH NUL')
@@ -171,99 +171,13 @@ def contexte(xml, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', adv='AD
              ("Corner", "corners"), ("Coup franc", "coups_francs")]
     mx = max([A[k] for _, k in types] + [B[k] for _, k in types] + [1])
     x['types_poss'] = [dict(lib=l, a=A[k], b=B[k], wa=round(100 * A[k] / mx, 2), wb=round(100 * B[k] / mx, 2)) for l, k in types]
-    # rendement par type
-    rd = R['rend']
-    x['rendement'] = [dict(lib=LIB[p], a=rd[eq][p], b=rd[adv_code][p]) for p in LIB if rd[eq][p][0] or rd[adv_code][p][0]]
-    x['y_ench'] = 172 + (len(x['rendement']) + 3) * 27 + 24
-    e = R['ench']
-    x['ench'] = dict(gain_tirs=e[eq]['gain'][1], gains=e[eq]['gain'][0], gain_tirs_adv=e[adv_code]['gain'][1],
-                     perte_tirs=e[eq]['perte'][1], pertes=e[eq]['perte'][0])
-    # tranches
-    JJ = range(8) if not R.get('seule') else (range(0, 4) if R['seule'] == 1 else range(4, 8))
-    x['tranches'] = {}
-    for cle in ('tirs', 'buts', 'pertes'):
-        va, vb = R['tr'][eq][cle], R['tr'][adv_code][cle]
-        m = max([va[j] for j in JJ] + [vb[j] for j in JJ] + [1])
-        x['tranches'][cle] = [dict(a=va[j], b=vb[j], ha=round(va[j] / m * 150), hb=round(vb[j] / m * 150),
-                                   lib=f"{j * 5 + 1}-{j * 5 + 5}") for j in JJ]
-    # gardiens (tous réunis)
-    rf, rdo, rdl = A['relances']
+    # pages communes (possessions par type, enchaînements, tranches, temps forts, gardiens, zones)
+    import pages_communes as PC
     pp_enc = sum(1 for b in bc if not b['pour'] and 'gardien sorti' in b['pp_txt'])
-    enc = B['buts'] - pp_enc
-    x['gk'] = dict(cadres=B['cadres'] - pp_enc, arrets=B['cadres'] - B['buts'], buts=enc,
-                   pct=f"{round(100 * (B['cadres'] - B['buts']) / (B['cadres'] - pp_enc))} %" if B['cadres'] - pp_enc else '-',
-                   buts_pp=(f"+ {pp_enc} en power play, gardien sorti" if pp_enc else "tous gardiens réunis"),
-                   rf=rf, rel_ok=rf + rdo, rel_tot=rf + rdo + rdl, rd_ok=rdo, rd_tot=rdo + rdl,
-                   rd_pct=f"{round(100 * rdo / (rdo + rdl))} % de réussite" if rdo + rdl else "aucune")
-    # zones
-    def zones(z):
-        s = sum(z)
-        if not s:
-            return None
-        mz = max(z) or 1
-        return dict(n=s, z=[dict(n=v, pct=round(100 * v / s), lib=l, op=f"{0.06 + 0.3 * v / mz:.2f}")
-                            for v, l in zip(z, ("Zone défensive", "Milieu", "Zone offensive"))])
-    x['zones_nc'], x['zones_adv'] = zones(R['zones'][eq]), zones(R['zones'][adv_code])
-    x['mom'] = momentum(I, eq, adv_code, minute, R, x)
+    x.update(PC.contexte(xml, eq, adv_code, A, B, bc, pp_enc, R.get('seule'), minute, R=dict(R, _minute=minute)))
+    R = x['R']
     x['R'] = R
     return x
-
-
-# Temps forts, VERSION TEST : poids du momentum des rapports Basic, sans ce qui demande une position sur le terrain.
-# Les ballons gagnés, duels gagnés et fautes subies comptent partout (pas seulement dans le camp adverse), à poids réduit.
-POIDS_NC = [("Tir cadré (but compris)", ('Tir Cadre', 'But'), 3), ("Tir hors cadre, poteau ou contré", ('Tir HC', 'Poteau', 'Tir Contre'), 1.5),
-            ("Corner", ('Corner',), 1), ("Coup franc", ('Coup Franc',), 1), ("Touche offensive", ('Touche OFF',), 0.5),
-            ("Transition offensive", ('Trans OFF',), 0.5), ("Récupération ou interception", ('Recuperation', 'Interception'), 0.5),
-            ("Duel offensif gagné", ('Duel Gagne OFF',), 0.25), ("Faute subie", ('Faute Subie',), 0.25)]
-PHASES_MOM = ('Corner', 'Coup Franc', 'Touche OFF', 'Trans OFF')
-
-
-def momentum(I, eq, adv, minute, R, x):
-    """Pression offensive par tranche de 2 minutes de jeu effectif : barre nette (NC moins adversaire)."""
-    val = {eq: [0.0] * 40, adv: [0.0] * 40}
-    detail = {eq: Counter(), adv: Counter()}
-    for i in I:
-        w = i['c'].split()
-        if len(w) < 2 or w[-1] not in val:
-            continue
-        t, base = w[-1], ' '.join(w[:-1])
-        for lib, codes, p in POIDS_NC:
-            if base in codes:
-                tv = i['s'] if base in PHASES_MOM else i['s'] + 5      # phase : début ; action : moment du clic
-                m = minute(tv)
-                val[t][m - 1] += p
-                detail[t][lib] += 1
-    D0 = 0 if not R.get('seule') else (0 if R['seule'] == 1 else 20)
-    nt = 20 if not R.get('seule') else 10
-    tr = []
-    for k in range(nt):
-        a = sum(val[eq][D0 + 2 * k:D0 + 2 * k + 2]); b = sum(val[adv][D0 + 2 * k:D0 + 2 * k + 2])
-        tr.append(dict(a=round(a, 2), b=round(b, 2), net=round(a - b, 2), lib=f"{D0 + 2 * k}-{D0 + 2 * k + 2}'"))
-    mx = max([abs(t['net']) for t in tr] + [1])
-    larg = 680 / nt
-    for k, t in enumerate(tr):
-        t['h'] = round(abs(t['net']) / mx * 120)
-        t['x'] = round(k * larg + larg * 0.12)
-        t['w'] = round(larg * 0.76)
-    buts = []
-    for b in x['buts_chrono']:
-        k = min(nt - 1, max(0, int((int(b['minute'][:-1]) - 1 - D0) // 2)))
-        buts.append(dict(pour=b['pour'], minute=b['minute'], k=k))
-    pile = Counter()
-    for b in buts:
-        b['etage'] = pile[(b['k'], b['pour'])]
-        pile[(b['k'], b['pour'])] += 1
-        b['x'] = round(b['k'] * larg + larg / 2 - 13)
-        t = tr[b['k']]
-        haut = t['h'] if (t['net'] >= 0) == b['pour'] else 0
-        b['y'] = (170 - haut - 28 - b['etage'] * 22) if b['pour'] else (172 + haut + 4 + b['etage'] * 22)
-    tot_a, tot_b = round(sum(val[eq]), 2), round(sum(val[adv]), 2)
-    return dict(tr=tr, buts=buts, nt=nt, larg=round(larg, 2), mi=not R.get('seule'),
-                dom_a=sum(1 for t in tr if t['net'] > 0), dom_b=sum(1 for t in tr if t['net'] < 0),
-                egal=sum(1 for t in tr if t['net'] == 0), tot_a=tot_a, tot_b=tot_b,
-                poids=[dict(lib=l, p=f"{p:g}".replace('.', ','), na=detail[eq][l], nb=detail[adv][l]) for l, _, p in POIDS_NC],
-                reperes=[dict(x=round(k * larg * (2 if nt == 20 else 1)), lib=f"{D0 + 4 * k}'") for k in range(nt // 2 + 1)] if nt == 20 else
-                        [dict(x=round(k * larg * 2), lib=f"{D0 + 4 * k}'") for k in range(nt // 2 + 1)])
 
 
 def generer(xml, sortie, **k):
@@ -301,14 +215,8 @@ def relire(pdf, x):
         dessus = [m[4] for m in mots if abs(m[1] - y0) > 1.5 and m[3] > y0 - 2]
         if dessus:
             out.append(f"À corriger : page {k:02d}, texte qui touche le pied de page ({' '.join(dessus[:6])})")
-    # temps forts : points par action x nombre d'actions = total = somme des tranches
-    mo = x.get('mom')
-    if mo:
-        for cote, tot, cle in (('a', mo['tot_a'], 'na'), ('b', mo['tot_b'], 'nb')):
-            par_action = sum(float(p['p'].replace(',', '.')) * p[cle] for p in mo['poids'])
-            tranches = sum(t[cote] for t in mo['tr'])
-            if abs(par_action - tot) > 1e-6 or abs(tranches - tot) > 1e-6:
-                out.append(f"À corriger : temps forts, total {tot:g} mais {par_action:g} par action et {tranches:g} par tranche")
+    import pages_communes as PC
+    out += [m for m in PC.controler(x) if 'temps forts' in m or 'tranches' in m or 'possessions par type' in m]
     ctx = {k: v for k, v in x.items() if k not in ('html', 'logo_club', 'logo_adv')}
     textes = None
     if x.get('bilan_perso'):           # chiffres écrits à la main : signalés à vérifier, pas pris pour du calcul

@@ -20,7 +20,11 @@
 {% if vois('occasions') and occ and occ.n %}{% include 'P04b.j2' %}{% endif %}
 {% if vois('zones') and zones %}{% include 'P04c.j2' %}{% endif %}
 {% if vois('possession') and poss %}{% include 'P05.j2' %}{% endif %}
+{% if vois('rendement') and rendement %}{% include 'N04.j2' %}{% endif %}
+{% if vois('temps_forts') and mom %}{% include 'N05.j2' %}{% endif %}
+{% if vois('tranches') and tranches %}{% include 'N06.j2' %}{% endif %}
 {% if vois('temps_jeu') and tdj %}{% include 'P06.j2' %}{% endif %}
 {% if vois('joueurs') %}{% include 'P07.j2' %}{% endif %}
+{% if vois('gardiens') and gk %}{% include 'N07.j2' %}{% endif %}
 {% if vois('fiches_joueurs') and fiches_joueurs %}{% include 'P08.j2' %}{% endif %}
 </body></html>

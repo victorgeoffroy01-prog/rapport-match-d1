@@ -593,6 +593,7 @@ def club(ctx, raw_path, compo_path, xml_path=None, tdj=None, goals_path=None, pa
     if xml_path:
         L.append(("tags du XML", lambda: CT.tout(m.inst, [c, adv], {c: ctx.get("buts_club") or [], adv: ctx.get("buts_adv") or []})))
         L.append(("occasions", lambda: CM.occasions(ctx.get("occ"), ctx["A"]["buts"])))
+        L.append(("pages communes", lambda: list(ctx.get("controles_pc") or [])))
     if m.taguee(adv):
         L += [(f"actions sans joueur {adv}", lambda: sans_joueur(m, adv, n_csc(ctx.get("buts_adv")))),
               (f"buteurs {adv}", lambda: buteurs(m, adv, ctx.get("buts_adv")))]

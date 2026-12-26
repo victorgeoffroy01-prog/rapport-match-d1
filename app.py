@@ -127,8 +127,12 @@ CONTENU_CLUB = [("couverture", "Couverture : score, buteurs, passeurs et minutes
                 ("occasions", "Occasions : qui crée, qui finit (bouton Occasions)", "XML"),
                 ("zones", "Pertes de balle par zone du terrain (défense, milieu, attaque)", "XML"),
                 ("possession", "Temps avec le ballon, par mi-temps", "XML"),
+                ("rendement", "Ce que donne chaque possession : possessions, tirs et buts par type, enchaînements", "XML"),
+                ("temps_forts", "Temps forts : qui pousse, tranche de 2 minutes par tranche de 2 minutes", "XML"),
+                ("tranches", "Le match tranche par tranche : tirs, buts et pertes par 5 minutes", "XML"),
                 ("temps_jeu", "Temps de jeu effectif", "temps de jeu (appli ou XML)"),
                 ("joueurs", "Tableau des joueurs et gardien", None),
+                ("gardiens", "Les gardiens : arrêts, relances, buts encaissés par origine", "XML"),
                 ("fiches_joueurs", "Une page par joueur : photo, numéro, stats détaillées", None)]
 
 
@@ -156,6 +160,7 @@ if club_actif:
         with st.expander(f"Rapport {niveau} : contenu et réglages"):
             contenu_club = CONTENU_CLUB + ([("cartes", "Cartes de terrain", "XML avec positions")] if niveau == "Premium" else [])
             dispo_club = {"possession": bool(xml_file), "occasions": bool(xml_file), "zones": bool(xml_file), "cartes": xml_pos,
+                          "rendement": bool(xml_file), "temps_forts": bool(xml_file), "tranches": bool(xml_file), "gardiens": bool(xml_file),
                           "temps_jeu": bool(tj_file or xml_file)}
             sections_club = cocher(contenu_club, dispo_club, "c")
             c_def = rapport_club.couleurs(equipe_analysee)

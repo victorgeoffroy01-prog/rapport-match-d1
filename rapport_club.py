@@ -201,7 +201,7 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
     # mise en page club_v2 : celle du canevas ARTISTES - MTP validé et envoyé au coach (déc. 2026).
     # sections cochées dans l'appli (None = tout) : couverture, essentiel, buts, tirs_duels, possession,
     # temps_jeu, joueurs. Les pages retirées disparaissent, la numérotation se resserre.
-    env = jinja2.Environment(loader=jinja2.FileSystemLoader(os.path.join(ICI, "club_v2")))
+    env = jinja2.Environment(loader=jinja2.FileSystemLoader([os.path.join(ICI, "club_v2"), os.path.join(ICI, "nc_v2")]))
     ctx["profils"] = profils or {}
     ctx["encaisses_pp"] = power_play.buts_encaisses(xml_path, PM.load_compo(compo_path), [club, adv])[club]
     x2 = contexte_v2(ctx, xml_path, tdj)
@@ -211,6 +211,24 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
     ctx["occ"] = x2["occ"]                       # gardé pour les contrôles de l'appli
     ctx["zones"], ctx["zones_adv"] = x2["zones"], x2["zones_adv"]
     ctx["buts_chrono"], ctx["fiches_joueurs"] = x2["buts_chrono"], x2["fiches_joueurs"]   # relus par garde_fous
+    # pages communes avec la NC (même calcul, même mise en page) : possessions par type, enchaînements,
+    # tranches de 5 min, temps forts, gardiens. Minutes : repères du chrono s'il y en a, sinon temps effectif.
+    x2["rendement"] = x2["mom"] = x2["tranches"] = x2["gk"] = None
+    if xml_path:
+        import pages_communes as PC
+        ori_adv = [dict(lib=k, n=v) for k, v in sorted((origines_adv or {}).items(), key=lambda kv: (-kv[1], kv[0]))]
+        buts_pc = [dict(pour=b["pour"], minute=b["minute"]) for b in x2["buts_chrono"]]
+        try:
+            garde = {k: x2.get(k) for k in ("zones", "zones_adv")}      # le club a sa propre page des zones (par joueur)
+            x2.update(PC.contexte(xml_path, club, adv, A, B, buts_pc, len(ctx.get("encaisses_pp") or []),
+                                  minute=PC.minute_chrono(xml_path), ori_adv=ori_adv,
+                                  club_long=ctx["club_long"], adv_long=ctx["adv_long"]))
+            x2.update(garde)
+            x2["zones_nc"] = None
+            ctx["pages_communes"] = {k: x2[k] for k in ("rendement", "ench", "tranches", "mom", "gk")}   # relu par les contrôles
+            ctx["controles_pc"] = PC.controler(dict(x2, A=A, B=B))
+        except Exception as e:
+            ctx["controles_pc"] = [f"À corriger : pages communes non ajoutées ({type(e).__name__} : {e})"]
     # Ajustement automatique : si un bloc sort du cadre, il passe sur une page suivante ; sinon on resserre les lignes.
     vois = lambda k: sections is None or k in sections
     for _ in range(6):

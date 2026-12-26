@@ -2,12 +2,13 @@
 Codes « Catégorie EQ » (ex. « Tir HC NC », « Tir HC ADV »). Le moment d'une action = start + 5 s
 (tags d'action ouverts 5 s avant le clic). Minutes des buts estimées sur le temps de jeu effectif :
 union des phases de jeu de la mi-temps, recalée sur 20:00 (même méthode que le temps de jeu Nacsport)."""
-import xml.etree.ElementTree as ET, collections, sys
+import unicodedata, xml.etree.ElementTree as ET, collections, sys
 PH=['ATT 1-2-1','ATT 4-0','ATT','Trans OFF','Touche OFF','Touche DEF','Corner','Coup Franc','Penalty','Jet Franc']
 def lire(xml):
     I=[]
     for i in ET.parse(xml).getroot().find('ALL_INSTANCES').findall('instance'):
-        c=' '.join(i.findtext('code').split())
+        # sans accents ni espaces doublés : « Tir Contré » et « Tir Contre » sont le même bouton
+        c=' '.join(unicodedata.normalize('NFKD',i.findtext('code')).encode('ascii','ignore').decode().split())
         lab=[l.findtext('text') for l in i.findall('label')]
         I.append(dict(c=c,s=float(i.findtext('start')),e=float(i.findtext('end')),lab=lab))
     return I
@@ -40,7 +41,8 @@ def calc(xml, eq='NC', adv='ADV', seule_mt=None):
           fs=T(f'Faute Subie {t}'),fc=T(f'Faute Subie {a}'),corners=T(f'Corner {t}'),cf=T(f'Coup Franc {t}'),
           pd=T(f'Passe Desicive {t}'),rel=(T(f'Relance Facile Reussi {t}'),T(f'Relance Difficile Reussi {t}'),T(f'Relance Difficile Loupee {t}')),
           types={p:T(f'{p} {t}') for p in PH})
-        S[t]['poss']=sum(S[t]['types'].values())
+        # même définition que le rapport club : penalty et jet franc ne sont pas des possessions
+        S[t]['poss']=sum(v for k,v in S[t]['types'].items() if k not in ('Penalty','Jet Franc'))
     phases=[dict(i,p=eq_ph(i['c'])[0],t=eq_ph(i['c'])[1]) for i in I if eq_ph(i['c'])]
     # temps avec le ballon, par mi-temps
     def union(iv):
@@ -85,7 +87,9 @@ def calc(xml, eq='NC', adv='ADV', seule_mt=None):
     for i in I:
         w=i['c'].split()
         if w[0] in ('Tir','But','Poteau') and w[-1] in (eq,adv):
-            ph=phase_de(i['s']+5,w[-1])
+            # même règle que le contrôle « tir hors phase » (controles_tags) : phase de l'équipe qui chevauche [début du tag, +6 s]
+            c=[p for p in phases if p['t']==w[-1] and p['s']<=i['s']+6 and i['s']<=p['e']]
+            ph=max(c,key=lambda p:p['s']) if c else None
             if ph: rend[w[-1]][ph['p']][1]+=1; rend[w[-1]][ph['p']][2]+= w[0]=='But'
     # tranches de 5 min
     tr={t:{k:[0]*8 for k in ('tirs','buts','pertes')} for t in (eq,adv)}
