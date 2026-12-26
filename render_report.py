@@ -604,6 +604,24 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
             xml_path=xml_path if infos_cartes["pdf"] else None, tj=tj, xml_possession=xml_path)
     except Exception as e:
         infos_cartes["json_site"], infos_cartes["erreur_json"] = None, str(e)
+    # le JSON du site doit dire ce que dit le PDF
+    if infos_cartes.get("json_site"):
+        try:
+            import controles_json
+            cc = None
+            if infos_cartes["pdf"]:
+                eqs = sorted([team_a, team_b], key=lambda e: e.upper() != "FRANCE")
+                d_ = cartes.lire_xml(xml_path, eqs)
+                d_, _ = cartes.dedoublonner_duels(d_, eqs)
+                d_ = cartes.ajouter_pertes_adverses(d_, eqs)
+                utiles = {a_ for f_ in cartes.FAMILLES for a_ in f_["actions"]}
+                d_ = d_[d_.action.isin(utiles) & d_.X.notna() & d_.equipe.notna()]
+                cc = d_.groupby(["equipe", "action"]).size().to_dict()
+            infos_cartes["erreurs_json"] = controles_json.controler(
+                infos_cartes["json_site"], (context["score_a"], context["score_b"]),
+                {team_a: buteurs_a, team_b: buteurs_b}, load_compo(compo_path), cc)
+        except Exception as e_:
+            infos_cartes["erreurs_json"] = [f"À corriger : JSON du site non contrôlé ({type(e_).__name__} : {e_})"]
 
     # Vérification finale du PDF assemblé (relu comme par un lecteur et par le site D1)
     nb_pages = avant_cartes + infos_cartes["pages"] + infos_cartes["pages_extras"]
@@ -657,7 +675,7 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     infos_cartes["verif_erreurs"] += [g[len(garde_fous.COR):] for g in gf if g.startswith(garde_fous.COR)]
     infos_cartes["verif_alertes"] += [g for g in gf if not g.startswith(garde_fous.COR)]
     infos_cartes["nb_pages"] = nb_pages
-    infos_cartes["verif_erreurs"] += [g[len(garde_fous.COR):] for g in infos_cartes.get("erreurs_legende", []) if g.startswith(garde_fous.COR)]
+    infos_cartes["verif_erreurs"] += [g[len(garde_fous.COR):] for g in infos_cartes.get("erreurs_legende", []) + infos_cartes.get("erreurs_json", []) if g.startswith(garde_fous.COR)]
     infos_cartes["verif_alertes"] += [g for g in infos_cartes.get("erreurs_legende", []) if not g.startswith(garde_fous.COR)]
     try:                                        # empreinte pour la vérification du PDF final
         import empreinte
