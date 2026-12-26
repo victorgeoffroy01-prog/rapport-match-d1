@@ -43,6 +43,8 @@ def _mmss(s):
 def contexte(xml, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', adv='ADVERSAIRE', type_match='Match de préparation',
              date='', logo=None, logo_adv=None, accent='#FF1F15', seule_mt=None, bilan_perso=None):
     R = EX.calc(xml, eq, adv_code, seule_mt)
+    minute = R.pop('_minute')            # temps vidéo -> minute de jeu effectif (même calcul que les buts)
+    R.pop('_I')
     I = EX.lire(xml)
     cnt = Counter(i['c'] for i in I)
     T = lambda c: cnt.get(c, 0)
@@ -202,8 +204,66 @@ def contexte(xml, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', adv='AD
     x['zones_nc'], x['zones_adv'] = zones(R['zones'][eq]), zones(R['zones'][adv_code])
     if x['zones_nc'] and not x['zones_adv']:
         x['zones_adv'] = dict(n=0, z=[dict(n=0, pct=0, lib=l, op='0') for l in ("Zone défensive", "Milieu", "Zone offensive")])
+    x['mom'] = momentum(I, eq, adv_code, minute, R, x)
     x['R'] = R
     return x
+
+
+# Temps forts, VERSION TEST : poids du momentum des rapports Basic, sans ce qui demande une position sur le terrain.
+# Les ballons gagnés, duels gagnés et fautes subies comptent partout (pas seulement dans le camp adverse), à poids réduit.
+POIDS_NC = [("Tir cadré (but compris)", ('Tir Cadre', 'But'), 3), ("Tir hors cadre, poteau ou contré", ('Tir HC', 'Poteau', 'Tir Contre'), 1.5),
+            ("Corner", ('Corner',), 1), ("Coup franc", ('Coup Franc',), 1), ("Touche offensive", ('Touche OFF',), 0.5),
+            ("Transition offensive", ('Trans OFF',), 0.5), ("Récupération ou interception", ('Recuperation', 'Interception'), 0.5),
+            ("Duel offensif gagné", ('Duel Gagne OFF',), 0.25), ("Faute subie", ('Faute Subie',), 0.25)]
+PHASES_MOM = ('Corner', 'Coup Franc', 'Touche OFF', 'Trans OFF')
+
+
+def momentum(I, eq, adv, minute, R, x):
+    """Pression offensive par tranche de 2 minutes de jeu effectif : barre nette (NC moins adversaire)."""
+    val = {eq: [0.0] * 40, adv: [0.0] * 40}
+    detail = {eq: Counter(), adv: Counter()}
+    for i in I:
+        w = i['c'].split()
+        if len(w) < 2 or w[-1] not in val:
+            continue
+        t, base = w[-1], ' '.join(w[:-1])
+        for lib, codes, p in POIDS_NC:
+            if base in codes:
+                tv = i['s'] if base in PHASES_MOM else i['s'] + 5      # phase : début ; action : moment du clic
+                m = minute(tv)
+                val[t][m - 1] += p
+                detail[t][lib] += 1
+    D0 = 0 if not R.get('seule') else (0 if R['seule'] == 1 else 20)
+    nt = 20 if not R.get('seule') else 10
+    tr = []
+    for k in range(nt):
+        a = sum(val[eq][D0 + 2 * k:D0 + 2 * k + 2]); b = sum(val[adv][D0 + 2 * k:D0 + 2 * k + 2])
+        tr.append(dict(a=round(a, 2), b=round(b, 2), net=round(a - b, 2), lib=f"{D0 + 2 * k}-{D0 + 2 * k + 2}'"))
+    mx = max([abs(t['net']) for t in tr] + [1])
+    larg = 680 / nt
+    for k, t in enumerate(tr):
+        t['h'] = round(abs(t['net']) / mx * 120)
+        t['x'] = round(k * larg + larg * 0.12)
+        t['w'] = round(larg * 0.76)
+    buts = []
+    for b in x['buts_chrono']:
+        k = min(nt - 1, max(0, int((int(b['minute'][:-1]) - 1 - D0) // 2)))
+        buts.append(dict(pour=b['pour'], minute=b['minute'], k=k))
+    pile = Counter()
+    for b in buts:
+        b['etage'] = pile[(b['k'], b['pour'])]
+        pile[(b['k'], b['pour'])] += 1
+        b['x'] = round(b['k'] * larg + larg / 2 - 13)
+        t = tr[b['k']]
+        haut = t['h'] if (t['net'] >= 0) == b['pour'] else 0
+        b['y'] = (170 - haut - 28 - b['etage'] * 22) if b['pour'] else (172 + haut + 4 + b['etage'] * 22)
+    tot_a, tot_b = round(sum(val[eq]), 2), round(sum(val[adv]), 2)
+    return dict(tr=tr, buts=buts, nt=nt, larg=round(larg, 2), mi=not R.get('seule'),
+                dom_a=sum(1 for t in tr if t['net'] > 0), dom_b=sum(1 for t in tr if t['net'] < 0),
+                egal=sum(1 for t in tr if t['net'] == 0), tot_a=tot_a, tot_b=tot_b,
+                poids=[dict(lib=l, p=f"{p:g}".replace('.', ','), na=detail[eq][l], nb=detail[adv][l]) for l, _, p in POIDS_NC],
+                reperes=[dict(x=round(k * larg * (2 if nt == 20 else 1)), lib=f"{D0 + 4 * k}'") for k in range(nt // 2 + 1)] if nt == 20 else
+                        [dict(x=round(k * larg * 2), lib=f"{D0 + 4 * k}'") for k in range(nt // 2 + 1)])
 
 
 def generer(xml, sortie, **k):
@@ -241,6 +301,14 @@ def relire(pdf, x):
         dessus = [m[4] for m in mots if abs(m[1] - y0) > 1.5 and m[3] > y0 - 2]
         if dessus:
             out.append(f"À corriger : page {k:02d}, texte qui touche le pied de page ({' '.join(dessus[:6])})")
+    # temps forts : points par action x nombre d'actions = total = somme des tranches
+    mo = x.get('mom')
+    if mo:
+        for cote, tot, cle in (('a', mo['tot_a'], 'na'), ('b', mo['tot_b'], 'nb')):
+            par_action = sum(float(p['p'].replace(',', '.')) * p[cle] for p in mo['poids'])
+            tranches = sum(t[cote] for t in mo['tr'])
+            if abs(par_action - tot) > 1e-6 or abs(tranches - tot) > 1e-6:
+                out.append(f"À corriger : temps forts, total {tot:g} mais {par_action:g} par action et {tranches:g} par tranche")
     ctx = {k: v for k, v in x.items() if k not in ('html', 'logo_club', 'logo_adv')}
     textes = None
     if x.get('bilan_perso'):           # chiffres écrits à la main : signalés à vérifier, pas pris pour du calcul

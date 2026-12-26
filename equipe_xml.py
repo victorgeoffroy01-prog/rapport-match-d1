@@ -121,6 +121,6 @@ def calc(xml, eq='NC', adv='ADV', seule_mt=None):
         if k not in (0,1,2): continue
         if i['c'] in (f'Perte de balle {eq}',f'Ballon Rendu {eq}',f'Passe Loupee {eq}') or i['c'] in (f'Recuperation {adv}',f'Interception {adv}'): zones[eq][k]+=1
         if i['c'] in (f'Perte de balle {adv}',f'Ballon Rendu {adv}',f'Passe Loupee {adv}') or i['c'] in (f'Recuperation {eq}',f'Interception {eq}'): zones[adv][k]+=1
-    return dict(zones=zones,eq=eq,adv=adv,S=S,poss=poss,buts=buts,rend=rend,tr=tr,ench=ench,pp=pp,gv=gv,brut=brut,mt2=mt2,seule=seule_mt if mt2 is None else None)
+    return dict(_minute=minute,_I=I,zones=zones,eq=eq,adv=adv,S=S,poss=poss,buts=buts,rend=rend,tr=tr,ench=ench,pp=pp,gv=gv,brut=brut,mt2=mt2,seule=seule_mt if mt2 is None else None)
 if __name__=='__main__':
     import json,pprint; r=calc(sys.argv[1]); pprint.pprint({k:v for k,v in r.items()},width=160)
