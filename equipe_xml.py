@@ -17,11 +17,16 @@ def eq_ph(c):
         for t in EQ:
             if c==f'{p} {t}': return p,t
     return None
-def calc(xml, eq='NC', adv='ADV'):
+def calc(xml, eq='NC', adv='ADV', seule_mt=None):
+    """seule_mt : 1 ou 2 quand le XML ne couvre qu'une mi-temps (pas de tags Debut)."""
     global EQ
     EQ=(eq,adv)
     I=lire(xml); n=collections.Counter(i['c'] for i in I); T=lambda c:n.get(c,0)
-    mt2=next(i['s'] for i in I if i['c']=='Debut 2eme MT')
+    mt2=next((i['s'] for i in I if i['c']=='Debut 2eme MT'),None)
+    fin0=max(i['e'] for i in I)
+    if mt2 is not None: PER=[('mt1',0,mt2),('mt2',mt2,fin0)]
+    elif seule_mt: PER=[('mt%d'%seule_mt,0,fin0)]
+    else: raise ValueError("Pas de tag « Debut 2eme MT » : indique si le XML ne couvre qu'une mi-temps")
     S={}
     for t,a in ((eq,adv),(adv,eq)):
         b=T(f'But {t}'); cad=T(f'Tir Cadre {t}')+b; hc=T(f'Tir HC {t}')+T(f'Poteau {t}'); co=T(f'Tir Contre {t}')
@@ -47,12 +52,12 @@ def calc(xml, eq='NC', adv='ADV'):
     fin=max(i['e'] for i in I)
     poss={}
     for t in (eq,adv):
-        for k,(a,b) in (('mt1',(0,mt2)),('mt2',(mt2,fin))):
+        for k,a,b in PER:
             poss[(t,k)]=union([x for p in phases if p['t']==t for x in [clip(p['s'],p['e'],a,b)] if x])
     # minute estimée : jeu brut (union de toutes les phases) recalé sur 20:00 par mi-temps
-    brut={k:union([x for p in phases for x in [clip(p['s'],p['e'],a,b)] if x]) for k,(a,b) in (('mt1',(0,mt2)),('mt2',(mt2,fin)))}
+    brut={k:union([x for p in phases for x in [clip(p['s'],p['e'],a,b)] if x]) for k,a,b in PER}
     def minute(tv):
-        k,a=('mt1',0) if tv<mt2 else ('mt2',mt2)
+        k,a,_=next((p for p in PER if p[1]<=tv<p[2]),PER[-1])
         jb=union([x for p in phases for x in [clip(p['s'],p['e'],a,tv)] if x])
         m=jb*1200/brut[k]/60+(0 if k=='mt1' else 20)
         return min(int(m)+1,20 if k=='mt1' else 40)
@@ -110,6 +115,6 @@ def calc(xml, eq='NC', adv='ADV'):
         if k not in (0,1,2): continue
         if i['c'] in (f'Perte de balle {eq}',f'Ballon Rendu {eq}',f'Passe Loupee {eq}') or i['c'] in (f'Recuperation {adv}',f'Interception {adv}'): zones[eq][k]+=1
         if i['c'] in (f'Perte de balle {adv}',f'Ballon Rendu {adv}',f'Passe Loupee {adv}') or i['c'] in (f'Recuperation {eq}',f'Interception {eq}'): zones[adv][k]+=1
-    return dict(zones=zones,eq=eq,adv=adv,S=S,poss=poss,buts=buts,rend=rend,tr=tr,ench=ench,pp=pp,gv=gv,brut=brut,mt2=mt2)
+    return dict(zones=zones,eq=eq,adv=adv,S=S,poss=poss,buts=buts,rend=rend,tr=tr,ench=ench,pp=pp,gv=gv,brut=brut,mt2=mt2,seule=seule_mt if mt2 is None else None)
 if __name__=='__main__':
     import json,pprint; r=calc(sys.argv[1]); pprint.pprint({k:v for k,v in r.items()},width=160)

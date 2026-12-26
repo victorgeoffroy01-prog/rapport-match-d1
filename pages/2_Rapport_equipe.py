@@ -34,6 +34,8 @@ with c2:
     type_match = st.text_input("Type de match", "Match de préparation")
     date = st.text_input("Date (facultatif)", "")
     accent = st.color_picker("Couleur principale", "#EF3B30")
+    duree = st.radio("Le XML couvre", ["Le match entier", "La 1re mi-temps seulement", "La 2e mi-temps seulement"], horizontal=True)
+seule = {"Le match entier": None, "La 1re mi-temps seulement": 1, "La 2e mi-temps seulement": 2}[duree]
 
 if st.button("Générer", type="primary", disabled=not (xml and adv.strip())):
     d = tempfile.mkdtemp()
@@ -42,10 +44,10 @@ if st.button("Générer", type="primary", disabled=not (xml and adv.strip())):
     if feuille:
         fp = os.path.join(d, "f.xlsx"); open(fp, "wb").write(feuille.getvalue())
     try:
-        ctrl = controles_equipe.tout(xp, eq.strip(), adv_code.strip(), fp)
+        ctrl = controles_equipe.tout(xp, eq.strip(), adv_code.strip(), fp, seule)
         pdf = os.path.join(d, "r.pdf")
         R = rapport_equipe.generer(xp, pdf, eq.strip(), adv_code.strip(), nom_eq.strip().upper(), adv.strip().upper(), type_match.strip(),
-                                   date.strip(), logo.getvalue() if logo else None, logo_adv.getvalue() if logo_adv else None, accent)
+                                   date.strip(), logo.getvalue() if logo else None, logo_adv.getvalue() if logo_adv else None, accent, seule)
         nom = re.sub(r"[^A-Za-z0-9]+", "-", f"{eq}-{adv}".upper()).strip("-") + ".pdf"
         st.session_state["equipe"] = dict(pdf=open(pdf, "rb").read(), ctrl=ctrl, nom=nom, gen=st.session_state.get("equipe", {}).get("gen", 0) + 1,
                                           score=(R['S'][eq.strip()]['buts'], R['S'][adv_code.strip()]['buts']))
