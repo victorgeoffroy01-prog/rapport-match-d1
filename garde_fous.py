@@ -19,6 +19,7 @@ import unicodedata
 from collections import Counter
 
 import controles_tags as CT
+import controles_momentum as CM
 import localiser as LZ
 import pages_match as P
 import parse_match as PM
@@ -590,6 +591,7 @@ def club(ctx, raw_path, compo_path, xml_path=None, tdj=None, goals_path=None, pa
          ("textes", lambda: textes(ctx, *(bilan or ctx.get("bilan_auto") or ((), ()))))]
     if xml_path:
         L.append(("tags du XML", lambda: CT.tout(m.inst, [c, adv], {c: ctx.get("buts_club") or [], adv: ctx.get("buts_adv") or []})))
+        L.append(("occasions", lambda: CM.occasions(ctx.get("occ"), ctx["A"]["buts"])))
     if m.taguee(adv):
         L += [(f"actions sans joueur {adv}", lambda: sans_joueur(m, adv, n_csc(ctx.get("buts_adv")))),
               (f"buteurs {adv}", lambda: buteurs(m, adv, ctx.get("buts_adv")))]
@@ -623,6 +625,8 @@ def basic(ctx, raw_path, compo_path, xml_path=None, goals_path=None, seule=None)
               (f"buteurs {eq}", lambda eq=eq, base=base: buteurs(m, eq, base))]
         L.append((f"power play {eq}", lambda eq=eq: gardien_sorti((ctx.get("buts_pp") or {}).get(eq, []), eq)))
     if xml_path:
+        L.append(("momentum", lambda: CM.momentum(xml_path, [ctx["team_a"], ctx["team_b"]],
+                                                   {ctx["team_a"]: ctx.get("buteurs_a") or [], ctx["team_b"]: ctx.get("buteurs_b") or []})))
         L.append(("tags du XML", lambda: CT.tout(m.inst, [ctx["team_a"], ctx["team_b"]],
                                                 {ctx["team_a"]: ctx.get("buteurs_a") or [], ctx["team_b"]: ctx.get("buteurs_b") or []})))
     if goals_path:
