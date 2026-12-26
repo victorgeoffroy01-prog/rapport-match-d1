@@ -85,7 +85,8 @@ def avec_positions(xml, eq, adv):
         return None
     d = df[df.equipe.isin([eq, adv])]
     haut = d.Y >= 20
-    regles = [("Tir cadré", d.action == "Tir cadré"), ("Tir cadré dans les 10 m (bonus)", (d.action == "Tir cadré") & (d.Y >= 30)),
+    cad = d.action.isin(["Tir cadré", "But"])
+    regles = [("Tir cadré (but compris)", cad), ("Tir cadré dans les 10 m (bonus)", cad & (d.Y >= 30)),
               ("Tir non cadré ou contré", d.action.isin(["Tir contré", "Tir hors cadre", "Poteau"])),
               ("Ballon gagné dans le camp adverse", d.action.isin(["Récupération", "Interception"]) & haut),
               ("Duel offensif gagné dans le camp adverse", (d.action == "Duel gagné") & haut),

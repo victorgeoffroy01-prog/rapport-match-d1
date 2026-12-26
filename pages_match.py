@@ -31,7 +31,7 @@ POSSESSIONS = ["att 4-0", "att 1-2-1", "att", "trans off", "touche off", "touche
 ENTREE_OBLIGATOIRE = ["att 4-0", "att 1-2-1", "att", "touche def"]
 # Temps forts : poids de chaque action dans la pression offensive d'une minute (le but est affiché à part)
 POIDS = [
-    ("Tir cadré", 3), ("Tir cadré dans les 10 m (bonus)", 1), ("Tir non cadré ou contré", 1.5),
+    ("Tir cadré (but compris)", 3), ("Tir cadré dans les 10 m (bonus)", 1), ("Tir non cadré ou contré", 1.5),
     ("Corner", 1), ("Coup franc", 1), ("Touche offensive", 0.5), ("Ballon gagné dans le camp adverse", 1),
     ("Duel offensif gagné dans le camp adverse", 0.5), ("Faute subie dans le camp adverse", 0.5),
     ("Transition offensive", 0.5),
@@ -244,7 +244,8 @@ def momentum(df, equipes, reperes, inst):
     d["min"] = [minute_jeu(t, reperes) for t in d.t]
     haut = d.Y >= 20
     regles = [  # (masque, poids)
-        (d.action == "Tir cadré", 3), ((d.action == "Tir cadré") & (d.Y >= 30), 1),
+        # tir cadré = but compris (même définition que les stats et la version sans positions)
+        (d.action.isin(["Tir cadré", "But"]), 3), (d.action.isin(["Tir cadré", "But"]) & (d.Y >= 30), 1),
         (d.action.isin(["Tir contré", "Tir hors cadre", "Poteau"]), 1.5),
         (d.action.isin(["Récupération", "Interception"]) & haut, 1),
         ((d.action == "Duel gagné") & haut, 0.5), ((d.action == "Faute subie") & haut, 0.5),

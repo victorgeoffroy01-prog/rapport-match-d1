@@ -16,7 +16,7 @@ import pages_match as PM
 COR, VER = "À corriger : ", "À vérifier : "
 
 # Poids de la pression offensive, recopiés de la règle écrite (pas du code de la page)
-POIDS_POS = [("Tir cadré", None, 3), ("Tir cadré", 30, 1), ("Tir contré", None, 1.5), ("Tir hors cadre", None, 1.5),
+POIDS_POS = [("Tir cadré", None, 3), ("Tir cadré", 30, 1), ("But", None, 3), ("But", 30, 1), ("Tir contré", None, 1.5), ("Tir hors cadre", None, 1.5),
              ("Poteau", None, 1.5), ("Récupération", 20, 1), ("Interception", 20, 1), ("Duel gagné", 20, .5),
              ("Faute subie", 20, .5)]
 POIDS_PHASE = {"corner": 1, "coup franc": 1, "touche off": .5, "trans off": .5}
