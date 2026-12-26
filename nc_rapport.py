@@ -70,6 +70,8 @@ def contexte(xml, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', adv='AD
     x = dict(club=eq, adv=adv.upper(), club_long=nom_eq.upper(), adv_long=adv.upper(), A=A, B=B, c1=accent, c2='#111111',
              logo_club=_uri(logo) or _logo_texte(eq), logo_adv=_uri(logo_adv) or _logo_texte(adv),
              journee=date, competition='', type_match=type_match, seule=R.get('seule'))
+    de_ = lambda n: f"d'{n}" if n[:1].upper() in "AEIOUYÉÈÊ" else f"de {n}"
+    x['de_adv'], x['de_club'] = de_(x['adv_long']), de_(x['club_long'])      # élision : d'ATJD, de U23
     x['kicker'] = 'Rapport de match - ' + type_match + (f' - {date}' if date else '') + \
         (f" - {'1re' if R['seule'] == 1 else '2e'} mi-temps seulement" if R.get('seule') else '')
     x['resultat'] = 'VICTOIRE' if A['buts'] > B['buts'] else ('DÉFAITE' if A['buts'] < B['buts'] else 'MATCH NUL')
@@ -202,8 +204,6 @@ def contexte(xml, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', adv='AD
         return dict(n=s, z=[dict(n=v, pct=round(100 * v / s), lib=l, op=f"{0.06 + 0.3 * v / mz:.2f}")
                             for v, l in zip(z, ("Zone défensive", "Milieu", "Zone offensive"))])
     x['zones_nc'], x['zones_adv'] = zones(R['zones'][eq]), zones(R['zones'][adv_code])
-    if x['zones_nc'] and not x['zones_adv']:
-        x['zones_adv'] = dict(n=0, z=[dict(n=0, pct=0, lib=l, op='0') for l in ("Zone défensive", "Milieu", "Zone offensive")])
     x['mom'] = momentum(I, eq, adv_code, minute, R, x)
     x['R'] = R
     return x
