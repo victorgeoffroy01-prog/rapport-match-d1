@@ -14,7 +14,13 @@ import bilan_equipe
 import controles_equipe
 import equipe_xml
 import rapport_equipe
-for _m in (equipe_xml, controles_equipe, rapport_equipe, bilan_equipe):
+import controles_chiffres
+import controles_tags
+import empreinte
+import nc_rapport
+import zones
+# rechargés à chaque passage : après un Pull, les modules déjà en mémoire ne gardent pas une ancienne version
+for _m in (zones, controles_tags, controles_chiffres, empreinte, equipe_xml, controles_equipe, nc_rapport, rapport_equipe, bilan_equipe):
     importlib.reload(_m)
 
 ICI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

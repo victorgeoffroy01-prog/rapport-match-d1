@@ -13,7 +13,12 @@ import streamlit as st
 import controles_equipe
 import equipe_xml
 import rapport_equipe
-for _m in (equipe_xml, controles_equipe, rapport_equipe):
+import controles_chiffres
+import controles_tags
+import empreinte
+import nc_rapport
+import zones
+for _m in (zones, controles_tags, controles_chiffres, empreinte, equipe_xml, controles_equipe, nc_rapport, rapport_equipe):
     importlib.reload(_m)
 
 st.set_page_config(page_title="Rapport d'équipe", page_icon="🥅", layout="wide")
