@@ -17,6 +17,9 @@ def eq_ph(c):
         for t in EQ:
             if c==f'{p} {t}': return p,t
     return None
+from zones import ZONE
+
+
 def calc(xml, eq='NC', adv='ADV', seule_mt=None):
     """seule_mt : 1 ou 2 quand le XML ne couvre qu'une mi-temps (pas de tags Debut)."""
     global EQ
@@ -111,9 +114,10 @@ def calc(xml, eq='NC', adv='ADV', seule_mt=None):
     # zones de perte (descripteurs Zone 1/2/3 dans le sens de l'équipe qui perd le ballon), si taguées
     zones={t:[0,0,0] for t in (eq,adv)}
     for i in I:
-        w=i['c'].split(); z=[l for l in i['lab'] if l and l.strip().lower().startswith('zone')]
+        # même règle que les rapports club (zones.py) : « Zone 1 », « Z1 » ou « 1 »
+        z=[ZONE.match(l).group(1) for l in i['lab'] if l and ZONE.match(l)]
         if not z: continue
-        k=int(''.join(ch for ch in z[0] if ch.isdigit()) or 0)-1
+        k=int(z[0])-1
         if k not in (0,1,2): continue
         if i['c'] in (f'Perte de balle {eq}',f'Ballon Rendu {eq}',f'Passe Loupee {eq}') or i['c'] in (f'Recuperation {adv}',f'Interception {adv}'): zones[eq][k]+=1
         if i['c'] in (f'Perte de balle {adv}',f'Ballon Rendu {adv}',f'Passe Loupee {adv}') or i['c'] in (f'Recuperation {eq}',f'Interception {eq}'): zones[adv][k]+=1

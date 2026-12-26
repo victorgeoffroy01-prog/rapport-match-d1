@@ -82,7 +82,8 @@ def tout(xml_path, eq, adv, xlsx_path=None, seule_mt=None, buts_base=None):
             out.append(f"À vérifier : jeu effectif {k.replace('mt', '')}e mi-temps = {_vid(v)} : minutes des buts peu fiables")
     # 9. zones de perte : page absente si rien n'est tagué, ballon perdu sans zone si une partie l'est
     perdus = [i for i in I if i['c'] in {f'{c} {t}' for t in (eq, adv) for c in ('Perte de balle', 'Ballon Rendu', 'Passe Loupee', 'Recuperation', 'Interception')}]
-    avec = [i for i in perdus if any(l and l.strip().lower().startswith('zone') for l in i['lab'])]
+    from zones import ZONE
+    avec = [i for i in perdus if any(l and ZONE.match(l) for l in i['lab'])]
     if perdus and not avec:
         out.append(f"À vérifier : aucune zone 1, 2 ou 3 taguée sur les {len(perdus)} ballons perdus et gagnés : pas de page des zones de perte")
     elif avec and len(avec) < len(perdus):
