@@ -120,12 +120,13 @@ def generer_ancien(xml, sortie, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉD
 
 
 def generer(xml, sortie, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', adv='ADVERSAIRE', type_match='Match de préparation',
-            date='', logo=None, logo_adv=None, accent='#EF3B30', seule_mt=None):
+            date='', logo=None, logo_adv=None, accent='#EF3B30', seule_mt=None, bilan_perso=None):
     """Mise en page du rapport club Premium (nc_rapport). Renvoie le contexte : chiffres de equipe_xml (clé S, R...),
     plus « relecture » : débordements et chiffres imprimés hors du calcul."""
     import nc_rapport
     x = nc_rapport.generer(xml, sortie, eq=eq, adv_code=adv_code, nom_eq=nom_eq, adv=adv, type_match=type_match, date=date,
-                           logo=logo, logo_adv=logo_adv, accent=accent, seule_mt=seule_mt)
+                           logo=logo, logo_adv=logo_adv, accent=accent, seule_mt=seule_mt, bilan_perso=bilan_perso)
     out = dict(x['R'])
+    out['bilan_auto'] = x['bilan_auto']
     out['relecture'] = nc_rapport.relire(sortie, x)
     return out

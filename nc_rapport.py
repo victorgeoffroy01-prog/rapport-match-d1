@@ -41,7 +41,7 @@ def _mmss(s):
 
 
 def contexte(xml, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', adv='ADVERSAIRE', type_match='Match de préparation',
-             date='', logo=None, logo_adv=None, accent='#FF1F15', seule_mt=None):
+             date='', logo=None, logo_adv=None, accent='#FF1F15', seule_mt=None, bilan_perso=None):
     R = EX.calc(xml, eq, adv_code, seule_mt)
     I = EX.lire(xml)
     cnt = Counter(i['c'] for i in I)
@@ -157,7 +157,9 @@ def contexte(xml, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', adv='AD
              lignes=[ligne("Fautes commises", A["fautes_commises"], B["fautes_commises"]),
                      ligne("Coups francs", A["coups_francs"], B["coups_francs"]), ligne("Corners", A["corners"], B["corners"])]),
     ]
-    x['bilan_plus'], x['bilan_moins'] = RC.bilan(x)
+    x['bilan_auto'] = RC.bilan(x)                     # proposé dans l'appli, modifiable comme pour la D1
+    x['bilan_plus'], x['bilan_moins'] = bilan_perso or x['bilan_auto']
+    x['bilan_perso'] = bool(bilan_perso)
     x['pct_duels_a'] = round(100 * A["duels_g"] / A["duels_t"]) if A["duels_t"] else 0
     x['pct_duels_b'] = round(100 * B["duels_g"] / B["duels_t"]) if B["duels_t"] else 0
     types = [("Attaque placée 1-2-1", "att_121"), ("Attaque placée 4-0", "att_40"), ("Attaque placée (autre)", "att_autre"),
@@ -207,10 +209,15 @@ def contexte(xml, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', adv='AD
 def generer(xml, sortie, **k):
     x = contexte(xml, **k)
     env = jinja2.Environment(loader=jinja2.FileSystemLoader([os.path.join(ICI, 'nc_v2'), os.path.join(ICI, 'club_v2')]))
-    html = env.get_template('base.html.j2').render(**x)
     from weasyprint import HTML
-    doc = HTML(string=html, base_url=ICI).render()
-    x['debordements'] = RC.debordements(doc)
+    for _ in range(4):                 # bilan écrit à la main trop long : texte plus petit (comme le rapport club)
+        html = env.get_template('base.html.j2').render(**x)
+        doc = HTML(string=html, base_url=ICI).render()
+        x['debordements'] = RC.debordements(doc)
+        if any(t == 'P02b' for _, t in x['debordements']) and x.get('bilan_fs', 12) > 10:
+            x['bilan_fs'] = x.get('bilan_fs', 12) - 1
+            continue
+        break
     doc.write_pdf(sortie)
     x['html'] = html
     import empreinte
@@ -221,7 +228,8 @@ def generer(xml, sortie, **k):
 def relire(pdf, x):
     """Relecture du PDF NC : aucun texte hors du cadre, aucun chiffre imprimé qui ne vient pas du calcul."""
     import controles_chiffres as CC
-    out = [f"À corriger : texte qui sort du cadre, page {p} ({t})" for p, t in x.get('debordements') or []]
+    out = [("À corriger : bilan de la page 2 trop long, il touche le pied de page. Raccourcis un texte ou retire une ligne"
+            if t == "P02b" else f"À corriger : texte qui sort du cadre, page {p} ({t})") for p, t in x.get('debordements') or []]
     # texte qui descend sur le pied de page (au-dessus de la ligne @victorfutsalpro)
     import pymupdf
     for k, page in enumerate(pymupdf.open(pdf), 1):
@@ -234,4 +242,8 @@ def relire(pdf, x):
         if dessus:
             out.append(f"À corriger : page {k:02d}, texte qui touche le pied de page ({' '.join(dessus[:6])})")
     ctx = {k: v for k, v in x.items() if k not in ('html', 'logo_club', 'logo_adv')}
-    return out + CC.inventes(pdf, ctx)
+    textes = None
+    if x.get('bilan_perso'):           # chiffres écrits à la main : signalés à vérifier, pas pris pour du calcul
+        textes = (x['bilan_plus'], x['bilan_moins'])
+        ctx = {k: v for k, v in ctx.items() if k not in ('bilan_plus', 'bilan_moins')}
+    return out + CC.inventes(pdf, ctx, textes)
