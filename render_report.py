@@ -284,7 +284,8 @@ def legende_insta(ctx, buteurs_a, buteurs_b, nb_pages, pdf_path=None):
         from collections import Counter
         cpt = Counter(g["joueur"] for g in (buteurs_a if cg == "a" else buteurs_b) if g["joueur"] != "CSC")
         mots = {2: "doublé", 3: "triplé", 4: "quadruplé"}
-        faits = [f"un {mots.get(n, str(n) + ' buts')} de {JOUEURS_INSTA.get(j.upper(), j)}"
+        de_ = lambda x: f"d'{x}" if x[:1].upper() in "AEIOUYÉÈÊ" else f"de {x}"     # élision : d'EL MESRAR
+        faits = [f"un {mots.get(n, str(n) + ' buts')} {de_(JOUEURS_INSTA.get(j.upper(), j))}"
                  for j, n in sorted(cpt.items(), key=lambda x: -x[1]) if n >= 2]
         if faits:
             accroche = "Grâce notamment à " + (", ".join(faits[:-1]) + " et " + faits[-1] if len(faits) > 1 else faits[0]) + ". "
@@ -585,6 +586,12 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     infos_cartes["legende"] = legende_insta(context, buteurs_a, buteurs_b,
                                             avant_cartes + infos_cartes["pages"] + infos_cartes["pages_extras"],
                                             output_pdf)
+    try:                                         # la légende doit coller au PDF
+        import controles_legende
+        infos_cartes["erreurs_legende"] = controles_legende.controler(
+            infos_cartes["legende"], output_pdf, buteurs_a, buteurs_b, (context["score_a"], context["score_b"]))
+    except Exception as e_:
+        infos_cartes["erreurs_legende"] = [f"À corriger : légende Insta non contrôlée ({e_})"]
     if story or post:
         return output_pdf, alertes, infos_cartes
 
@@ -650,6 +657,8 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
     infos_cartes["verif_erreurs"] += [g[len(garde_fous.COR):] for g in gf if g.startswith(garde_fous.COR)]
     infos_cartes["verif_alertes"] += [g for g in gf if not g.startswith(garde_fous.COR)]
     infos_cartes["nb_pages"] = nb_pages
+    infos_cartes["verif_erreurs"] += [g[len(garde_fous.COR):] for g in infos_cartes.get("erreurs_legende", []) if g.startswith(garde_fous.COR)]
+    infos_cartes["verif_alertes"] += [g for g in infos_cartes.get("erreurs_legende", []) if not g.startswith(garde_fous.COR)]
     try:                                        # empreinte pour la vérification du PDF final
         import empreinte
         empreinte.ranger(output_pdf, {})
