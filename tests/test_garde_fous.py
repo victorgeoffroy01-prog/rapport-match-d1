@@ -55,15 +55,20 @@ def match(deux_equipes=False):
             tags.append([f"{cat} {e}", a + 15 * k, a + 15 * (k + 1), ["Power Play"] if pp and e == "ARTISTES" else []])
         tags.append(["Sortie de Jeu", a + 60, a + 90, []])
 
-    def quand(nom=None):
+    def quand(nom=None, tir=None):
         ms = [m for m in range(40) if nom is None or nom in bloc[m // 2]]
-        return vid(rnd.choice(ms)) + rnd.uniform(1, 40)
+        a = vid(rnd.choice(ms))
+        if tir == "ARTISTES":            # un tir tombe dans une phase de son équipe (Trans OFF / ATT 1-2-1 des Artistes)
+            return a + rnd.uniform(16, 40)
+        if tir == "LAVAL":               # ATT 4-0 ou ATT de Laval
+            return a + rnd.choice([rnd.uniform(1, 8), rnd.uniform(46, 58)])
+        return a + rnd.uniform(1, 40)
 
     def tag(cat, e, n, vis=None, extra=()):
         """n : auteur ; vis : adversaire concerné."""
         adv = "LAVAL" if e == "ARTISTES" else "ARTISTES"
         a_ = n if e == "ARTISTES" else vis
-        t = quand(None if a_ == "MARTINS" else a_)
+        t = quand(None if a_ == "MARTINS" else a_, e if cat in ("Tir HC", "Tir Contré", "Poteau", "Tir Cadré") else None)
         L = []
         if n and (deux_equipes or e == "ARTISTES"):
             L.append(lab(e, n))
@@ -97,7 +102,15 @@ def match(deux_equipes=False):
         t = tags[-1][1]
         tags.append([f"Coup Franc {e}", t + 6, t + 9, []])
     for mn, e, n, p, _, pres in BUTS:
-        t = vid(mn - 1) + 30
+        t = vid(mn - 1) + (30 if e == "ARTISTES" else 50)
+        typ = {"transition off": "Trans OFF", "penalty": "Penalty"}.get(_)
+        if typ:                                            # phase du type de l'origine, avec le descripteur « But EQ »
+            tags.append([f"{typ} {e}", t - 3, t + 2, [f"But {e}"]])
+            if typ == "Penalty":                           # un penalty vient d'une faute subie
+                tags.append([f"Faute Subie {e}", t - 14, t - 9, ([lab("LAVAL", n)] if deux_equipes else []) + [lab("ARTISTES", pres[0])]])
+        else:                                              # attaque placée : descripteur sur la phase ATT en cours
+            ph = next(x for x in tags if x[0].endswith(" " + e) and x[0].split()[0] == "ATT" and x[1] <= t <= x[2])
+            ph[3] = ph[3] + [f"But {e}"]
         L = [lab(e, n)] if deux_equipes or e == "ARTISTES" else []
         if e == "ARTISTES" and deux_equipes:
             L.append(lab("LAVAL", "MARQUET"))
@@ -218,6 +231,34 @@ def banc(t):
     t[k][3][0] = next(f"{n}. {j}" for n, j, g in ART if not g and f"{n}. {j}" not in sur)
 
 
+def tir_hors_phase(t):          # point 1 : tir des Artistes pendant une phase de Laval
+    k = _i(t, "Tir HC ARTISTES"); ph = next(x for x in t if x[0] == "ATT 4-0 LAVAL")
+    t[k][1], t[k][2] = ph[1] + 3, ph[1] + 8
+
+
+def tirs_simultanes(t):         # point 2 : tir de Laval au même instant qu'un tir des Artistes
+    a = t[_i(t, "Tir HC ARTISTES")]; b = t[_i(t, "Tir HC LAVAL")]
+    b[1], b[2] = a[1] + .4, a[2] + .4
+
+
+def pd_sans_but(t):             # point 4 : passe décisive déplacée loin du but
+    k = _i(t, "Passe Désicive ARTISTES"); t[k][1] += 300; t[k][2] += 300
+
+
+def relance_sans_perte(t):      # point 5 : relance loupée sans passe loupée ni interception
+    k = _i(t, "Relance Difficile Loupée ARTISTES"); del t[k + 1]
+
+
+def but_sans_descripteur(t):    # point 6 : phase du but sans « But ARTISTES »
+    for x in t:
+        if "But ARTISTES" in x[3]:
+            x[3].remove("But ARTISTES"); break
+
+
+def origine_fausse(t):          # point 6 : la phase du but de Laval sur penalty devient une attaque
+    k = next(i for i, x in enumerate(t) if x[0] == "Penalty LAVAL"); t[k][0] = "ATT LAVAL"
+
+
 def zone_oubliee(t):
     t[_i(t, "Perte de balle ARTISTES")][3].pop()
 
@@ -277,6 +318,12 @@ def principal():
            ("tir cadré et but pour la même frappe", tir_et_but, {}, "compte deux fois"),
            ("joueur du banc coché", banc, {}, "n'est pas sur le terrain à ce moment"),
            ("zone oubliée", zone_oubliee, {}, None),
+           ("tir pendant une phase adverse", tir_hors_phase, {}, "pendant « ATT 4-0 LAVAL »"),
+           ("tirs des deux équipes au même moment", tirs_simultanes, {}, "tirs des deux équipes au même moment"),
+           ("passe décisive sans but", pd_sans_but, {}, "passe décisive sans but"),
+           ("relance loupée sans perte", relance_sans_perte, {}, "relance difficile loupée sans"),
+           ("but sans descripteur sur la phase", but_sans_descripteur, {}, "portant le descripteur"),
+           ("origine base ≠ phase taguée", origine_fausse, {}, "dans la base buteurs, phase taguée"),
            ("mauvais passeur", passeur_faux, {}, "passeurs différents"),
            ("buteur = passeur", None, ex(passes=meme), "à la fois buteur et passeur"),
            ("minute mal saisie dans la base", None, ex(buts=score), "but placé après"),

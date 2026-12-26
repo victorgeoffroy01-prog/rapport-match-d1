@@ -1,7 +1,9 @@
 """Contrôles du rapport d'équipe sans joueurs. Même principe que le reste du générateur :
 tout point « À corriger » bloque les téléchargements. Chaque alerte donne le temps vidéo (comme la timeline Nacsport)."""
 import openpyxl
+import controles_tags as CT
 import equipe_xml as EX
+import pages_match as P
 from nacsport_xml import norm
 
 ACTIONS = ('Tir', 'But', 'Poteau')
@@ -12,7 +14,7 @@ def _vid(t):
     return f"{t // 3600}:{t % 3600 // 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60}:{t % 60:02d}"
 
 
-def tout(xml_path, eq, adv, xlsx_path=None, seule_mt=None):
+def tout(xml_path, eq, adv, xlsx_path=None, seule_mt=None, buts_base=None):
     I = EX.lire(xml_path)
     EX.EQ = (eq, adv)
     out = []
@@ -24,49 +26,9 @@ def tout(xml_path, eq, adv, xlsx_path=None, seule_mt=None):
         if codes.count(m) != 1:
             out.append(f"À corriger : « {m} » tagué {codes.count(m)} fois (il en faut 1)")
     phases = [dict(i, eq=EX.eq_ph(i['c'])[1]) for i in I if EX.eq_ph(i['c'])]
-    # 1. chaque tir ou but tombe dans une phase de jeu de son équipe
-    for i in I:
-        w = i['c'].split()
-        if w[0] in ACTIONS and w[-1] in (eq, adv):
-            t = i['s'] + 5
-            if not [p for p in phases if p['eq'] == w[-1] and p['s'] - 0.5 <= t <= p['e'] + 3]:
-                pend = [p['c'] for p in phases if p['s'] - 0.5 <= t <= p['e'] + 1.5]
-                out.append(f"À corriger : « {i['c']} » à {_vid(i['s'])} (vidéo) tombe "
-                           + (f"pendant « {pend[0]} »" if pend else "hors de toute phase de jeu")
-                           + f" : tir de l'autre équipe, ou phase {w[-1]} manquante")
-    # 1 bis. un tir des deux équipes au même moment : une des deux attributions est fausse
-    T = [(i['s'], i['c']) for i in I if i['c'].split()[0] in ACTIONS and i['c'].split()[-1] in (eq, adv)]
-    for s1, c1 in T:
-        for s2, c2 in T:
-            if c1.split()[-1] == eq and c2.split()[-1] == adv and abs(s1 - s2) < 1:
-                out.append(f"À corriger : « {c1} » et « {c2} » au même moment, à {_vid(s1)} (vidéo) : un des deux est en trop")
-    # 1 ter. un but n'est jamais tagué en plus comme tir (tags exclusifs : cadrés = Tir Cadré + But)
-    for b in [i for i in I if i['c'].split()[0] == 'But' and i['c'].split()[-1] in (eq, adv)]:
-        t = b['c'].split()[-1]
-        for i in I:
-            w = i['c'].split()
-            if w[0] in ('Tir', 'Poteau') and w[-1] == t and abs(i['s'] - b['s']) < 1:
-                out.append(f"À corriger : « {b['c']} » et « {i['c']} » au même moment, à {_vid(b['s'])} (vidéo) : "
-                           "un but ne se tague pas aussi en tir, sinon il compte deux fois")
-    # 2. chaque but a sa phase avec le label « But EQ », et autant de labels que de buts
-    for t in (eq, adv):
-        B = [i for i in I if i['c'] == f'But {t}']
-        L = [p for p in phases if f'But {t}' in p['lab']]
-        for b in B:
-            if not [p for p in L if p['eq'] == t and p['s'] - 1 <= b['s'] + 5 <= p['e'] + 6]:
-                out.append(f"À corriger : « But {t} » à {_vid(b['s'])} (vidéo) sans phase {t} portant le label « But {t} »")
-        if len(L) != len(B):
-            out.append(f"À corriger : {len(B)} « But {t} » mais {len(L)} phases avec le label « But {t} »")
-        # 3. passes décisives : jamais plus que de buts, et chacune collée à un but
-        for p in [i for i in I if i['c'] == f'Passe Desicive {t}']:
-            if not [b for b in B if abs(b['s'] - p['s']) < 2]:
-                out.append(f"À corriger : « Passe Desicive {t} » à {_vid(p['s'])} (vidéo) sans but {t} au même moment")
-    # 4. relance difficile loupée = aussi Passe Loupée de l'équipe ou Interception adverse
-    for t, a in ((eq, adv), (adv, eq)):
-        for r in [i for i in I if i['c'] == f'Relance Difficile Loupee {t}']:
-            if not [i for i in I if i['c'] in (f'Passe Loupee {t}', f'Interception {a}') and abs(i['s'] - r['s']) <= 10]:
-                out.append(f"À corriger : « Relance Difficile Loupee {t} » à {_vid(r['s'])} (vidéo) sans « Passe Loupee {t} » "
-                           f"ni « Interception {a} » dans les 10 s")
+    # contrôles des tags communs à tous les rapports (tir hors phase, tirs simultanés, but tagué en tir, passes, relances, descripteurs But)
+    inst = sorted(P._instances(xml_path), key=lambda i: i['t'])
+    out += [x.replace(' (ID ', ' (vidéo, ID ', 1) for x in CT.tout(inst, [eq, adv], buts_base, avec_joueurs=False)]
     # 4 bis. faute subie -> la phase de jeu suivante est un coup franc (ou penalty, jet franc) de la même équipe,
     # sinon avantage ou tag oublié ; et tout coup franc vient d'une faute subie de la même équipe
     PH = sorted(phases, key=lambda p: p['s'])

@@ -18,6 +18,7 @@ import re
 import unicodedata
 from collections import Counter
 
+import controles_tags as CT
 import localiser as LZ
 import pages_match as P
 import parse_match as PM
@@ -582,12 +583,13 @@ def club(ctx, raw_path, compo_path, xml_path=None, tdj=None, goals_path=None, pa
     L = [("actions sans joueur", lambda: sans_joueur(m, c, n_csc(ctx.get("buts_club")), n_pp)),
          ("buteurs", lambda: buteurs(m, c, ctx.get("buts_club"))),
          ("passeurs", lambda: passeurs(m, c, ctx.get("buts_club"))),
-         ("tir compté deux fois", lambda: tir_double(m, c)),
          ("joueur coché hors du terrain", lambda: hors_terrain(m, c, tdj)),
          ("sommes", lambda: sommes(ctx)), ("gardiens", lambda: gardiens(ctx, bc)),
          ("terrain aux buts", lambda: terrain(ctx, bc, compo)), ("temps de jeu", lambda: temps(ctx, tdj, compo)),
          ("possession", lambda: possession(ctx)), ("zones", lambda: zones(ctx)), ("noms", lambda: noms(ctx, compo)),
          ("textes", lambda: textes(ctx, *(bilan or ctx.get("bilan_auto") or ((), ()))))]
+    if xml_path:
+        L.append(("tags du XML", lambda: CT.tout(m.inst, [c, adv], {c: ctx.get("buts_club") or [], adv: ctx.get("buts_adv") or []})))
     if m.taguee(adv):
         L += [(f"actions sans joueur {adv}", lambda: sans_joueur(m, adv, n_csc(ctx.get("buts_adv")))),
               (f"buteurs {adv}", lambda: buteurs(m, adv, ctx.get("buts_adv")))]
@@ -618,9 +620,11 @@ def basic(ctx, raw_path, compo_path, xml_path=None, goals_path=None, seule=None)
             continue
         L += [(f"actions sans joueur {eq}", lambda eq=eq, base=base: sans_joueur(
                   m, eq, sum(1 for b in base or [] if b.get("joueur") == "CSC"), len((ctx.get("buts_pp") or {}).get(eq, [])))),
-              (f"buteurs {eq}", lambda eq=eq, base=base: buteurs(m, eq, base)),
-              (f"tir compté deux fois {eq}", lambda eq=eq: tir_double(m, eq))]
+              (f"buteurs {eq}", lambda eq=eq, base=base: buteurs(m, eq, base))]
         L.append((f"power play {eq}", lambda eq=eq: gardien_sorti((ctx.get("buts_pp") or {}).get(eq, []), eq)))
+    if xml_path:
+        L.append(("tags du XML", lambda: CT.tout(m.inst, [ctx["team_a"], ctx["team_b"]],
+                                                {ctx["team_a"]: ctx.get("buteurs_a") or [], ctx["team_b"]: ctx.get("buteurs_b") or []})))
     if goals_path:
         L.append(("base buteurs", lambda: bases(goals_path, None, ctx["team_a"], ctx["team_b"], ctx.get("journee_resolue"))))
     return trier(_lancer(L))
