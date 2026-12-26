@@ -35,7 +35,7 @@ CSS_EQ = '''@font-face{font-family:PF;src:url(Playfair-Black.ttf)}@font-face{fon
     .terrain.plein span{flex-direction:column;align-items:center;justify-content:center;font-size:9pt;color:#151515;background:#fff;border-right:1pt solid #151515}.terrain.plein b{font-family:PF;font-size:22pt;color:#EF3B30}.terrain.plein small{color:#7a7a7a;font-size:7pt}.terrain.plein{width:100%;height:30mm;border:1pt solid #151515}img.logo{border:none;border-radius:0;object-fit:contain}.numeros{width:80mm;height:20mm;border:1pt dashed #999;display:flex;align-items:center;justify-content:center;color:#999;font-size:10pt}'''
 
 
-def generer(xml, sortie, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', adv='ADVERSAIRE', type_match='Match de préparation',
+def generer_ancien(xml, sortie, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', adv='ADVERSAIRE', type_match='Match de préparation',
             date='', logo=None, logo_adv=None, accent='#EF3B30', seule_mt=None):
     R = EX.calc(xml, eq, adv_code, seule_mt); S = R['S']; N, A = S[eq], S[adv_code]; B = R['buts']
     NC = nom_eq
@@ -117,3 +117,15 @@ def generer(xml, sortie, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', 
     import empreinte
     empreinte.ranger(sortie, {})               # pour la vérification du PDF final
     return R
+
+
+def generer(xml, sortie, eq='NC', adv_code='ADV', nom_eq='NOUVELLE-CALÉDONIE', adv='ADVERSAIRE', type_match='Match de préparation',
+            date='', logo=None, logo_adv=None, accent='#EF3B30', seule_mt=None):
+    """Mise en page du rapport club Premium (nc_rapport). Renvoie le contexte : chiffres de equipe_xml (clé S, R...),
+    plus « relecture » : débordements et chiffres imprimés hors du calcul."""
+    import nc_rapport
+    x = nc_rapport.generer(xml, sortie, eq=eq, adv_code=adv_code, nom_eq=nom_eq, adv=adv, type_match=type_match, date=date,
+                           logo=logo, logo_adv=logo_adv, accent=accent, seule_mt=seule_mt)
+    out = dict(x['R'])
+    out['relecture'] = nc_rapport.relire(sortie, x)
+    return out

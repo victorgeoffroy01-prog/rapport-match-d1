@@ -41,6 +41,26 @@ for i in range(int(n)):
         dur = c3.radio("Le XML couvre", list(DUREES), key=f"u{i}")
         matchs.append(dict(xml=xml, fe=fe, adv=adv.strip().upper(), type=typ, date=date.strip(), seule=DUREES[dur]))
 
+base = st.file_uploader("Base buteurs NC (Buteurs_NC.xlsx, facultatif) : origines confrontées aux phases taguées", type=["xlsx"])
+
+
+def base_nc(adv):
+    """Buts de la base pour ce match (feuille « BUT NC », colonne adversaire), au format des contrôles."""
+    if not base:
+        return None
+    import io
+    import openpyxl
+    ws = openpyxl.load_workbook(io.BytesIO(base.getvalue()), data_only=True)["BUT NC"]
+    lignes = list(ws.iter_rows(values_only=True))
+    h = {k: i for i, k in enumerate(lignes[0])}
+    out = {EQ: [], ADV: []}
+    for r in lignes[1:]:
+        if r[h["adversaire"]] and str(r[h["adversaire"]]).strip().upper() == adv:
+            cote = EQ if str(r[h["equipe_marque"]]).upper().startswith("NOUVELLE") else ADV
+            out[cote].append(dict(minute=r[h["minute"]], origine=r[h["origine_but"]] or "", joueur=r[h["joueur"]] or ""))
+    return out if out[EQ] or out[ADV] else None
+
+
 prets = [m for m in matchs if m["xml"] and m["adv"]]
 if st.button("Contrôler et générer", type="primary", disabled=not prets):
     d = tempfile.mkdtemp(); res = []
@@ -50,9 +70,10 @@ if st.button("Contrôler et générer", type="primary", disabled=not prets):
         if m["fe"]:
             fp = os.path.join(d, f"{j}.xlsx"); open(fp, "wb").write(m["fe"].getvalue())
         try:
-            ctrl = controles_equipe.tout(xp, EQ, ADV, fp, m["seule"])
+            ctrl = controles_equipe.tout(xp, EQ, ADV, fp, m["seule"], base_nc(m["adv"]))
             pdf = os.path.join(d, f"{j}.pdf")
             R = rapport_equipe.generer(xp, pdf, EQ, ADV, NOM, m["adv"], m["type"], m["date"], LOGO, None, ROUGE, m["seule"])
+            ctrl = ctrl + R["relecture"]
             nom = re.sub(r"[^A-Za-z0-9]+", "-", f"NC-{m['adv']}").upper().strip("-") + ".pdf"
             res.append(dict(adv=m["adv"], ctrl=ctrl, pdf=open(pdf, "rb").read(), nom=nom, xml=xp, type=m["type"], date=m["date"], seule=m["seule"],
                             score=(R["S"][EQ]["buts"], R["S"][ADV]["buts"])))

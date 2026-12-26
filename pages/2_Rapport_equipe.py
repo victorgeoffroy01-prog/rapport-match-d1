@@ -48,6 +48,7 @@ if st.button("Générer", type="primary", disabled=not (xml and adv.strip())):
         pdf = os.path.join(d, "r.pdf")
         R = rapport_equipe.generer(xp, pdf, eq.strip(), adv_code.strip(), nom_eq.strip().upper(), adv.strip().upper(), type_match.strip(),
                                    date.strip(), logo.getvalue() if logo else None, logo_adv.getvalue() if logo_adv else None, accent, seule)
+        ctrl = ctrl + R["relecture"]
         nom = re.sub(r"[^A-Za-z0-9]+", "-", f"{eq}-{adv}".upper()).strip("-") + ".pdf"
         st.session_state["equipe"] = dict(pdf=open(pdf, "rb").read(), ctrl=ctrl, nom=nom, gen=st.session_state.get("equipe", {}).get("gen", 0) + 1,
                                           score=(R['S'][eq.strip()]['buts'], R['S'][adv_code.strip()]['buts']))

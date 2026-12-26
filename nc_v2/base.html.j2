@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<style>
+  /* Rapport d'équipe NC : même charte et mêmes blocs que le rapport club Premium (club_v2, modèle ARTISTES). */
+  @page{ size:210mm 297mm; margin:0; }
+  @font-face{ font-family:'Poppins'; font-weight:400; src:url('Poppins-Regular.ttf'); }
+  @font-face{ font-family:'Poppins'; font-weight:600; src:url('Poppins-SemiBold.ttf'); }
+  @font-face{ font-family:'Poppins'; font-weight:700; src:url('Poppins-Bold.ttf'); }
+  @font-face{ font-family:'Poppins'; font-weight:800; src:url('Poppins-Bold.ttf'); }
+  *{ box-sizing:border-box; }
+  body{ margin:0; font-family:'Poppins',sans-serif; }
+  .page:last-child{ page-break-after:auto !important; }
+</style></head><body>
+{%- set ns = namespace(p=1) -%}
+{% include 'N01.j2' %}
+{% include 'P02.j2' %}
+{% include 'N03.j2' %}
+{% include 'P04.j2' %}
+{% include 'N04.j2' %}
+{% if poss %}{% include 'P05.j2' %}{% endif %}
+{% include 'N06.j2' %}
+{% include 'N07.j2' %}
+{% if zones_nc %}{% include 'N08.j2' %}{% endif %}
+</body></html>
