@@ -118,7 +118,8 @@ CONTENU_BASIC = [("couverture", "Couverture : score, buteurs et minutes", None),
                  ("gardiens", "Gardiens", None),
                  ("temps_jeu", "Temps de jeu", "fichier temps de jeu ou XML"),
                  ("cartes", "Cartes de terrain", "XML avec positions"),
-                 ("analyse", "Pages d'analyse : joueurs sur le terrain aux buts, entrées dans la moitié adverse, temps forts",
+                 ("analyse", "Pages d'analyse : joueurs sur le terrain aux buts, entrées dans la moitié adverse, temps forts, "
+                             "ce que donne chaque possession, tranches de 5 minutes",
                   "XML avec positions")]
 CONTENU_CLUB = [("couverture", "Couverture : score, buteurs, passeurs et minutes", None),
                 ("essentiel", "L'essentiel du match : chiffres clés, face-à-face, points forts et faibles", None),

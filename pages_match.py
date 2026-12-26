@@ -553,6 +553,84 @@ def page_possession(pdf, num, res, equipes):
     plt.close(fig)
 
 
+def page_rendement(pdf, num, pc, equipes):
+    """Ce que donne chaque possession (base commune avec le rapport club et la NC), charte des rapports Basic."""
+    from pages_communes import HORS_POSS as PC_HORS, de_ as PC_de     # import ici : pages_communes importe ce module
+    S = C.STORY
+    k = 1.3 if S else (1.12 if C.POST else 1)
+    H = C.haut_in()
+    titre = 1.9 if S else 1.45
+    f = (H - titre - 0.9) / (7.874 - 1.45 - 0.9)
+    Y = lambda p: C.yt(titre + p * f)
+    fig = _fig(num, "Possessions", "Ce que donne chaque possession")
+    a, b = equipes
+    cols = [C.COUL_EQ[0], C.COUL_EQ[1]]
+    xs = [0.07, 0.50, 0.58, 0.66, 0.77, 0.85, 0.93]
+    for e, x0, col in ((a, 0.50, cols[0]), (b, 0.77, cols[1])):
+        fig.text(x0 + 0.08, Y(0.35), e, fontproperties=C.POPB, fontsize=9 * k, color=col, ha="center")
+    for j, lab in enumerate(("", "Poss.", "Tirs", "Buts", "Poss.", "Tirs", "Buts")):
+        fig.text(xs[j], Y(0.6), lab.upper(), fontproperties=C.POPB, fontsize=6.5 * k, color=C.GRIS,
+                 ha="left" if j == 0 else "right")
+    hors = lambda r, i: i == 0 and r["lib"] in PC_HORS      # penalty et jet franc : pas des possessions
+    lignes = pc["rendement"] + [dict(lib="Total", a=[sum(r["a"][i] for r in pc["rendement"] if not hors(r, i)) for i in range(3)],
+                                     b=[sum(r["b"][i] for r in pc["rendement"] if not hors(r, i)) for i in range(3)])]
+    pas = min(0.30, 2.6 / max(len(lignes), 1))
+    for i, r in enumerate(lignes):
+        y = Y(0.95 + i * pas)
+        fig.text(xs[0], y, r["lib"], fontproperties=C.POPB if r["lib"] == "Total" else C.POPS, fontsize=8.5 * k, color=C.ENCRE)
+        for j, v in enumerate(list(r["a"]) + list(r["b"])):
+            fig.text(xs[j + 1], y, str(v), fontproperties=C.POPB, fontsize=9 * k, color=cols[0] if j < 3 else cols[1], ha="right")
+    yb = 0.95 + len(lignes) * pas + 0.35
+    e_ = pc["ench"]
+    for x0, val, lib, sous, col in ((0.07, e_["gain_tirs"], f"tirs {PC_de(a)} moins de 10 s\naprès un ballon gagné",
+                                     f"sur {e_['gains']} récupérations et interceptions", cols[0]),
+                                    (0.55, e_["perte_tirs"], f"tirs {PC_de(b)} moins de 10 s\naprès un ballon perdu par {a}",
+                                     f"sur {e_['pertes']} pertes et passes loupées", cols[1])):
+        fig.text(x0, Y(yb + 0.6), str(val), fontproperties=C.PLAY, fontsize=34 * k, color=col)
+        fig.text(x0, Y(yb + 0.85), lib, fontproperties=C.POPB, fontsize=8.5 * k, color=C.ENCRE, va="top", linespacing=1.3)
+        fig.text(x0, Y(yb + 1.3), sous, fontproperties=C.POP, fontsize=7.5 * k, color="#55534F", va="top")
+    fig.text(0.07, C.yb(1.0 if S else 0.9), "Possession = une phase de jeu taguée. Tir compté dans la phase où il part.",
+             fontproperties=C.POP, fontsize=7 * k, color=C.GRIS)
+    pdf.savefig(fig, facecolor=C.CREME)
+    plt.close(fig)
+
+
+def page_tranches(pdf, num, pc, equipes):
+    """Tirs, buts et pertes par tranche de 5 minutes (base commune), charte des rapports Basic."""
+    S = C.STORY
+    k = 1.3 if S else (1.12 if C.POST else 1)
+    fig = _fig(num, "Le match", "Tranche par tranche")
+    cols = [C.COUL_EQ[0], C.COUL_EQ[1]]
+    H = C.haut_in()
+    for j, (cle, lib) in enumerate((("tirs", "Tirs"), ("buts", "Buts"), ("pertes", "Pertes de balle"))):
+        T = pc["tranches"][cle]
+        haut = (C.yt(2.3 + j * 3.4) if S else 0.80 - j * 0.235)
+        h = (2.2 / H) if S else 0.16
+        fig.text(0.07, haut + 0.012, f"{lib.upper()} PAR TRANCHE DE 5 MINUTES", fontproperties=C.POPB, fontsize=8 * k, color=C.ENCRE)
+        ax = fig.add_axes([0.07, haut - h, 0.86, h - 0.01])
+        x = list(range(len(T)))
+        m = max([c["a"] for c in T] + [c["b"] for c in T] + [1])
+        ax.bar([i - 0.19 for i in x], [c["a"] for c in T], width=0.36, color=cols[0], zorder=3)
+        ax.bar([i + 0.19 for i in x], [c["b"] for c in T], width=0.36, color=cols[1], zorder=3)
+        for i, c in enumerate(T):
+            ax.text(i - 0.19, c["a"] + m * 0.04, str(c["a"]), fontproperties=C.POPB, fontsize=7 * k, color=cols[0], ha="center")
+            ax.text(i + 0.19, c["b"] + m * 0.04, str(c["b"]), fontproperties=C.POPB, fontsize=7 * k, color=cols[1], ha="center")
+        ax.set_xticks(x)
+        ax.set_xticklabels([c["lib"] for c in T], fontproperties=C.POP, fontsize=7 * k)
+        ax.set_yticks([])
+        ax.set_ylim(0, m * 1.3)
+        for sp in ("top", "right", "left"):
+            ax.spines[sp].set_visible(False)
+        ax.patch.set_alpha(0)
+    for e, x0, col in ((equipes[0], 0.07, cols[0]), (equipes[1], 0.40, cols[1])):
+        yy = C.yb(1.0 if S else 0.9)
+        fig.add_artist(matplotlib.patches.Rectangle((x0, yy), 0.012, 0.009, transform=fig.transFigure, fc=col, ec="none"))
+        fig.text(x0 + 0.018, yy, e, fontproperties=C.POPB, fontsize=8 * k, color=col)
+    fig.text(0.70, C.yb(1.0 if S else 0.9), "Minutes du chrono du match", fontproperties=C.POP, fontsize=7 * k, color=C.GRIS)
+    pdf.savefig(fig, facecolor=C.CREME)
+    plt.close(fig)
+
+
 def generer(xml_path, equipes, pdf, num_depart, roster, minutes_base=None, buteurs_base=None, avec_possession=False):
     """Ajoute à `pdf` (PdfPages ouvert) les pages disponibles. Renvoie (nb pages, alertes, infos, plusminus, buts_chrono)."""
     equipes = sorted(equipes, key=lambda e: e.upper() != "FRANCE")
@@ -588,6 +666,22 @@ def generer(xml_path, equipes, pdf, num_depart, roster, minutes_base=None, buteu
         buts = [(e, _mb(e, m)) for e, m in buts]
         page_momentum(pdf, num_depart + n, val, buts, equipes)
         n += 1
+    # pages communes avec le rapport club et la NC : ce que donne chaque possession, tranches de 5 minutes
+    try:
+        import pages_communes as PC
+        stats = lambda e: {}
+        buts_pc = [dict(pour=e == equipes[0], minute=f"{m}'") for e, L in (minutes_base or {}).items() for m in L]
+        pc = PC.contexte(xml_path, equipes[0], equipes[1], {}, {}, buts_pc,
+                         minute=PC.minute_chrono(xml_path))
+        alertes += PC.controler(dict(pc, A={k: pc["R"]["S"][equipes[0]][k] for k in ("tirs", "buts")} | {"possessions": pc["R"]["S"][equipes[0]]["poss"]},
+                                     B={k: pc["R"]["S"][equipes[1]][k] for k in ("tirs", "buts")} | {"possessions": pc["R"]["S"][equipes[1]]["poss"]}))
+        if pc["rendement"]:
+            page_rendement(pdf, num_depart + n, pc, equipes)
+            n += 1
+        page_tranches(pdf, num_depart + n, pc, equipes)
+        n += 1
+    except Exception as e_:
+        alertes.append(f"À corriger : pages communes non ajoutées ({type(e_).__name__} : {e_})")
     pos = possession.calculer(xml_path, equipes) if avec_possession else None
     if pos:
         page_possession(pdf, num_depart + n, pos, equipes)

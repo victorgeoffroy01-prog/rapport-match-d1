@@ -67,11 +67,50 @@ def tranches(I, eq, adv, minute, seule, buts):
     return out
 
 
-def momentum(I, eq, adv, minute, seule, buts):
-    """Pression offensive par tranche de 2 minutes : barre nette (équipe moins adversaire)."""
+def avec_positions(xml, eq, adv):
+    """Temps forts du rapport Basic (pages_match.momentum, positions sur le terrain) quand le XML a les positions
+    et les repères du chrono : (val {équipe: 40 minutes}, détail {équipe: Counter}, poids). Sinon None."""
+    try:
+        import pages_match as PM
+        from nacsport_xml import lire_xml
+        inst = PM._instances(xml)
+        reperes, _ = PM.chrono(inst)
+        if not reperes:
+            return None
+        df = lire_xml(xml, [eq, adv])
+        if not df.Y.notna().any():
+            return None
+        v, _ = PM.momentum(df, [eq, adv], reperes, inst)
+    except Exception:
+        return None
+    d = df[df.equipe.isin([eq, adv])]
+    haut = d.Y >= 20
+    regles = [("Tir cadré", d.action == "Tir cadré"), ("Tir cadré dans les 10 m (bonus)", (d.action == "Tir cadré") & (d.Y >= 30)),
+              ("Tir non cadré ou contré", d.action.isin(["Tir contré", "Tir hors cadre", "Poteau"])),
+              ("Ballon gagné dans le camp adverse", d.action.isin(["Récupération", "Interception"]) & haut),
+              ("Duel offensif gagné dans le camp adverse", (d.action == "Duel gagné") & haut),
+              ("Faute subie dans le camp adverse", (d.action == "Faute subie") & haut)]
+    detail = {e: Counter() for e in (eq, adv)}
+    for lib, masque in regles:
+        for e in (eq, adv):
+            detail[e][lib] = int((masque & (d.equipe == e)).sum())
+    phases = {"Corner": "corner", "Coup franc": "coup franc", "Touche offensive": "touche off", "Transition offensive": "trans off"}
+    for i in inst:
+        e = PM._equipe(i["code"], [eq, adv])
+        if e:
+            b = PM._base(i["code"], e)
+            for lib, k in phases.items():
+                if b == k:
+                    detail[e][lib] += 1
+    return {eq: list(v[0]), adv: list(v[1])}, detail, PM.POIDS
+
+
+def momentum(I, eq, adv, minute, seule, buts, pos=None):
+    """Pression offensive par tranche de 2 minutes : barre nette (équipe moins adversaire).
+    pos = avec_positions(...) : même calcul que les pages Basic ; sinon version test sans positions."""
     val = {eq: [0.0] * 40, adv: [0.0] * 40}
     detail = {eq: Counter(), adv: Counter()}
-    for i in I:
+    for i in I if not pos else []:
         w = i['c'].split()
         if len(w) < 2 or w[-1] not in val:
             continue
@@ -81,6 +120,9 @@ def momentum(I, eq, adv, minute, seule, buts):
                 tv = i['s'] if base in PHASES_MOM else i['s'] + 5      # phase : début ; action : moment du clic
                 val[t][minute(tv) - 1] += p
                 detail[t][lib] += 1
+    poids = [(l, p) for l, _, p in POIDS]
+    if pos:
+        val, detail, poids = pos
     D0 = 0 if not seule else (0 if seule == 1 else 20)
     nt = 20 if not seule else 10
     tr = []
@@ -108,7 +150,8 @@ def momentum(I, eq, adv, minute, seule, buts):
     return dict(tr=tr, buts=bb, nt=nt, larg=round(larg, 2), mi=not seule,
                 dom_a=sum(1 for t in tr if t['net'] > 0), dom_b=sum(1 for t in tr if t['net'] < 0),
                 egal=sum(1 for t in tr if t['net'] == 0), tot_a=round(sum(val[eq]), 2), tot_b=round(sum(val[adv]), 2),
-                poids=[dict(lib=l, p=f"{p:g}".replace('.', ','), na=detail[eq][l], nb=detail[adv][l]) for l, _, p in POIDS],
+                positions=bool(pos),
+                poids=[dict(lib=l, p=f"{p:g}".replace('.', ','), na=detail[eq][l], nb=detail[adv][l]) for l, p in poids],
                 reperes=[dict(x=round(k * larg * 2), lib=f"{D0 + 4 * k}'") for k in range(nt // 2 + 1)])
 
 
@@ -147,7 +190,7 @@ def contexte(xml, eq, adv, A, B, buts, pp_enc=0, seule=None, minute=None, R=None
     x['ench'] = dict(gain_tirs=e[eq]['gain'][1], gains=e[eq]['gain'][0], gain_tirs_adv=e[adv]['gain'][1],
                      perte_tirs=e[eq]['perte'][1], pertes=e[eq]['perte'][0])
     x['tranches'] = tranches(I, eq, adv, minute, R.get('seule'), buts)
-    x['mom'] = momentum(I, eq, adv, minute, R.get('seule'), buts)
+    x['mom'] = momentum(I, eq, adv, minute, R.get('seule'), buts, avec_positions(xml, eq, adv))
     if A.get('relances') is not None:
         x['gk'] = gardiens(A, B, pp_enc, ori_adv)
     x['zones_nc'], x['zones_adv'] = _zones(R['zones'][eq]), _zones(R['zones'][adv])
