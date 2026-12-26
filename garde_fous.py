@@ -20,6 +20,7 @@ from collections import Counter
 
 import controles_tags as CT
 import controles_momentum as CM
+import controles_chiffres as CC
 import localiser as LZ
 import pages_match as P
 import parse_match as PM
@@ -599,6 +600,7 @@ def club(ctx, raw_path, compo_path, xml_path=None, tdj=None, goals_path=None, pa
         L.append(("bases buteurs et passes", lambda: bases(goals_path, passes_path, c, adv, ctx.get("journee_num"))))
     if pdf_path:
         L.append(("relecture du PDF", lambda: relire_pdf(pdf_path, ctx, ctx.get("fiches_joueurs"), sections)))
+        L.append(("aucun chiffre inventé", lambda: CC.inventes(pdf_path, ctx, bilan, ignorer=ctx.get("pages_cartes") or ())))
     out = _lancer(L)
     if not xml_path:
         out.append(f"{NON}pas de XML : aucune erreur ne peut être située à la vidéo, ni joueurs sur le terrain, ni possession, ni zones")

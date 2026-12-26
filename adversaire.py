@@ -688,6 +688,13 @@ def generer(ctx, sortie, photo=None, textes=None, sortie_html=None):
         noms = {p["j"]["id"]: p["j"]["unique"] for p in ctx["surveiller"] + ctx["compo"]}
         al.append("photo introuvable : " + ", ".join(noms[i] for i in sans_photo))
     doc.write_pdf(sortie)
+    # relecture : aucun chiffre imprimé hors du calcul, puis empreinte pour « Vérifier un PDF final »
+    try:
+        import controles_chiffres, empreinte
+        al = controles_chiffres.inventes(sortie, ctx, textes) + al
+        empreinte.ranger(sortie, {})
+    except Exception as e_:
+        al.insert(0, f"À corriger : relecture des chiffres non terminée ({type(e_).__name__} : {e_})")
     if sortie_html:
         with open(sortie_html, "w", encoding="utf-8") as f:
             f.write(html.replace("url('Poppins", f"url('file://{ICI}/Poppins"))

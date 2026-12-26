@@ -391,6 +391,7 @@ def ajouter_cartes(pdf_club, xml_path, ctx):
     if res.get("erreurs"):
         raise ValueError("cartes : " + " ; ".join(res["erreurs"][:5]))
     doc.insert_pdf(pymupdf.open(tmp))
+    ctx["pages_cartes"] = list(range(n + 1, len(doc) + 1))   # contrôlées à part (points = tableau)
     out = pdf_club + ".tmp"
     doc.save(out)
     doc.close()
