@@ -80,6 +80,16 @@ def tout(xml_path, eq, adv, xlsx_path=None, seule_mt=None, buts_base=None):
     for k, v in R['brut'].items():
         if not 900 <= v <= 1500:
             out.append(f"À vérifier : jeu effectif {k.replace('mt', '')}e mi-temps = {_vid(v)} : minutes des buts peu fiables")
+    # 9. zones de perte : page absente si rien n'est tagué, ballon perdu sans zone si une partie l'est
+    perdus = [i for i in I if i['c'] in {f'{c} {t}' for t in (eq, adv) for c in ('Perte de balle', 'Ballon Rendu', 'Passe Loupee', 'Recuperation', 'Interception')}]
+    avec = [i for i in perdus if any(l and l.strip().lower().startswith('zone') for l in i['lab'])]
+    if perdus and not avec:
+        out.append(f"À vérifier : aucune zone 1, 2 ou 3 taguée sur les {len(perdus)} ballons perdus et gagnés : pas de page des zones de perte")
+    elif avec and len(avec) < len(perdus):
+        for i in [i for i in perdus if i not in avec][:15]:
+            out.append(f"À corriger : « {i['c']} » à {_vid(i['s'])} (vidéo) sans zone 1, 2 ou 3")
+        if len(perdus) - len(avec) > 15:
+            out.append(f"À corriger : {len(perdus) - len(avec) - 15} autres ballons sans zone")
     # 9. chaque total du rapport retrouvé par un autre chemin
     out += coherence(R)
     return out
