@@ -52,8 +52,24 @@ print("retouches ratées :", rates)
 import render_report, nacsport_xml as N
 from scanner.basic import scanner_basic
 db = tempfile.mkdtemp()
-t = TG.match(True); TG.fichiers(t, db)
-P = N.PITCH; rnd = random.Random(4)
+t = TG.match(True)
+vid = lambda m: 60 + m * 90 + (600 if m >= 20 else 0)
+for m in range(2, 41, 2):                          # repères du chrono : page momentum
+    t.append([f"{m:02d}", vid(m) if m < 40 else vid(39) + 90, (vid(m) if m < 40 else vid(39) + 90) + 1, []])
+lch = [n for _, n, g in TG.LAV if not g]
+for k, (mn, e, n, p_, _, pres) in enumerate(TG.BUTS):          # joueurs sur le terrain aux buts (T_)
+    b_ = next(x for x in t if x[0] == f"But {e}" and abs(x[1] - (vid(mn - 1) + (30 if e == "ARTISTES" else 50))) < 0.01)
+    art = list(pres) + ([] if len(pres) == 5 else ["MARTINS"])
+    lav = [lch[(k + j) % 6] for j in range(4)] + ["MARQUET"]
+    if e == "LAVAL" and n not in lav:
+        lav[0] = n
+    b_[3] = b_[3] + [f"T_{TG.NUM[('ARTISTES', x)]}. {x}" for x in art] + [f"T_{TG.NUM[('LAVAL', x)]}. {x}" for x in lav]
+rnd = random.Random(4)
+for x in t:                                         # entrées dans le camp adverse
+    if any(x[0].lower().startswith(ty + " ") for ty in ("att 4-0", "att 1-2-1", "att", "touche def", "trans off")):
+        x[3] = x[3] + [rnd.choice(["Entree_gauche", "Entree_axe", "Entree_droite", "Sans_entree"])]
+TG.fichiers(t, db)
+P = N.PITCH
 s_ = open(f"{db}/m.xml", encoding="utf-8").read()
 def _pos(m):
     c = m.group(0); art = c[:-len("</code>")].endswith("ARTISTES")

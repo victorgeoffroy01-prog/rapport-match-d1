@@ -477,11 +477,7 @@ class Match:
         yp = y(pertes) + [None if Y.get(i['id']) is None else 40 - Y[i['id']] for i in adv_p]
         ypp = [v for v in yp if v is not None]
         duels = mine(('DUEL GAGNE OFF', 'DUEL PERDU OFF'))
-        retires = []
-        if t == self.adv:      # duel des deux équipes au même moment (2 s) : la carte garde celui de l'équipe à domicile
-            da = [i['s'] for i in I if i['t'] == self.eq and i['b'] in ('DUEL GAGNE OFF', 'DUEL PERDU OFF')]
-            retires = [i for i in duels if any(abs(i['s'] - s) <= 2.0 for s in da)]
-            duels = [i for i in duels if i not in retires]
+        retires = []           # chaque duel tagué est sur la carte (décision du 28/12)
         yd = y(duels)
         nb = lambda bs: sum(1 for i in I if i['t'] == t and i['b'] in bs)
         moy = lambda L: round(sum(L) / len(L)) if L else None
@@ -497,6 +493,44 @@ class Match:
             duels_retires=len(retires), fs=nb(('FAUTE SUBIE',)),
             camp_adv_d=sum(1 for v in yd if v is not None and v >= 20), haut_g_brut=(sum(yg) / len(yg)) if yg else None,
             haut_p_brut=(sum(ypp) / len(ypp)) if ypp else None)
+
+    def momentum_basic(self):
+        """Pression offensive par minute (0..39) de eq et adv, comme la page « Momentum » du Basic, recalculée :
+        tir cadré (but compris) 3, +1 dans les 10 m, tir non cadré ou contré 1,5, ballon gagné dans le camp adverse 1,
+        duel gagné et faute subie dans le camp adverse 0,5, corner et coup franc 1, touche off et transition 0,5.
+        Minute = chrono du match (repères) ; renvoie None sans repère."""
+        R = self.reperes_chrono()
+        if not R:
+            return None
+        def mj(v):
+            if v <= R[0][0]:
+                return 0.0
+            for (t0, m0), (t1, m1) in zip(R, R[1:]):
+                if t0 <= v <= t1:
+                    return float(m0) if m1 <= m0 else m0 + (m1 - m0) * (v - t0) / (t1 - t0)
+            return float(R[-1][1])
+        Y = self.positions()
+        val = {self.eq: [0.0] * 40, self.adv: [0.0] * 40}
+        poids_ph = {'CORNER': 1, 'COUP FRANC': 1, 'TOUCHE OFF': 0.5, 'TRANS OFF': 0.5}
+        for i in self.I:
+            if i['t'] not in val:
+                continue
+            k = min(39, int(mj(i['s'])))
+            y = Y.get(i['id'])
+            b, p = i['b'], 0
+            if b in ('TIR CADRE', 'BUT'):
+                p = 3 + (1 if y is not None and y >= 30 else 0)
+            elif b in ('TIR CONTRE', 'TIR HC', 'POTEAU'):
+                p = 1.5
+            elif b in ('RECUPERATION', 'INTERCEPTION') and y is not None and y >= 20:
+                p = 1
+            elif b in ('DUEL GAGNE OFF', 'FAUTE SUBIE') and y is not None and y >= 20:
+                p = 0.5
+            elif b in poids_ph:
+                p = poids_ph[b]
+            val[i['t']][k] += p
+        tr = {e: [v[2 * j] + v[2 * j + 1] for j in range(20)] for e, v in val.items()}
+        return [a - b for a, b in zip(tr[self.eq], tr[self.adv])]
 
     def possession_estimee(self):
         """Estimation simple (union des phases de chaque équipe), pour un écart grossier seulement."""

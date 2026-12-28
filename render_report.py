@@ -612,7 +612,6 @@ def _render(raw_path, compo_path, match_info, output_pdf, goals_db_path, journee
             if infos_cartes["pdf"]:
                 eqs = sorted([team_a, team_b], key=lambda e: e.upper() != "FRANCE")
                 d_ = cartes.lire_xml(xml_path, eqs)
-                d_, _ = cartes.dedoublonner_duels(d_, eqs)
                 d_ = cartes.ajouter_pertes_adverses(d_, eqs)
                 utiles = {a_ for f_ in cartes.FAMILLES for a_ in f_["actions"]}
                 d_ = d_[d_.action.isin(utiles) & d_.X.notna() & d_.equipe.notna()]

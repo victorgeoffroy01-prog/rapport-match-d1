@@ -24,9 +24,9 @@ from nacsport_xml import lire_xml, norm, TIRS
 
 ENTREES = {"entree_gauche": "Gauche", "entree_axe": "Axe", "entree_droite": "Droite", "sans_entree": "Sans entrée"}
 COULOIRS = ["Gauche", "Axe", "Droite"]
-# Catégories qui ouvrent une possession (même définition que la ligne POSSESSIONS de la page 02)
-POSSESSIONS = ["att 4-0", "att 1-2-1", "att", "trans off", "touche off", "touche def", "coup franc", "corner",
-               "penalty", "jet franc"]
+# Catégories qui ouvrent une possession (même définition que la ligne POSSESSIONS de la page 02 :
+# penalty et jet franc n'en sont pas)
+POSSESSIONS = ["att 4-0", "att 1-2-1", "att", "trans off", "touche off", "touche def", "coup franc", "corner"]
 # Possessions qui partent forcément de sa moitié : un descripteur d'entrée est attendu
 ENTREE_OBLIGATOIRE = ["att 4-0", "att 1-2-1", "att", "touche def"]
 # Temps forts : poids de chaque action dans la pression offensive d'une minute (le but est affiché à part)
@@ -148,8 +148,9 @@ def sur_le_terrain(inst, equipes, roster, reperes, buteurs_base=None):
             if txt and not txt.upper().startswith("T_"):
                 e, nom = _joueur_T("T_" + txt, roster)
                 gk = e and any(p["nom"] == nom and p.get("gardien") for p in roster.get(e, []))
-                if gk and presents[e] and nom not in presents[e]:
-                    presents[e].append(nom)   # gardien coché sans T_ (« 1.LOKOKA ») : compté sur le terrain
+                if gk and presents[e] and nom not in presents[e] and len(presents[e]) < 5:
+                    presents[e].append(nom)   # gardien coché sans T_ (« 1.LOKOKA ») : compté sur le terrain, sauf si
+                                              # 5 joueurs sont déjà cochés (power play : le gardien est sorti)
         buteur = next((re.sub(r"^\d+\s*\.?\s*", "", t).upper() for t, _ in i["labels"]
                        if not t.upper().startswith("T_") and
                        any(p["nom"] == re.sub(r"^\d+\s*\.?\s*", "", t).upper() and not p.get("gardien")

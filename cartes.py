@@ -276,14 +276,6 @@ def tracer(ax, df, fam, equipes, mode):
 
 
 # ---------------------------------------------------------------- données
-def dedoublonner_duels(df, equipes, fenetre=2.0):
-    """Si les 2 équipes ont un duel tagué au même moment, on garde celui de l'équipe A."""
-    a = df[(df.equipe == equipes[0]) & df.action.isin(["Duel gagné", "Duel perdu"])]
-    b = df[(df.equipe == equipes[1]) & df.action.isin(["Duel gagné", "Duel perdu"])]
-    retires = [r.id for r in b.itertuples() if ((a.t - r.t).abs() <= fenetre).any()]
-    return df[~df.id.isin(retires)], retires
-
-
 def controler(df):
     """Chaque action de terrain doit avoir une position. Renvoie la liste des erreurs."""
     actions = {a for fam in FAMILLES for a in fam["actions"]}
@@ -557,9 +549,8 @@ def generer(xml_path, equipes, out_pdf, num_depart=1, team_stats=None, dossier_p
                         else:
                             msg += ". Aucun tag suspect dans le XML : vérifie que feuille brute et XML viennent du même export"
                     alertes.append(msg)
-    df_brut = df
-    df, retires = dedoublonner_duels(df, equipes)
-    infos = [f"Duel ID {i} retiré : doublon d'un duel {equipes[0]} au même moment" for i in retires]
+    # chaque duel tagué est dessiné, même si les deux équipes ont un duel au même moment : la carte = le tableau
+    infos = []
     df = ajouter_pertes_adverses(df, equipes)
 
     pngs = []
@@ -575,9 +566,4 @@ def generer(xml_path, equipes, out_pdf, num_depart=1, team_stats=None, dossier_p
     for fam_, eq, act, vis, tot in ECARTS:
         erreurs.append(f"carte « {fam_} » {eq} : {vis} point(s) « {act} » visibles pour {tot} action(s) au tableau "
                        f"(position manquante ou hors du terrain dessiné)")
-    # le tableau compte tous les tags, la carte retire les duels en double : l'écart doit se voir
-    for i in retires:
-        r = df_brut[df_brut.id == i].iloc[0]
-        alertes.append(f"carte « Duels offensifs » : duel {r.equipe} ID {i} ({_vid_(r.t)} vidéo) retiré de la carte "
-                       f"car doublon d'un duel {equipes[0]} au même moment, alors que le tableau le compte")
     return dict(pdf=out_pdf, pages=len(FAMILLES), erreurs=erreurs, alertes=alertes, infos=infos, png=pngs)

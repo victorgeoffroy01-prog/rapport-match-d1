@@ -59,7 +59,6 @@ def exporter(team_a, team_b, score, match_info, buteurs, compo, xml_path=None, t
     if xml_path:
         # cartes : exactement la même table que pour les pages du PDF
         df = lire_xml(xml_path, equipes)
-        df, _ = cartes.dedoublonner_duels(df, equipes)
         df = cartes.ajouter_pertes_adverses(df, equipes)
         inst = pages_match._instances(xml_path)
         reperes, _ = pages_match.chrono(inst)

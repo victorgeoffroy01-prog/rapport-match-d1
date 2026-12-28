@@ -13,7 +13,8 @@ class ScanBasic(Scan):
                ("Les gardiens au révélateur", "gardiens_b"), ("TEMPS DE JEU", "tdj_b"), ("Où l'on frappe", "carte_tirs"),
                ("Où l'on récupère", "carte_gains"), ("Où l'on rend le ballon", "carte_pertes"),
                ("Où l'on provoque", "carte_duels"), ("Ce que donne chaque possession", "rendement"),
-               ("Tranche par tranche", "tranches_b")]
+               ("Tranche par tranche", "tranches_b"), ("SUR LE TERRAIN", "terrain_b"), ("PROGRESSION", "entrees_b"),
+               ("MOMENTUM", "momentum_b")]
 
     def __init__(self, pdf, xml, eq=None, adv=None, seule=None):
         from . import lecture as _L
@@ -93,6 +94,7 @@ class ScanBasic(Scan):
             self.out.append(f"{COR}page 01, score de la couverture introuvable")
         self.min_eq = {self.eq: [], self.adv: []}
         self.minutes_pdf = []
+        self._couv = {}
         for t in (self.eq, self.adv):
             xs = sorted((b for b in self.buts_xml if b['t'] == t), key=lambda b: b['v'])
             lus = blocs.get(t, [])
@@ -107,10 +109,7 @@ class ScanBasic(Scan):
                 self.verifies += 2
                 if j and self.joueur(t, nom) != j[1]:
                     self.out.append(f"{COR}page 01, but {t} {mi}' : buteur {nom}, le XML dit {j[1]}")
-                chrono = self.M.reperes_chrono() is not None
-                if (mi != self.minute_b(b)) if chrono else abs(mi - self.minute_b(b)) > 2:
-                    self.out.append(f"{VER}page 01, but {t} {mi}' (base buteurs), le "
-                                    f"{'chrono' if chrono else 'temps de jeu effectif'} du XML donne {self.minute_b(b)}' : minute à vérifier")
+                self._couv.setdefault(t, []).append((mi, nom))     # minute de la base buteurs : elle fait foi
             ordre = [m for _, m, _ in lus]
             self.verifies += 1
             if ordre != sorted(ordre):
@@ -419,17 +418,240 @@ class ScanBasic(Scan):
                                 f"{s['pertes']} pertes + {s['pl']} passes loupées dans les stats")
 
     def carte_duels(self, p):
-        C = self._carte(p, [
+        self._carte(p, [
             (r"(\d+) duels? gagnés? +(\d+) duels? perdus?", lambda c: (c['dg'], c['dp']), "duels gagnés / perdus"),
             ("DUELS GAGNÉS", lambda c: f"{c['dg']}/{c['dg'] + c['dp']}", "duels gagnés"),
             (r"(\d+) %", lambda c: round(100 * c['dg'] / (c['dg'] + c['dp'])) if c['dg'] + c['dp'] else 0, "% de duels gagnés"),
             ("FAUTES SUBIES", lambda c: c['fs'], "fautes subies"), ("CAMP ADVERSE", lambda c: f"{c['camp_adv_d']}/{c['dg'] + c['dp']}", "duels camp adverse"),
         ])
-        for t in (self.eq, self.adv):
-            r = C[t]['duels_retires']
-            if r:
-                self.out.append(f"{VER}incohérence entre pages, duels offensifs {t} : la carte page {p.k:02d} retire {r} duel(s) "
-                                f"tagué(s) au même moment qu'un duel {self.eq}, la feuille de stats les compte : un des deux tags est en trop ?")
+
+    # -- sur le terrain aux buts (descripteurs T_ du clip But)
+    def _terrain_xml(self):
+        num = {(t, s['num']): n for t, J in self.JJ.items() for n, s in J.items()}
+        buts = []
+        for i in sorted((i for i in self.M.I if i['b'] == 'BUT' and i['t'] in (self.eq, self.adv)), key=lambda i: i['s']):
+            pres = {self.eq: [], self.adv: []}
+            for l in i['lab']:
+                m = re.fullmatch(r"T_ ?(\d+) ?\.? ?(.+)", l)
+                if m:
+                    cand = [(t, n) for (t, k), n in num.items() if k == int(m.group(1))]
+                    tn = next(((t, n) for t, n in cand if n == m.group(2).strip()), cand[0] if len(cand) == 1 else None)
+                    if tn is None:
+                        self.out.append(f"{COR}but {i['t']} : « {l} » ne correspond à aucun joueur du XML")
+                        continue
+                    pres[tn[0]].append(tn[1])
+            for j in self.M.joueurs_de(i):          # gardien coché sans T_ : sur le terrain s'il manque un joueur
+                t = self.roster.get(j[1])
+                if t and j[1] in self.GK[t] and pres[t] and j[1] not in pres[t] and len(pres[t]) < 5:
+                    pres[t].append(j[1])
+            buts.append(dict(t=i['t'], pres=pres))
+        k = {self.eq: 0, self.adv: 0}
+        for b in buts:                               # minute et buteur : la base buteurs (couverture) fait foi
+            L = self._couv.get(b['t'], [])
+            b['min'], b['buteur'] = L[k[b['t']]] if k[b['t']] < len(L) else (None, None)
+            k[b['t']] += 1
+        return buts
+
+    def terrain_b(self, p):
+        X = self._terrain_xml()
+        tok = p.tok
+        d = tok.index("LES BUTS") if "LES BUTS" in tok else None
+        f = tok.index("JOUEUR") if "JOUEUR" in tok else len(tok)
+        if d is None:
+            self.out.append(f"{COR}page {p.k:02d}, bloc « LES BUTS » introuvable")
+            return
+        lus, i = [], d + 1
+        while i < f:
+            if re.fullmatch(r"\d+'", tok[i]):
+                j = i + 1
+                while j < f and not re.fullmatch(r"\d+'", tok[j]):
+                    j += 1
+                lus.append((i, tok[i:j]))
+                p.marque(*range(i, j))
+                i = j
+            else:
+                i += 1
+        self.verifies += 1
+        if len(lus) != len(X):
+            self.out.append(f"{COR}page {p.k:02d}, {len(lus)} buts sur la page, {len(X)} dans le XML")
+        for (i, bloc), b in zip(lus, X):
+            q = f"but {bloc[0]}"
+            m = re.fullmatch(r"(.+?)  \((.+)\)", bloc[1]) if len(bloc) > 1 else None
+            self.verifies += 3
+            if entier(bloc[0]) != b['min']:
+                self.out.append(f"{COR}page {p.k:02d}, {q} : la couverture (base buteurs) donne {b['min']}'")
+            if not m or self.nom_eq(m.group(2)) != b['t'] or K.n(m.group(1)) != K.n(b['buteur'] or '?'):
+                self.out.append(f"{COR}page {p.k:02d}, {q} : « {bloc[1] if len(bloc) > 1 else ''} », attendu {b['buteur']}  ({b['t']})")
+            eq_p = b['t'] if b['pres'][b['t']] else next((e for e in (self.eq, self.adv) if b['pres'][e]), b['t'])
+            txt = "  ".join(bloc[2:])
+            pref = f"{eq_p} : " if eq_p != b['t'] else ""
+            if not b['pres'][eq_p]:
+                att = "joueurs non cochés"
+            else:
+                champ = [n for n in b['pres'][eq_p] if n not in self.GK[eq_p]]
+                gk = [n for n in b['pres'][eq_p] if n in self.GK[eq_p]]
+                att = pref + "  ".join(champ) + (f", GB {gk[0]}" if gk else "")
+            if K.n(txt) != K.n(att):
+                self.out.append(f"{COR}page {p.k:02d}, {q} : sur le terrain « {txt} », le XML donne « {att} »")
+        # tableau pour / contre
+        st = {}
+        for e in (self.eq, self.adv):
+            coche = [b for b in X if b['pres'][e]]
+            if not coche:
+                continue
+            connu = all(b['pres'][e] for b in X if b['t'] != e)
+            for b in coche:
+                for n in b['pres'][e]:
+                    s = st.setdefault(n, dict(e=e, pour=0, contre=0, connu=connu))
+                    s['pour' if b['t'] == e else 'contre'] += 1
+        i, vus = f + 4, set()
+        while i + 4 < len(tok) and re.fullmatch(r"\d+", tok[i]):
+            no, nom_l, po, co, pm = tok[i:i + 5]
+            nom = re.sub(r" \(GB\)$", "", K.n(nom_l))
+            p.marque(*range(i, i + 5))
+            s = st.get(nom)
+            self.verifies += 1
+            if s is None:
+                self.out.append(f"{COR}page {p.k:02d}, {nom_l} dans le tableau pour / contre, jamais coché sur le terrain")
+            else:
+                vus.add(nom)
+                att = (str(self.JJ[s['e']][nom]['num']), str(s['pour']), str(s['contre']) if s['connu'] else "–",
+                       (f"{'+' if s['pour'] - s['contre'] > 0 else ''}{s['pour'] - s['contre']}") if s['connu'] else "–")
+                if (no, po, co, pm) != att:
+                    self.out.append(f"{COR}page {p.k:02d}, {nom} : n°/pour/contre/+- {no}/{po}/{co}/{pm}, le XML donne {'/'.join(att)}")
+                if nom.endswith('') and (" (GB)" in nom_l) != (nom in self.GK[s['e']]):
+                    self.out.append(f"{COR}page {p.k:02d}, {nom} : mention (GB) {'en trop' if ' (GB)' in nom_l else 'manquante'}")
+            i += 5
+        self.verifies += 1
+        if set(st) - vus:
+            self.out.append(f"{COR}page {p.k:02d}, absents du tableau pour / contre : {', '.join(sorted(set(st) - vus))}")
+        ordre = [n for n in (re.sub(r" \(GB\)$", "", K.n(tok[j + 1])) for j in range(f + 4, i, 5)) if n in st]
+        att_o = sorted(ordre, key=lambda n: ((self.eq, self.adv).index(st[n]['e']), -(st[n]['pour'] - st[n]['contre']), n))
+        self.verifies += 1
+        if ordre != att_o:
+            self.out.append(f"{COR}page {p.k:02d}, ordre du tableau pour / contre : par équipe puis par +/-")
+
+    # -- entrées dans le camp adverse (descripteurs Entree_ / Sans_entree)
+    def entrees_b(self, p):
+        ENT = {'ENTREE_GAUCHE': 'Gauche', 'ENTREE_AXE': 'Axe', 'ENTREE_DROITE': 'Droite', 'SANS_ENTREE': 'Sans entrée'}
+        R = {}
+        for e in (self.eq, self.adv):
+            L = {}
+            for i in self.M.I:
+                if i['t'] != e:
+                    continue
+                c = next((ENT[l] for l in i['lab'] if l in ENT), None)
+                if c:
+                    L[c] = L.get(c, 0) + 1
+            if L:
+                poss = sum(v[0] for ty, v in self.M.rendement(e)[0].items() if ty in K.TYPES)
+                R[e] = dict(L=L, total=sum(L.values()), poss=poss)
+        tok = p.tok
+        blocs = [j for j in range(len(tok)) if tok[j] == "Gauche" and j + 8 < len(tok) and tok[j + 7] == "sans"]
+        self.verifies += 1
+        if len(blocs) != len(R):
+            self.out.append(f"{COR}page {p.k:02d}, {len(blocs)} terrain(s) d'entrées, le XML a des entrées pour {len(R)} équipe(s)")
+        for j, e in zip(blocs, R):
+            d = R[e]
+            for k, c in enumerate(("Gauche", "Axe", "Droite")):
+                x = tok[j + 2 * k + 1]
+                n = d['L'].get(c, 0)
+                self.cmp(p, j + 2 * k + 1, x, f"{n} ({round(100 * n / d['total'])} %)", f"entrées {c.lower()} {e}")
+                p.marque(j + 2 * k)
+            self.cmp(p, j + 6, entier(tok[j + 6]), d['L'].get('Sans entrée', 0), f"possessions sans entrée {e}")
+            p.marque(j + 7, j + 8)
+        for j, x in enumerate(tok):
+            e = self.nom_eq(x)
+            if not e or e not in R or j < 10:
+                continue
+            d = R[e]
+            autres = d['poss'] - d['total']
+            m = re.match(r"(\d+) possessions? parties? de notre moitié\. (?:Les (\d+) autres démarrent|(L'autre) démarre|(Aucune) ne démarre)", tok[j + 1])
+            if not m:
+                self.out.append(f"{COR}page {p.k:02d}, phrase des possessions de {e} illisible")
+                continue
+            lu_a = int(m.group(2)) if m.group(2) else (1 if m.group(3) else 0)
+            self.cmp(p, j + 1, (int(m.group(1)), lu_a), (d['total'], autres), f"possessions avec entrée / autres {e}")
+            p.marque(j + 2)
+            sans = d['L'].get('Sans entrée', 0)
+            fav = max(("Gauche", "Axe", "Droite"), key=lambda c: d['L'].get(c, 0))
+            for k in range(j + 2, min(j + 9, len(tok))):
+                if tok[k] == "ENTRÉES CAMP ADVERSE":
+                    self.cmp(p, k - 1, tok[k - 1], f"{d['total'] - sans}/{d['total']}", f"entrées camp adverse {e}")
+                if tok[k] == "COULOIR FAVORI":
+                    self.cmp(p, k - 1, tok[k - 1], fav, f"couloir favori {e}")
+            self.note(('possessions', e), p, d['poss'])
+
+    # -- momentum (barres lues dans le dessin du PDF)
+    def momentum_b(self, p):
+        net = self.M.momentum_basic()
+        if net is None:
+            self.out.append(f"{COR}page {p.k:02d}, page momentum alors que le XML n'a aucun repère du chrono")
+            return
+        import pymupdf
+        pg = pymupdf.open(self._pdf)[p.k - 1]
+        spans = [(s['bbox'], s['text'].strip()) for b in pg.get_text('dict')['blocks'] for l in b.get('lines', [])
+                 for s in l['spans'] if s['text'].strip()]
+        axe = {int(t[:-1]): (bb[0] + bb[2]) / 2 for bb, t in spans if re.fullmatch(r"\d+'", t) and t in [f"{m}'" for m in range(0, 41, 4)]}
+        axe_y = max((bb[1] for bb, t in spans if t == "40'"), default=None)
+        if 0 not in axe or 40 not in axe:
+            self.out.append(f"{COR}page {p.k:02d}, axe du momentum illisible")
+            return
+        x_de = lambda m: axe[0] + (axe[40] - axe[0]) * m / 40
+        # ligne du zéro : trait horizontal le plus long dans la zone du graphique
+        bars = []
+        for dr in pg.get_drawings():
+            if dr.get('fill') and len(dr['items']) == 1 and dr['items'][0][0] == 're':
+                r = dr['rect']
+                w = r.width
+                if abs(w - 1.7 * (axe[40] - axe[0]) / 40) < 0.8 and r.y1 < axe_y:
+                    bars.append((r, tuple(round(c, 2) for c in dr['fill'])))
+        if not bars:
+            self.out.append(f"{COR}page {p.k:02d}, barres du momentum introuvables")
+            return
+        # zéro : bord commun des barres (bas des barres du haut, haut des barres du bas)
+        from collections import Counter
+        bords = Counter([round(r.y1, 1) for r, _ in bars] + [round(r.y0, 1) for r, _ in bars])
+        y0 = bords.most_common(1)[0][0]
+        lu = [0.0] * 20
+        coul = {}
+        for r, c in bars:
+            k = round(((r.x0 + r.x1) / 2 - axe[0]) / ((axe[40] - axe[0]) / 40) - 1) // 2
+            if not 0 <= k < 20:
+                continue
+            h = (y0 - r.y0) if abs(r.y1 - y0) < 0.3 else -(r.y1 - y0)
+            lu[k] = h
+            coul.setdefault(c, []).append(h)
+        mx_l, mx_x = max(abs(v) for v in lu), max(abs(v) for v in net)
+        for k in range(20):
+            a, b = (lu[k] / mx_l if mx_l else 0), (net[k] / mx_x if mx_x else 0)
+            self.verifies += 1
+            if abs(a - b) > 0.02:
+                self.out.append(f"{COR}page {p.k:02d}, momentum {2 * k}'-{2 * k + 2}' : barre à {a:+.2f} du maximum, "
+                                f"le XML donne {b:+.2f}")
+        cs = [c for c, L in coul.items() if all(v > 0 for v in L)], [c for c, L in coul.items() if all(v < 0 for v in L)]
+        self.verifies += 1
+        if any(len(x) > 1 for x in cs) or set(cs[0]) & set(cs[1]):
+            self.out.append(f"{COR}page {p.k:02d}, couleurs des barres du momentum mélangées entre les deux équipes")
+        # buts : minute de la base buteurs, du côté de l'équipe qui marque
+        ys = [(bb[1] + bb[3]) / 2 for bb, t in spans if re.fullmatch(r"\d+'", t) and bb[1] < axe_y - 2]
+        mi = p.tok.index("MI-TEMPS") if "MI-TEMPS" in p.tok else len(p.tok)
+        mt = [entier(t) for t in p.tok[mi + 1:] if re.fullmatch(r"\d+'", t)]     # minutes lues, dans l'ordre du PDF
+        self.verifies += 1
+        if len(mt) != len(ys):
+            self.out.append(f"{COR}page {p.k:02d}, {len(mt)} minutes de but lues pour {len(ys)} ballons dessinés")
+        lus = sorted((m, self.eq if y < y0 else self.adv) for m, y in zip(mt, ys))
+        att = sorted((m, t) for t in (self.eq, self.adv) for m in (self.min_eq or {}).get(t, []))
+        self.verifies += 1
+        if lus != att:
+            self.out.append(f"{COR}incohérence entre pages, buts du momentum page {p.k:02d} {lus}, couverture {att}")
+        for j, t in enumerate(p.tok):
+            if re.fullmatch(r"\d+'", t):
+                p.marque(j)
+        ax_lus = [t for t in p.tok if re.fullmatch(r"\d+'", t)][:11]
+        self.verifies += 1
+        if ax_lus != [f"{m}'" for m in range(0, 41, 4)]:
+            self.out.append(f"{COR}page {p.k:02d}, axe du momentum {', '.join(ax_lus)}")
 
     # -- page des tranches (valeurs après chaque axe)
     def tranches_b(self, p):

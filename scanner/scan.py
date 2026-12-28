@@ -350,8 +350,7 @@ class Scan:
                 self.verifies += 4
                 if sc and tuple(map(int, sc.split('-'))) != b['score']:
                     self.out.append(f"{COR}page {p.k:02d}, {q} : score {sc}, le XML donne {b['score'][0]}-{b['score'][1]}")
-                if abs(mi - b['min']) > 2:
-                    self.out.append(f"{VER}page {p.k:02d}, {q} : minute de la base {mi}', temps effectif du XML {b['min']}'")
+                # minute : la base buteurs fait foi (pas de comparaison au temps du XML)
                 if (pas or '').startswith('Passe de') != b['pd']:
                     self.out.append(f"{COR}page {p.k:02d}, {q} : « {pas} », le XML {'a une' if b['pd'] else 'n a pas de'} passe décisive")
                 if t == self.eq:
