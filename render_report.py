@@ -155,9 +155,9 @@ def build_stat_groups(team_stats, team_a, team_b):
         return {"label": label, "a": f"{a[ka1]} / {a[ka2]}", "b": f"{b[kb1]} / {b[kb2]}"}
 
     def attaque(team):
+        # possessions = les 8 types de phase ; penalty et jet franc n'en sont pas (même règle que les autres rapports)
         return (team["touche_off"] + team["touche_def"] + team["transition_off"]
-                + team["coup_franc"] + team["corner"] + team["attaque_placee"]
-                + team["penalty"] + team["jet_franc"])
+                + team["coup_franc"] + team["corner"] + team["attaque_placee"])
 
     def duels_combines(team):
         gagne = team["duel_off_gagne"] + team["duel_def_gagne"]

@@ -16,7 +16,8 @@ import streamlit as st
 import scanner.calcul as SK
 import scanner.lecture as SL
 import scanner.scan as SS
-for _m in (SK, SL, SS):
+import scanner.basic as SBa
+for _m in (SK, SL, SS, SBa):
     importlib.reload(_m)
 
 st.set_page_config(page_title="Scanner indépendant", page_icon="🔬", layout="wide")
@@ -45,6 +46,10 @@ if pdf and xml:
     if len(choix) < 2:
         st.error("Le XML n'a pas deux équipes avec des phases de jeu.")
         st.stop()
+    import pymupdf as _pm
+    basic = any(t.strip() == "STATISTIQUES COLLECTIVES" for pg in _pm.open(pp) for t in pg.get_text().split("\n")[:3])
+    if basic:
+        st.caption("Rapport Basic : les deux équipes sont lues sur la couverture.")
     e1, e2, e3 = st.columns(3)
     eq = e1.selectbox("Équipe du rapport (code du XML)", choix, index=0)
     adv = e2.selectbox("Adversaire (code du XML)", [c for c in choix if c != eq], index=0)

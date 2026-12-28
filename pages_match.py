@@ -627,7 +627,8 @@ def page_tranches(pdf, num, pc, equipes):
         yy = C.yb(1.0 if S else 0.9)
         fig.add_artist(matplotlib.patches.Rectangle((x0, yy), 0.012, 0.009, transform=fig.transFigure, fc=col, ec="none"))
         fig.text(x0 + 0.018, yy, e, fontproperties=C.POPB, fontsize=8 * k, color=col)
-    fig.text(0.70, C.yb(1.0 if S else 0.9), "Minutes du chrono du match", fontproperties=C.POP, fontsize=7 * k, color=C.GRIS)
+    fig.text(0.70, C.yb(1.0 if S else 0.9), "Minutes du chrono du match" if pc.get("chrono", True) else "Minutes de jeu effectif",
+             fontproperties=C.POP, fontsize=7 * k, color=C.GRIS)
     pdf.savefig(fig, facecolor=C.CREME)
     plt.close(fig)
 
@@ -672,8 +673,9 @@ def generer(xml_path, equipes, pdf, num_depart, roster, minutes_base=None, buteu
         import pages_communes as PC
         stats = lambda e: {}
         buts_pc = [dict(pour=e == equipes[0], minute=f"{m}'") for e, L in (minutes_base or {}).items() for m in L]
-        pc = PC.contexte(xml_path, equipes[0], equipes[1], {}, {}, buts_pc,
-                         minute=PC.minute_chrono(xml_path))
+        mc = PC.minute_chrono(xml_path)
+        pc = PC.contexte(xml_path, equipes[0], equipes[1], {}, {}, buts_pc, minute=mc)
+        pc["chrono"] = mc is not None          # sans repère du chrono : minutes de jeu effectif
         alertes += PC.controler(dict(pc, A={k: pc["R"]["S"][equipes[0]][k] for k in ("tirs", "buts")} | {"possessions": pc["R"]["S"][equipes[0]]["poss"]},
                                      B={k: pc["R"]["S"][equipes[1]][k] for k in ("tirs", "buts")} | {"possessions": pc["R"]["S"][equipes[1]]["poss"]}))
         if pc["rendement"]:

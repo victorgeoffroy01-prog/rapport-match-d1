@@ -392,6 +392,14 @@ if generer:
                                         goals_db_path=goals_path, journee_num=journee_in,
                                         xml_path=xml_path, dossier_png=dossier_png, tj_path=tj_path,
                                         equipe_analysee=equipe_analysee, sections=tout_basic)
+            if xml_path:
+                import importlib, scanner.calcul, scanner.lecture, scanner.scan, scanner.basic, scanner.branche
+                for _m in (scanner.calcul, scanner.lecture, scanner.scan, scanner.basic, scanner.branche):
+                    importlib.reload(_m)
+                # second filtre : relecture du PDF Basic par le scanner indépendant (code à part du générateur)
+                _sc = scanner.branche.messages(output_pdf, xml_path, None, None)
+                alertes = list(alertes) + [m.removeprefix("À corriger : ") for m in _sc if m.startswith("À corriger : ")]
+                ic["alertes"] = list(ic.get("alertes") or []) + [m for m in _sc if not m.startswith("À corriger : ")]
             with open(output_pdf, "rb") as f:
                 pdf_complet = f.read()
             journee_in = match_info.get("journee_resolue", journee_in)   # journée trouvée dans la base (auto)

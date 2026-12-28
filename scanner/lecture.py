@@ -66,8 +66,19 @@ def _lignes(p):
     return out
 
 
-def lire(pdf):
-    return [Page(k, p.get_text(), _lignes(p)) for k, p in enumerate(pymupdf.open(pdf), 1)]
+def _morceaux(p):
+    """Un jeton par morceau de texte du PDF (pages matplotlib : chaque texte posé est un morceau)."""
+    out = []
+    for b in p.get_text('dict')['blocks']:
+        for l in b.get('lines', []):
+            for s in l['spans']:
+                if s['text'].strip():
+                    out.append(s['text'].strip())
+    return '\n'.join(out)
+
+
+def lire(pdf, morceaux=False):
+    return [Page(k, _morceaux(p) if morceaux else p.get_text(), _lignes(p)) for k, p in enumerate(pymupdf.open(pdf), 1)]
 
 
 def entier(t):

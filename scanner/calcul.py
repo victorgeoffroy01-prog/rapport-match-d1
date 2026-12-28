@@ -36,8 +36,11 @@ def lire(xml, eq, adv):
     for x in ET.parse(xml).getroot().find('ALL_INSTANCES'):
         c = n(x.findtext('code'))
         t = next((e for e in (n(eq), n(adv)) if c.endswith(' ' + e)), None)
+        px, py = x.findtext('pos_x'), x.findtext('pos_y')
         out.append(dict(id=int(x.findtext('ID')), s=float(x.findtext('start')), e=float(x.findtext('end')), c=c,
-                        t=t, b=c[:-len(t) - 1] if t else c, lab=[n(l.findtext('text')) for l in x.findall('label')]))
+                        t=t, b=c[:-len(t) - 1] if t else c, lab=[n(l.findtext('text')) for l in x.findall('label')],
+                        lab_t=[(n(l.findtext('text')), float(l.findtext('click_time') or 0)) for l in x.findall('label')],
+                        px=float(px) if px else None, py=float(py) if py else None))
     out.sort(key=lambda i: i['s'])
     return out
 
@@ -153,11 +156,12 @@ class Match:
         return dict(gains=len(gains), gains_suivis=suivis(gains, tirs(t)), tirs_apres_gain=nb_tirs(gains, tirs(t)),
                     pertes=len(pertes), pertes_suivies=suivis(pertes, tirs(a)), tirs_apres_perte=nb_tirs(pertes, tirs(a)))
 
-    def tranches(self, t, buts_minutes):
+    def tranches(self, t, buts_minutes, minute=None):
         a = self.autre(t)
+        minute = minute or self.minute
         tr = {k: [0] * 8 for k in ('tirs', 'buts', 'pertes')}
         for i in self.I:
-            k = (self.minute(i['s'] + 5) - 1) // 5
+            k = min(7, (minute(i['s'] + 5) - 1) // 5)
             if i['t'] == t and i['b'] in TIRS:
                 tr['tirs'][k] += 1
             if (i['t'] == t and i['b'] in ('PERTE DE BALLE', 'BALLON RENDU')) or (i['t'] == a and i['b'] == 'RECUPERATION'):
@@ -202,6 +206,297 @@ class Match:
                 else:
                     sans += 1
         return z, sans
+
+    @staticmethod
+    def joueurs_de(i):
+        import re
+        out = []
+        for l in i['lab']:
+            m = re.fullmatch(r"(\d+)\. ?(.+)", l)
+            if m:
+                out.append((int(m.group(1)), m.group(2).strip()))
+        return out
+
+    def zones_par_joueur(self, t):
+        import re
+        a = self.autre(t)
+        out = {}
+        for i in self.I:
+            if (i['t'] == t and i['b'] in ('PERTE DE BALLE', 'BALLON RENDU', 'PASSE LOUPEE')) or \
+               (i['t'] == a and i['b'] in ('RECUPERATION', 'INTERCEPTION')):
+                k = next((int(m.group(1)) for l in i['lab'] for m in [re.fullmatch(r"(?:ZONE ?|Z)?([123])", l)] if m), None)
+                j = self.joueur_de(i)
+                if k and j:
+                    out.setdefault(j[1], [0, 0, 0])[k - 1] += 1
+        return out
+
+    # -- joueurs (rapport club) : bouton « N. NOM » sur le tag
+    @staticmethod
+    def joueur_de(i):
+        import re
+        for l in i['lab']:
+            m = re.fullmatch(r"(\d+)\. ?(.+)", l)
+            if m:
+                return int(m.group(1)), m.group(2).strip()
+        return None
+
+    PROPRES = ('TIR CADRE', 'TIR HC', 'TIR CONTRE', 'POTEAU', 'BUT', 'PERTE DE BALLE', 'BALLON RENDU', 'PASSE LOUPEE',
+               'RELANCE FACILE REUSSI', 'RELANCE DIFFICILE REUSSI', 'RELANCE DIFFICILE LOUPEE', 'PASSE DESICIVE', 'PASSE DECISIVE')
+
+    def equipe_des_joueurs(self):
+        """Équipe de chaque joueur d'après ses actions à lui seul (tirs, pertes, passes loupées, relances, passes décisives) ;
+        sans aucune, l'équipe des boutons de présence ; sinon l'équipe analysée. Renvoie aussi les cas partagés."""
+        if hasattr(self, '_eqj'):
+            return self._eqj
+        from collections import Counter
+        c = {}
+        for i in self.I:
+            j = self.joueur_de(i)
+            if j and i['t'] and i['b'] in self.PROPRES:
+                c.setdefault(j[1], Counter())[i['t']] += 1
+        pres = set(self.presences())
+        out, doute = {}, []
+        for i in self.I:
+            j = self.joueur_de(i)
+            if not j or j[1] in out:
+                continue
+            k = c.get(j[1])
+            if k:
+                (e1, n1), *r = k.most_common()
+                out[j[1]] = e1
+                if r and r[0][1]:
+                    doute.append(j[1])
+            else:
+                out[j[1]] = self.eq
+        self._eqj = (out, doute)
+        return self._eqj
+
+    def joueurs(self, t, brut=False):
+        """Stats par joueur de t, d'après le bouton joueur posé sur chaque tag (le sien, ou celui de l'adversaire
+        quand le tag adverse porte notre joueur : ballon perdu, passe interceptée, duel défensif, faute commise, tir subi)."""
+        a = self.autre(t)
+        J = {}
+        z = lambda: dict(num=None, buts=0, tirs=0, cadres=0, hc=0, contres=0, pertes=0, pl=0, recup=0, inter=0, dog=0, dot=0,
+                         ddg=0, ddt=0, fs=0, fc=0, pd=0, rf=0, rdo=0, rdl=0, subis=0, enc=0, pb=0, pl_seules=0)
+        eqj, _ = self.equipe_des_joueurs()
+        for i in self.I:
+            if i['t'] not in (t, a):
+                continue
+            for j in self.joueurs_de(i):
+                if eqj.get(j[1]) != t:
+                    continue
+                s = J.setdefault(j[1], z())
+                s['num'] = j[0]
+                b, chez_nous = i['b'], i['t'] == t
+                if chez_nous:
+                    if b in TIRS:
+                        s['tirs'] += 1
+                    if b in ('TIR CADRE', 'BUT'):
+                        s['cadres'] += 1
+                    if b == 'BUT':
+                        s['buts'] += 1
+                    if b in ('TIR HC', 'POTEAU'):
+                        s['hc'] += 1
+                    if b == 'TIR CONTRE':
+                        s['contres'] += 1
+                    if b in ('PERTE DE BALLE', 'BALLON RENDU'):
+                        s['pertes'] += 1
+                        s['pb'] += b == 'PERTE DE BALLE'
+                    if b == 'PASSE LOUPEE':
+                        s['pl'] += 1
+                        s['pl_seules'] += 1
+                    if b == 'RECUPERATION':
+                        s['recup'] += 1
+                    if b == 'INTERCEPTION':
+                        s['inter'] += 1
+                    if b == 'DUEL GAGNE OFF':
+                        s['dog'] += 1; s['dot'] += 1
+                    if b == 'DUEL PERDU OFF':
+                        s['dot'] += 1
+                    if b == 'FAUTE SUBIE':
+                        s['fs'] += 1
+                    if b in ('PASSE DESICIVE', 'PASSE DECISIVE'):
+                        s['pd'] += 1
+                    if b == 'RELANCE FACILE REUSSI':
+                        s['rf'] += 1
+                    if b == 'RELANCE DIFFICILE REUSSI':
+                        s['rdo'] += 1
+                    if b == 'RELANCE DIFFICILE LOUPEE':
+                        s['rdl'] += 1
+                else:
+                    if b == 'RECUPERATION':
+                        s['pertes'] += 1
+                    if b == 'INTERCEPTION':
+                        s['pl'] += 1
+                    if b == 'DUEL PERDU OFF':
+                        s['ddg'] += 1; s['ddt'] += 1
+                    if b == 'DUEL GAGNE OFF':
+                        s['ddt'] += 1
+                    if b == 'FAUTE SUBIE':
+                        s['fc'] += 1
+                    if not brut and b in ('TIR CADRE', 'BUT') and self.gk_sorti(i['s'] + 5, t):
+                        if b == 'BUT':
+                            continue          # but encaissé gardien sorti (power play) : ne compte pas pour lui
+                        s['cadre_gk_sorti'] = s.get('cadre_gk_sorti', 0) + 1   # tir arrêté gardien sorti : compté, signalé
+                    if b in ('TIR CADRE', 'BUT'):
+                        s['subis'] += 1
+                    if b == 'BUT':
+                        s['enc'] += 1
+        return J
+
+    def gk_sorti(self, v, t=None):
+        """Gardien de t (par défaut eq) sorti à l'instant v : 5 joueurs de champ de t sur le terrain (boutons de présence),
+        ou dernière phase de t commencée avant v en « Power Play » sans « Gardien Volant »."""
+        t = t or self.eq
+        if not hasattr(self, '_gk_noms'):
+            self._gk_noms = {}
+        if t not in self._gk_noms:
+            J = self.joueurs(t, brut=True)
+            self._gk_noms[t] = {n for n, s in J.items() if s['subis'] or s['rf'] + s['rdo'] + s['rdl']}
+        eqj, _ = self.equipe_des_joueurs()
+        champ = [n for n in self.sur_le_terrain(v) if n not in self._gk_noms[t] and eqj.get(n, self.eq) == t]
+        if len(champ) >= 5:
+            return True
+        av = [p for p in self.ph if p['t'] == t and p['s'] <= v]
+        return bool(av) and 'POWER PLAY' in av[-1]['lab'] and 'GARDIEN VOLANT' not in av[-1]['lab']
+
+    def presences(self):
+        """Intervalles de présence sur le terrain : tags « N. NOM » sans équipe."""
+        import re
+        P = {}
+        for i in self.I:
+            m = re.fullmatch(r"(\d+)\. ?(.+)", i['c'])
+            if m and not i['t']:
+                P.setdefault(m.group(2).strip(), []).append((i['s'], i['e']))
+        return P
+
+    def sur_le_terrain(self, v):
+        return sorted(n for n, iv in self.presences().items() if any(a <= v <= b for a, b in iv))
+
+    def temps_de_jeu_estime(self):
+        """Estimation indépendante : présence ∩ jeu brut (phases) x 1200 / jeu brut, par mi-temps, en secondes."""
+        out = {}
+        for nom, iv in self.presences().items():
+            par = []
+            for k, (a, b, _) in enumerate(self.mt):
+                ph = [(max(p['s'], a), min(p['e'], b)) for p in self.ph if min(p['e'], b) > max(p['s'], a)]
+                inter = []
+                for x, y in iv:
+                    for p, q in ph:
+                        if min(y, q) > max(x, p):
+                            inter.append((max(x, p), min(y, q)))
+                par.append(_union(inter) * 1200 / self.brut[k] if self.brut[k] else 0)
+            out[nom] = par
+        return out
+
+    # -- rapport Basic : chrono du match et positions
+    def reperes_chrono(self):
+        """Repères (temps vidéo, minute du chrono) : boutons « 02 », « 04 »... ou descripteurs du Debut de période."""
+        d2 = next((i['s'] for i in self.I if i['c'].startswith('DEBUT 2')), None)
+        R = []
+        for i in self.I:
+            if i['c'].strip().isdigit():
+                m = int(i['c'])
+                R.append((i['s'], m + 20 if d2 is not None and i['s'] >= d2 and m <= 20 else m))
+            elif i['c'].startswith('DEBUT'):
+                deux = i['c'].startswith('DEBUT 2')
+                R.append((i['s'], 20 if deux else 0))
+                for txt, ct in i['lab_t']:
+                    if txt.isdigit():
+                        m = int(txt)
+                        R.append((ct, m + 20 if deux and m <= 20 else m))
+        R.sort()
+        return R if len(R) >= 3 else None
+
+    def minute_chrono(self, v):
+        R = self.reperes_chrono()
+        if not R:
+            return None
+        if v <= R[0][0]:
+            x = 0.0
+        else:
+            x = float(R[-1][1])
+            for (t0, m0), (t1, m1) in zip(R, R[1:]):
+                if t0 <= v <= t1:
+                    x = float(m0) if m1 <= m0 else m0 + (m1 - m0) * (v - t0) / (t1 - t0)
+                    break
+        return max(1, min(40, int(x) + 1))
+
+    def minute_basic(self, v):
+        """Minute des pages Basic : chrono s'il est tagué, sinon temps de jeu effectif."""
+        m = self.minute_chrono(v)
+        return m if m is not None else self.minute(v)
+
+    TERRAIN = dict(left=38, right=449, top=49, bottom=815)   # cadre du terrain dans l'export Nacsport (pixels)
+
+    def positions(self):
+        """Y (0 = son but, 40 = but adverse) de chaque tag positionné, dans le sens d'attaque de son équipe.
+        Sens de chaque mi-temps : équipe dont les tirs sont en moyenne vers le bas de l'écran."""
+        P = self.TERRAIN
+        d1 = next((i['s'] for i in self.I if i['c'].startswith('DEBUT 1')), None)
+        d2 = next((i['s'] for i in self.I if i['c'].startswith('DEBUT 2')), None)
+        mt = lambda i: 0 if d1 is not None and i['s'] < d1 else (2 if d2 is not None and i['s'] >= d2 else 1)
+        milieu = (P['top'] + P['bottom']) / 2
+        bas = {}
+        for k in (1, 2):
+            moy = {}
+            for e in (self.eq, self.adv):
+                ys = [i['py'] for i in self.I if i['t'] == e and i['b'] in TIRS and i['py'] is not None and mt(i) == k]
+                moy[e] = sum(ys) / len(ys) if ys else None
+            a, b = self.eq, self.adv
+            if moy[a] is None and moy[b] is None:
+                bas[k] = (self.autre(bas[1]) if k == 2 and 1 in bas else None)
+            elif moy[a] is not None and moy[b] is not None:
+                bas[k] = a if moy[a] > moy[b] else b
+            else:
+                e = a if moy[a] is not None else b
+                bas[k] = e if moy[e] > milieu else self.autre(e)
+        out = {}
+        for i in self.I:
+            if i['py'] is None or not i['t'] or mt(i) == 0:
+                continue
+            v = (i['py'] - P['top']) / (P['bottom'] - P['top'])
+            y = v * 40 if bas.get(mt(i)) == i['t'] else (1 - v) * 40
+            out[i['id']] = min(40.0, max(0.0, y))
+        return out
+
+    def cartes(self, t):
+        """Chiffres des 4 cartes du rapport Basic pour l'équipe t (règles des cartes : pertes adverses retournées)."""
+        a = self.autre(t)
+        Y = self.positions()
+        d1 = next((i['s'] for i in self.I if i['c'].startswith('DEBUT 1')), None)
+        I = [i for i in self.I if d1 is None or i['s'] >= d1]
+        mine = lambda bs: [i for i in I if i['t'] == t and i['b'] in bs]
+        y = lambda L: [Y.get(i['id']) for i in L]
+        tirs = mine(TIRS)
+        yt = y(tirs)
+        gains = mine(('RECUPERATION', 'INTERCEPTION'))
+        yg = [v for v in y(gains) if v is not None]
+        pertes = mine(('PERTE DE BALLE', 'BALLON RENDU', 'PASSE LOUPEE'))
+        adv_p = [i for i in I if i['t'] == a and i['b'] in ('RECUPERATION', 'INTERCEPTION')]
+        yp = y(pertes) + [None if Y.get(i['id']) is None else 40 - Y[i['id']] for i in adv_p]
+        ypp = [v for v in yp if v is not None]
+        duels = mine(('DUEL GAGNE OFF', 'DUEL PERDU OFF'))
+        retires = []
+        if t == self.adv:      # duel des deux équipes au même moment (2 s) : la carte garde celui de l'équipe à domicile
+            da = [i['s'] for i in I if i['t'] == self.eq and i['b'] in ('DUEL GAGNE OFF', 'DUEL PERDU OFF')]
+            retires = [i for i in duels if any(abs(i['s'] - s) <= 2.0 for s in da)]
+            duels = [i for i in duels if i not in retires]
+        yd = y(duels)
+        nb = lambda bs: sum(1 for i in I if i['t'] == t and i['b'] in bs)
+        moy = lambda L: round(sum(L) / len(L)) if L else None
+        return dict(
+            tirs=len(tirs), cadres=nb(('TIR CADRE', 'BUT')), buts=nb(('BUT',)), contres=nb(('TIR CONTRE',)),
+            hc=nb(('TIR HC', 'POTEAU')), dix=sum(1 for v in yt if v is not None and v >= 30),
+            gains=len(gains), recup=nb(('RECUPERATION',)), inter=nb(('INTERCEPTION',)),
+            camp_adv_g=sum(1 for v in yg if v >= 20), pos_g=len(yg), dernier_quart=sum(1 for v in yg if v >= 30), haut_g=moy(yg),
+            perdus=len(yp), pb=nb(('PERTE DE BALLE', 'BALLON RENDU')) + sum(1 for i in adv_p if i['b'] == 'RECUPERATION'),
+            br=nb(('BALLON RENDU',)), pl=nb(('PASSE LOUPEE',)) + sum(1 for i in adv_p if i['b'] == 'INTERCEPTION'),
+            son_camp=sum(1 for v in ypp if v < 20), premier_quart=sum(1 for v in ypp if v < 10), haut_p=moy(ypp),
+            dg=sum(1 for i in duels if i['b'] == 'DUEL GAGNE OFF'), dp=sum(1 for i in duels if i['b'] == 'DUEL PERDU OFF'),
+            duels_retires=len(retires), fs=nb(('FAUTE SUBIE',)),
+            camp_adv_d=sum(1 for v in yd if v is not None and v >= 20), haut_g_brut=(sum(yg) / len(yg)) if yg else None,
+            haut_p_brut=(sum(ypp) / len(ypp)) if ypp else None)
 
     def possession_estimee(self):
         """Estimation simple (union des phases de chaque équipe), pour un écart grossier seulement."""

@@ -191,7 +191,7 @@ def basic(tags, **k):
         global LU
         LU = lecture_site.lire(f"{d}/r.pdf")            # ce que le site D1 lit dans le PDF
         if os.environ.get("GARDER"):
-            import shutil; shutil.copy(f"{d}/r.pdf", os.environ["GARDER"])
+            import shutil; shutil.copy(f"{d}/r.pdf", os.environ["GARDER"]); shutil.copy(f"{d}/m.xml", os.environ["GARDER"] + ".xml")
         return list(al) + ic["verif_erreurs"]
 
 

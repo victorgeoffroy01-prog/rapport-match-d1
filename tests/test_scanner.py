@@ -16,21 +16,77 @@ echec = [m for m in res if m.startswith(COR)]
 print("rapport juste :", "OK" if not echec else echec)
 random.seed(7)
 rates = 0
-non = {int(x) for m in res if "pages non scannées" in m for x in re.findall(r"\d{2}", m.rsplit(":", 1)[1])}
-for essai in range(20):
-    doc = pymupdf.open(pdf)
-    k = random.choice([k for k in range(len(doc)) if k + 1 not in non and k + 1 != 6])
-    mots = [w for w in doc[k].get_text("words") if re.fullmatch(r"\d+", w[4]) and w[4] != f"{k + 1:02d}"]
-    if not mots:
+import scanner.lecture as L, scanner.scan as SC
+base, orig = L.lire(pdf), L.lire
+# chaque essai change un chiffre à sa place dans le texte relu (comme une erreur du générateur)
+for essai in range(int(os.environ.get("ESSAIS", 60))):
+    k = random.randrange(1, len(base) + 1)
+    cand = [i for i, t in enumerate(base[k - 1].tok) if re.search(r"\d", t) and t != f"{k:02d}" and i > 2]
+    if not cand:
         continue
-    w = random.choice(mots)
-    r = pymupdf.Rect(w[:4])
-    doc[k].add_redact_annot(r, fill=(1, 1, 1)); doc[k].apply_redactions()
-    doc[k].insert_text((r.x0, r.y1 - 1), str(int(w[4]) + 1), fontsize=8)
-    f = tempfile.mktemp(suffix=".pdf"); doc.save(f)
-    vu = [m for m in scanner(f, xml, "ARTISTES", "LAVAL") if f"page {k + 1:02d}" in m and "non scannées" not in m]
+    i = random.choice(cand); t = base[k - 1].tok[i]
+    m = random.choice(list(re.finditer(r"\d+", t))); v = int(m.group())
+    nv = (v + 1) % 60 if ":" in t and m.start() == t.index(":") + 1 else (v + random.choice([1, -1]) if v else 1)
+    new = t[:m.start()] + (f"{nv:02d}" if m.group()[0] == "0" and len(m.group()) == 2 else str(nv)) + t[m.end():]
+
+    def lire(p, k=k, i=i, t=t, new=new):
+        P = orig(p); pg = P[k - 1]
+        rang = sum(1 for x in pg.tok[:i] if x == t)
+        pg.tok[i] = new
+        c = 0
+        for j, (tx, x, y) in enumerate(pg.lignes):
+            if tx == t:
+                if c == rang:
+                    pg.lignes[j] = (new, x, y); break
+                c += 1
+        return P
+    SC.lire = lire
+    vu = [m_ for m_ in SC.scanner(pdf, xml, "ARTISTES", "LAVAL") if m_.startswith(COR) and (f"page {k:02d}" in m_ or "incohérence" in m_)]
+    SC.lire = orig
     if not vu:
         rates += 1
-        print("RATÉ page", k + 1, w[4])
+        print("RATÉ page", k, repr(t), "->", repr(new))
 print("retouches ratées :", rates)
-print("TOUT PASSE" if not echec and not rates else "ÉCHEC")
+
+# ---- rapport Basic (deux équipes taguées, positions sur le terrain)
+import render_report, nacsport_xml as N
+from scanner.basic import scanner_basic
+db = tempfile.mkdtemp()
+t = TG.match(True); TG.fichiers(t, db)
+P = N.PITCH; rnd = random.Random(4)
+s_ = open(f"{db}/m.xml", encoding="utf-8").read()
+def _pos(m):
+    c = m.group(0); art = c[:-len("</code>")].endswith("ARTISTES")
+    v = rnd.uniform(.6, .95) if art else rnd.uniform(.05, .4); u = rnd.uniform(.1, .9)
+    return c + f"<pos_x>{P['left'] + u * (P['right'] - P['left'])}</pos_x><pos_y>{P['top'] + v * (P['bottom'] - P['top'])}</pos_y>"
+open(f"{db}/m.xml", "w", encoding="utf-8").write(re.sub(r"<code>[^<]*</code>", _pos, s_))
+render_report.render(f"{db}/raw.xlsx", f"{db}/compo.xlsx", {"saison": "S", "journee": "J01"}, f"{db}/b.pdf",
+                     goals_db_path=f"{db}/buts.xlsx", xml_path=f"{db}/m.xml")
+bpdf, bxml = f"{db}/b.pdf", f"{db}/m.xml"
+rb = scanner_basic(bpdf, bxml)
+echec_b = [m for m in rb if m.startswith(COR)]
+print("Basic juste :", "OK" if not echec_b else echec_b)
+base_b, rates_b = L.lire(bpdf, morceaux=True), 0
+for essai in range(int(os.environ.get("ESSAIS", 60))):
+    k = random.randrange(2, len(base_b) + 1)       # couverture exclue : ses minutes viennent de la base buteurs
+    cand = [i for i, t_ in enumerate(base_b[k - 1].tok) if re.search(r"\d", t_) and t_ != f"{k:02d}"]
+    if not cand:
+        continue
+    i = random.choice(cand); t_ = base_b[k - 1].tok[i]
+    m = random.choice(list(re.finditer(r"\d+", t_))); v = int(m.group())
+    nv = (v + 1) % 60 if ":" in t_ and m.start() == t_.index(":") + 1 else (v + random.choice([1, -1]) if v else 1)
+    new = t_[:m.start()] + (f"{nv:02d}" if m.group()[0] == "0" and len(m.group()) == 2 else str(nv)) + t_[m.end():]
+
+    def lire_b(p, morceaux=False, k=k, i=i, new=new):
+        P_ = orig(p, morceaux)
+        if morceaux:
+            P_[k - 1].tok[i] = new
+        return P_
+    L.lire = lire_b
+    vu = [m_ for m_ in scanner_basic(bpdf, bxml) if m_.startswith(COR) and (f"page {k:02d}" in m_ or "incohérence" in m_)]
+    L.lire = orig
+    if not vu:
+        rates_b += 1
+        print("RATÉ Basic page", k, repr(t_), "->", repr(new))
+print("retouches Basic ratées :", rates_b)
+print("TOUT PASSE" if not echec and not rates and not echec_b and not rates_b else "ÉCHEC")
