@@ -179,7 +179,7 @@ def lancer(tags, club="ARTISTES", bilan=None, profils=None, **k):
         out += controles_club.tout(ctx, p("raw.xlsx"), p("m.xml"), tj, p("compo.xlsx"))
         out += [f"À corriger : texte qui sort du cadre {x}" for x in ctx.get("debordements") or []]
         if os.environ.get("GARDER"):
-            import shutil; shutil.copy(p("club.pdf"), os.environ["GARDER"])
+            import shutil; shutil.copy(p("club.pdf"), os.environ["GARDER"]); shutil.copy(p("m.xml"), os.environ["GARDER"] + ".xml")
         return garde_fous.trier(err + out), ctx
 
 
