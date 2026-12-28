@@ -334,6 +334,9 @@ def faire_club(p, bilan_perso=None):
             empreinte.ranger(chemin_club, ctx_club)
         except Exception as e_:
             controles_rc = [f"À corriger : empreinte du PDF non rangée ({e_}), la vérification du PDF final ne pourra pas comparer"] + controles_rc
+        if xml_path:                           # second filtre : scanner indépendant du générateur
+            import scanner.branche as SB
+            controles_rc = controles_rc + SB.messages(chemin_club, xml_path, equipe_analysee, ctx_club["adv"])
         out["controles_rc"] = controles_rc
         with open(chemin_club, "rb") as f:
             out["club"] = f.read()

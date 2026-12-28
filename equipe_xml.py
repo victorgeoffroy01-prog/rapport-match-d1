@@ -109,7 +109,8 @@ def calc(xml, eq='NC', adv='ADV', seule_mt=None):
         # comme dans le tableau (pertes = pertes + ballons rendus + récupérations adverses ; passes loupées + interceptions adverses)
         D=[v for v,c in ev if any(c==f'{d} {t}' for d in dep) or any(c==f'{d} {ta}' for d in dep_adv)]
         A=[v for v,c in ev if c.split()[0] in arr and c.split()[-1]==ta]
-        return len(D),sum(1 for d in D if any(0<a-d<=10 for a in A))
+        # le rapport écrit « N tirs moins de 10 s après » : on compte les TIRS (pas les ballons suivis d'un tir)
+        return len(D),sum(1 for a in A if any(0<a-d<=10 for d in D))
     ench={}
     for t,a in ((eq,adv),(adv,eq)):
         ench[t]=dict(gain=suite(['Recuperation','Interception'],('Tir','But','Poteau'),t,t),

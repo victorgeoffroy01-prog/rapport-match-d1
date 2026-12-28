@@ -188,6 +188,21 @@ class Match:
         return dict(cnt=cnt, poids=[p for _, p in P], dom_a=sum(1 for x in net if x > 1e-9), dom_b=sum(1 for x in net if x < -1e-9),
                     egal=sum(1 for x in net if abs(x) <= 1e-9), nt=nt)
 
+    def zones(self, t):
+        """Ballons perdus par t avec un descripteur de zone (« Zone 1 », « Z1 » ou « 1 ») : [z1, z2, z3], sans zone."""
+        import re
+        a = self.autre(t)
+        z, sans = [0, 0, 0], 0
+        for i in self.I:
+            if (i['t'] == t and i['b'] in ('PERTE DE BALLE', 'BALLON RENDU', 'PASSE LOUPEE')) or \
+               (i['t'] == a and i['b'] in ('RECUPERATION', 'INTERCEPTION')):
+                k = next((int(m.group(1)) for l in i['lab'] for m in [re.fullmatch(r"(?:ZONE ?|Z)?([123])", l)] if m), None)
+                if k:
+                    z[k - 1] += 1
+                else:
+                    sans += 1
+        return z, sans
+
     def possession_estimee(self):
         """Estimation simple (union des phases de chaque équipe), pour un écart grossier seulement."""
         u = {t: _union([(p['s'], p['e']) for p in self.ph if p['t'] == t and p['b'] in TYPES]) for t in (self.eq, self.adv)}

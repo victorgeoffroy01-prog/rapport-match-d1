@@ -80,7 +80,9 @@ if st.button("Contrôler et générer", type="primary", disabled=not prets):
             pdf = os.path.join(d, f"{j}.pdf")
             R = rapport_equipe.generer(xp, pdf, EQ, ADV, NOM, m["adv"], m["type"], m["date"], LOGO, None, ROUGE, m["seule"])
             nom = re.sub(r"[^A-Za-z0-9]+", "-", f"NC-{m['adv']}").upper().strip("-") + ".pdf"
-            res.append(dict(adv=m["adv"], ctrl_tags=ctrl, ctrl=ctrl + R["relecture"], pdf=open(pdf, "rb").read(), nom=nom, xml=xp, type=m["type"],
+            import scanner.branche as SB
+            scan_ = SB.messages(pdf, xp, EQ, ADV, m["seule"])          # second filtre, code indépendant du générateur
+            res.append(dict(adv=m["adv"], ctrl_tags=ctrl, ctrl=ctrl + R["relecture"] + scan_, pdf=open(pdf, "rb").read(), nom=nom, xml=xp, type=m["type"],
                             date=m["date"], seule=m["seule"], score=(R["S"][EQ]["buts"], R["S"][ADV]["buts"]),
                             pdf_path=pdf, bilan_auto=R["bilan_auto"], bilan_edite=None))
         except Exception as e:
@@ -139,7 +141,8 @@ def bilan_page2(r, S):
                     st.error(f"Rapport : {e}")
                     return
             r["pdf"] = open(r["pdf_path"], "rb").read()
-            r["ctrl"] = r["ctrl_tags"] + R["relecture"]
+            import scanner.branche as SB
+            r["ctrl"] = r["ctrl_tags"] + R["relecture"] + SB.messages(r["pdf_path"], r["xml"], EQ, ADV, r["seule"])
             r["bilan_edite"] = None if remettre else (lp, lm)
             for k in (f"bp_{k_}", f"bm_{k_}"):
                 st.session_state.pop(k, None)

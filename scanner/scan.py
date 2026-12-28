@@ -527,10 +527,32 @@ class Scan:
             pass
 
     def zones(self, p):
-        self.out.append(f"{VER}page {p.k:02d}, zones de perte : relues par le contrôle des tags (descripteurs Zone), pas par le scanner")
-        for i, t in enumerate(p.tok):
-            if num(t):
-                p.marque(i)
+        """Page des zones : rapport d'équipe (blocs par équipe). Rapport club (par joueur) : total et zones de l'équipe."""
+        blocs = [(i, t) for i, t in enumerate(p.tok) if re.fullmatch(r".+, \d+ BALLONS? PERDUS? PLACÉS?", t)]
+        if not blocs:
+            m = next(((i, t) for i, t in enumerate(p.tok) if re.match(r"\d+ ballons perdus placés", t)), None)
+            if m:
+                z, _ = self.M.zones(self.eq)
+                self.cmp(p, m[0], entier(m[1]), sum(z), f"ballons perdus placés {self.eq}")
+            self.out.append(f"{VER}page {p.k:02d}, zones par joueur du rapport club : seul le total de l'équipe est relu")
+            for i, t in enumerate(p.tok):
+                if num(t):
+                    p.marque(i)
+            return
+        for k, (i, t) in enumerate(blocs):
+            qui = K.n(t.split(',')[0])
+            e = self.eq if k == 0 else self.adv
+            z, sans = self.M.zones(e)
+            self.cmp(p, i, int(re.search(r", (\d+) BALLON", t).group(1)), sum(z), f"ballons perdus placés {qui}")
+            if sum(z) == 0:
+                self.out.append(f"{COR}page {p.k:02d}, bloc « {t} » affiché alors qu'aucune zone n'est taguée pour {qui}")
+            if sum(z) and sans:
+                self.out.append(f"{COR}page {p.k:02d}, {sans} ballon(s) perdu(s) par {qui} sans zone dans le XML")
+            for zz in range(3):
+                ix = i + 1 + zz * 3
+                if ix + 1 < len(p.tok):
+                    self.cmp(p, ix, entier(p.tok[ix]), z[zz], f"zone {zz + 1} {qui}")
+                    self.cmp(p, ix + 1, entier(p.tok[ix + 1]), round(100 * z[zz] / sum(z)) if sum(z) else 0, f"% zone {zz + 1} {qui}")
 
     # -- lancement
     PAGES = [("Rapport de match", "couverture"), ("L'essentiel du match", "essentiel"), ("Les buts", "buts_nc"),
