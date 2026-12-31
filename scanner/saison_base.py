@@ -45,7 +45,10 @@ def _table(ws):
 
 
 class Saison:
-    def __init__(self, buts, passes, feuilles, fiches, jusqua=None):
+    def __init__(self, buts, passes, feuilles, fiches, jusqua=None, mode="officiel"):
+        # mode de lecture des pénalités : « officiel » (0-3 et point retiré), « sans_point » (0-3, point non retiré),
+        # « terrain » (pénalité ignorée, résultat du terrain)
+        self.mode = mode
         self.alertes = []
         self._fiches(fiches)
         wb = openpyxl.load_workbook(buts, read_only=True, data_only=True)
@@ -254,12 +257,13 @@ class Saison:
 
     def officiel(self, d, jusqua=None):
         p = d["pen"]
-        if not p or p[1] > (jusqua or self.J):
+        if not p or p[1] > (jusqua or self.J) or self.mode == "terrain":
             return dict(d, malus=0, penalite=False)
         s = p[0] == d["club"]
         bp, bc = (0, max(3, d["bc"])) if s else (max(3, d["bp"]), 0)
         r = "V" if bp > bc else "N" if bp == bc else "D"
-        return dict(d, bp=bp, bc=bc, res=r, pts=3 if r == "V" else 1 if r == "N" else 0, malus=-1 if s else 0, penalite=True)
+        return dict(d, bp=bp, bc=bc, res=r, pts=3 if r == "V" else 1 if r == "N" else 0,
+                    malus=-1 if s and self.mode == "officiel" else 0, penalite=True)
 
     def de(self, club, jusqua=None):
         return [d for d in self.vu if d["club"] == club and d["j"] <= (jusqua or self.J)]

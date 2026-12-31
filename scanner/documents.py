@@ -91,12 +91,14 @@ class Page:
 
 
 class ScanDocument(BilanMixin):
-    def __init__(self, pages, base, J=None):
+    def __init__(self, pages, base, J=None, mode="officiel"):
         self.pages = pages
         self.out, self.verifies = [], 0
+        self.releves = []          # chaque contrôle : (clé, lu, att, message d'erreur ou None), pour croiser les lectures de pénalité
+        self._cles = Counter()
         self.texte = " | ".join(p.t for p in pages)
         self.J = J or self._journee()
-        self.S = Saison(*base, jusqua=self.J)
+        self.S = Saison(*base, jusqua=self.J, mode=mode)
         self.club, self.pour = self._clubs()
         self.F = self.S.faits(self.club)
         self.nom = AFFICHE[self.club]
@@ -139,10 +141,14 @@ class ScanDocument(BilanMixin):
                 for x in TOUT.finditer(p.t, a, z):
                     p.vus.add(x.start())
         self.verifies += 1
+        cle = (p.k, quoi)
+        self._cles[cle] += 1
+        msg = None
         if lu != att:
-            self.out.append(f"{COR}page {p.k:02d}, {quoi} : le document dit {lu}, la base donne {att}")
-            return False
-        return True
+            msg = f"{COR}page {p.k:02d}, {quoi} : le document dit {lu}, la base donne {att}"
+            self.out.append(msg)
+        self.releves.append(((cle, self._cles[cle]), lu, att, msg))
+        return msg is None
 
     def tous(self, p, motif, f, flags=0, u=False):
         n = 0
@@ -787,15 +793,7 @@ class ScanDocument(BilanMixin):
     def _niveau_doc(self, lib):
         """Bilan contre un groupe de niveau. Un match perdu par pénalité y compte pour 0 point ; le -1 point de sanction
         n'y est pas retiré (il ne vient pas du match). Choix à valider par Victor : signalé une fois."""
-        b = dict(self.F["niveaux"][lib])
-        mal = [d for d in self.S.de(self.club) if self.S.officiel(d)["malus"] and a_z(lib)[0] <= self.S.rangs()[d["adv"]] <= a_z(lib)[1]]
-        if mal:
-            b["pts"] -= sum(self.S.officiel(d)["malus"] for d in mal)
-            if not getattr(self, "_dit_malus", False):
-                self._dit_malus = True
-                self.out.append(f"{VER}point de pénalité (J{mal[0]['j']}) : compté 0 point dans le bilan « {lib} », sans retirer le -1 de sanction. "
-                                "Méthode à valider par Victor")
-        return b
+        return dict(self.F["niveaux"][lib])
 
     def _zone_b(self):
         if getattr(self, "zone_force", None):
@@ -1108,6 +1106,62 @@ def lire_pdf(pdf):
     return [Page(k, p.get_text().split("\n")) for k, p in enumerate(pymupdf.open(pdf), 1)]
 
 
+MODES = {"officiel": "officiel (match perdu et point retiré)", "sans_point": "sans retirer le point",
+         "terrain": "sans pénalité (terrain)"}
+
+
+def _ecart(lu, atts):
+    """ne garde que les éléments qui changent d'une lecture à l'autre (en descendant dans les listes) :
+    (ce que dit le document, {mode: valeur})"""
+    vals = list(atts.values())
+    if isinstance(lu, (tuple, list)) and all(isinstance(v, (tuple, list)) and len(v) == len(lu) for v in vals):
+        idx = [i for i in range(len(lu)) if len({repr(v[i]) for v in vals}) > 1]
+        if idx:
+            sous = [_ecart(lu[i], {m: v[i] for m, v in atts.items()}) for i in idx]
+            if len(sous) == 1:
+                return sous[0]
+            return tuple(x for x, _ in sous), {m: tuple(d[m] for _, d in sous) for m in atts}
+    return lu, atts
+
+
 def scanner_document(pdf, base, J=None):
-    """base = (But_D1.xlsx, PasseD.xlsx, Feuilles.xlsx, Fiches.xlsx)"""
-    return ScanDocument(lire_pdf(pdf), base, J).lancer()
+    """base = (But_D1.xlsx, PasseD.xlsx, Feuilles.xlsx, Fiches.xlsx).
+    S'il y a une pénalité dans la base, le document est relu trois fois (officiel, sans retirer le point, terrain).
+    Un chiffre qui change selon la lecture n'est pas tranché : il est annoté avec les trois valeurs, Victor règle au cas par cas."""
+    pages = lire_pdf(pdf)
+    copie = lambda: [Page(p.k, p.l) for p in pages]
+    S0 = ScanDocument(copie(), base, J)
+    res0 = S0.lancer()
+    pens = sorted({(d["j"], d["club"] if d["i"] == 0 else d["adv"], d["adv"] if d["i"] == 0 else d["club"], d["pen"][0], d["pen"][1])
+                   for d in S0.S.vu if d["pen"] and d["j"] <= S0.J})
+    if not pens:
+        return res0
+    autres = {}
+    for mode in ("sans_point", "terrain"):
+        S = ScanDocument(copie(), base, S0.J, mode)
+        S.lancer()
+        autres[mode] = {k: (lu, att) for k, lu, att, _ in S.releves}
+    txt_pen = " ; ".join(f"{a} - {b} J{j}, perdu par {c} (à partir de la J{e})" for j, a, b, c, e in pens)
+    retire, ajout = set(), []
+    for k, lu, att, msg in S0.releves:
+        if "pénalité" in k[0][1]:          # note qui parle de la pénalité elle-même : lecture officielle seulement
+            continue
+        att_m = {"officiel": att, **{m: autres[m].get(k, (None, att))[1] for m in autres}}
+        if len({repr(v) for v in att_m.values()}) == 1:
+            continue
+        suit = [MODES[m] for m, v in att_m.items() if v == lu]
+        lu_c, att_c = _ecart(lu, att_m)
+        vals = ", ".join(f"{MODES[m]} {v}" for m, v in att_c.items())
+        page, quoi = k[0]
+        if msg:
+            retire.add(msg)
+        if suit:
+            ajout.append(f"{VER}page {page:02d}, {quoi} (pénalité) : le document dit {lu_c}, soit la lecture « {suit[0]} ». {vals}")
+        else:
+            ajout.append(f"{COR}page {page:02d}, {quoi} (pénalité) : le document dit {lu_c}, aucune lecture ne donne ça. {vals}")
+    corps = [m for m in res0[:-1] if m not in retire] + ajout
+    if ajout:
+        corps.insert(0, f"{VER}pénalité dans la base : {txt_pen}. {len(ajout)} chiffre(s) changent selon la lecture : "
+                        "chacun est annoté avec les trois valeurs, à régler au cas par cas")
+    cor = [m for m in corps if m.startswith(COR)]
+    return corps + [f"{OK if not cor else COR}{S0.verifies} contrôles contre la base (J1 à J{S0.J}), {len(cor)} erreur(s)"]
