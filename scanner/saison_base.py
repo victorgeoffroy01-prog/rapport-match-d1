@@ -46,8 +46,7 @@ def _table(ws):
 
 class Saison:
     def __init__(self, buts, passes, feuilles, fiches, jusqua=None, mode="officiel"):
-        # mode de lecture des pénalités : « officiel » (0-3 et point retiré), « sans_point » (0-3, point non retiré),
-        # « terrain » (pénalité ignorée, résultat du terrain)
+        # mode de lecture des pénalités : « officiel » (0-3 et point retiré) ou « terrain » (pénalité ignorée)
         self.mode = mode
         self.alertes = []
         self._fiches(fiches)
@@ -263,7 +262,7 @@ class Saison:
         bp, bc = (0, max(3, d["bc"])) if s else (max(3, d["bp"]), 0)
         r = "V" if bp > bc else "N" if bp == bc else "D"
         return dict(d, bp=bp, bc=bc, res=r, pts=3 if r == "V" else 1 if r == "N" else 0,
-                    malus=-1 if s and self.mode == "officiel" else 0, penalite=True)
+                    malus=-1 if s else 0, penalite=True)
 
     def de(self, club, jusqua=None):
         return [d for d in self.vu if d["club"] == club and d["j"] <= (jusqua or self.J)]

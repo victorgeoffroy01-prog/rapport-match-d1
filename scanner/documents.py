@@ -1106,8 +1106,7 @@ def lire_pdf(pdf):
     return [Page(k, p.get_text().split("\n")) for k, p in enumerate(pymupdf.open(pdf), 1)]
 
 
-MODES = {"officiel": "officiel (match perdu et point retiré)", "sans_point": "sans retirer le point",
-         "terrain": "sans pénalité (terrain)"}
+MODES = {"officiel": "officiel (match perdu et point retiré)", "terrain": "terrain (sans pénalité)"}
 
 
 def _ecart(lu, atts):
@@ -1126,8 +1125,9 @@ def _ecart(lu, atts):
 
 def scanner_document(pdf, base, J=None):
     """base = (But_D1.xlsx, PasseD.xlsx, Feuilles.xlsx, Fiches.xlsx).
-    S'il y a une pénalité dans la base, le document est relu trois fois (officiel, sans retirer le point, terrain).
-    Un chiffre qui change selon la lecture n'est pas tranché : il est annoté avec les trois valeurs, Victor règle au cas par cas."""
+    S'il y a une pénalité dans la base, le document est relu deux fois : officiel (match perdu et point retiré) et terrain.
+    Un chiffre qui suit l'une des deux est annoté avec les deux valeurs (Victor règle au cas par cas) ;
+    un chiffre entre les deux (ex. match perdu sans retirer le point) est une erreur."""
     pages = lire_pdf(pdf)
     copie = lambda: [Page(p.k, p.l) for p in pages]
     S0 = ScanDocument(copie(), base, J)
@@ -1137,7 +1137,7 @@ def scanner_document(pdf, base, J=None):
     if not pens:
         return res0
     autres = {}
-    for mode in ("sans_point", "terrain"):
+    for mode in ("terrain",):
         S = ScanDocument(copie(), base, S0.J, mode)
         S.lancer()
         autres[mode] = {k: (lu, att) for k, lu, att, _ in S.releves}
@@ -1162,6 +1162,6 @@ def scanner_document(pdf, base, J=None):
     corps = [m for m in res0[:-1] if m not in retire] + ajout
     if ajout:
         corps.insert(0, f"{VER}pénalité dans la base : {txt_pen}. {len(ajout)} chiffre(s) changent selon la lecture : "
-                        "chacun est annoté avec les trois valeurs, à régler au cas par cas")
+                        "chacun est annoté avec la valeur officielle et celle du terrain, à régler au cas par cas")
     cor = [m for m in corps if m.startswith(COR)]
     return corps + [f"{OK if not cor else COR}{S0.verifies} contrôles contre la base (J1 à J{S0.J}), {len(cor)} erreur(s)"]
