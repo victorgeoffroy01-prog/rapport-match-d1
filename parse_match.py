@@ -466,7 +466,7 @@ def load_goals_for_match(goals_db_path, team_a, team_b, journee, compo, souples=
         candidates = players_a if team_short == team_a else players_b
         if est_csc(scorer_full):
             # contre son camp : pas un joueur, compté pour l'équipe qui en profite (equipe_marque)
-            entry = {"minute": f"{minute}'", "joueur": "CSC", "origine": origine or "csc"}
+            entry = {"minute": f"{minute}'", "joueur": "CSC", "origine": origine or "csc", "ordre": r}
             (buteurs_a if team_short == team_a else buteurs_b).append(entry)
             continue
         # équipe sans compo (adversaire) : on garde le nom complet de la base tel quel
@@ -481,7 +481,7 @@ def load_goals_for_match(goals_db_path, team_a, team_b, journee, compo, souples=
         if matched is None and team_short in souples:
             # adversaire non tagué : on n'empêche pas le rapport, on garde le nom de famille de la base
             matched = str(scorer_full).strip().upper().split()[-1]
-        entry = {"minute": f"{minute}'", "joueur": matched or f"?? ({scorer_full})", "origine": origine}
+        entry = {"minute": f"{minute}'", "joueur": matched or f"?? ({scorer_full})", "origine": origine, "ordre": r}
         if matched is None:
             unmatched.append(scorer_full)
         (buteurs_a if team_short == team_a else buteurs_b).append(entry)

@@ -444,7 +444,7 @@ def chrono_buts(ctx, xml_path=None, tdj=None):
     """Buts dans l'ordre : score après le but, origine en clair, et qui était sur le terrain
     (boutons joueurs du XML Nacsport : temps de jeu source Nacsport). Gardien absent + 5 joueurs = power play."""
     buts = sorted([dict(b, pour=True) for b in ctx.get("buts_club") or []] + [dict(b, pour=False) for b in ctx.get("buts_adv") or []],
-                  key=lambda b: _min_int(b["minute"]))
+                  key=lambda b: (_min_int(b["minute"]), b.get("ordre", 0)))   # même minute : ordre de la base
     # clips But du XML, par équipe et dans l'ordre (appariés aux buts de la base dans l'ordre)
     clips = {True: [], False: []}
     inst = []
@@ -681,6 +681,10 @@ def contexte_v2(ctx, xml_path=None, tdj=None):
     largeurs des barres, textes des points forts et faibles."""
     n_buts = max(len(ctx.get("buts_club") or []), len(ctx.get("buts_adv") or []), 1)
     x = dict(pad_couv=12 if n_buts <= 3 else (8 if n_buts <= 4 else 4))
+    # 5 buts ou plus d'un côté : minute et nom plus petits, pour ne pas toucher le pied de page
+    x["couv_min_fs"], x["couv_nom_fs"] = (24, 16) if n_buts >= 5 else (32, 19)
+    if n_buts >= 5:
+        x["pad_couv"] = 2
     A, B, poss = ctx["A"], ctx["B"], ctx.get("poss")
 
     def ligne(lib, a, b, fa="{}", fb="{}"):

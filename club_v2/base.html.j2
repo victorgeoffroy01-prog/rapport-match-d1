@@ -24,7 +24,7 @@
 {% if vois('temps_forts') and mom %}{% include 'N05.j2' %}{% endif %}
 {% if vois('tranches') and tranches %}{% include 'N06.j2' %}{% endif %}
 {% if vois('temps_jeu') and tdj %}{% include 'P06.j2' %}{% endif %}
-{% if vois('joueurs') %}{% include 'P07.j2' %}{% endif %}
+{% if vois('joueurs') and (joueurs or gardiens) %}{% include 'P07.j2' %}{% endif %}
 {% if vois('gardiens') and gk %}{% include 'N07.j2' %}{% endif %}
 {% if vois('fiches_joueurs') and fiches_joueurs %}{% include 'P08.j2' %}{% endif %}
 </body></html>
