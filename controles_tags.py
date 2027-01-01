@@ -74,11 +74,17 @@ def tout(inst, equipes, buts_base=None, avec_joueurs=True):
                 if abs(i['t'] - j['t']) < 1 and equipes.index(eq) < equipes.index(adv):
                     out.append(f"{COR}tirs des deux équipes au même moment : {LZ._tag(i)} et {LZ._tag(j)}, un des deux est en trop")
         # 3. but tagué aussi en tir
+        # gardien adverse coché sur nos tirs (méthode de Victor quand on est suivi en collectif) : ce n'est pas le tireur
+        gk_adv = {j for x in actions[adv] if x['cat'].startswith('RELANCE') for j in _joueurs(x)}
         for b in buts:
             for t in tirs:
                 if abs(t['t'] - b['t']) < 1.5:
-                    jb, jt = _joueurs(b), _joueurs(t)
-                    if not avec_joueurs or not jb or not jt or set(jb) & set(jt):
+                    jb = [j for j in _joueurs(b) if j not in gk_adv]
+                    jt = [j for j in _joueurs(t) if j not in gk_adv]
+                    if avec_joueurs and not jt and (_joueurs(b) or _joueurs(t)) and not (set(jb) & set(jt)):
+                        out.append(f"{VER}tir cadré puis but en moins de 2 s, tireur non coché : {LZ._tag(t)} et {LZ._tag(b)}. "
+                                   "Normal si c'est une autre frappe (tir arrêté puis but), sinon retire le tir")
+                    elif not avec_joueurs or not jb or not jt or set(jb) & set(jt):
                         out.append(f"{COR}but tagué aussi en tir, il compte deux fois dans les tirs : {LZ._tag(b)} et {LZ._tag(t)}. "
                                    "Retire le tir si c'est la même frappe")
                     else:
