@@ -323,7 +323,6 @@ def principal():
            ("passe décisive sans but", pd_sans_but, {}, "passe décisive sans but"),
            ("relance loupée sans perte", relance_sans_perte, {}, "relance difficile loupée sans"),
            ("but sans descripteur sur la phase", but_sans_descripteur, {}, "portant le descripteur"),
-           ("origine base ≠ phase taguée", origine_fausse, {}, "dans la base buteurs, phase taguée"),
            ("mauvais passeur", passeur_faux, {}, "passeurs différents"),
            ("buteur = passeur", None, ex(passes=meme), "à la fois buteur et passeur"),
            ("minute mal saisie dans la base", None, ex(buts=score), "but placé après"),

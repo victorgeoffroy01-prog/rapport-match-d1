@@ -103,15 +103,5 @@ def tout(inst, equipes, buts_base=None, avec_joueurs=True):
             phase_but.append(ok[-1] if ok else None)
         if len(lab) != len(buts):
             out.append(f"{COR}{eq} : {len(buts)} tags « But » mais {len(lab)} phases avec le descripteur « But {eq} »")
-        base = (buts_base or {}).get(eq)
-        if base and len(base) == len(buts):
-            for n, (bb, ph) in enumerate(zip(base, phase_but), 1):
-                o = LZ._n(bb.get('origine'))
-                if not o or o == 'NON RENSEIGNEE' or not ph:
-                    continue
-                pp = _lab(ph, 'Power Play')
-                attendu = ORIGINE.get(o)
-                if (o == 'POWER PLAY' and not pp) or (attendu is not None and ph['ph'] not in attendu):
-                    out.append(f"{VER}{eq}, but n°{n} ({bb.get('minute', '?')}') : origine « {bb.get('origine')} » dans la base buteurs, "
-                               f"phase taguée « {' '.join(ph['code'].split())} »" + (" en power play" if pp else "") + f" à {LZ.vid(ph['t'])} (vidéo)")
+        # origine du but : la base buteurs fait foi (décision de Victor), elle n'est plus comparée à la phase taguée
     return list(dict.fromkeys(out))

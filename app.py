@@ -7,6 +7,8 @@ import io
 import zipfile
 import shutil
 import tempfile
+
+import collectif
 import hashlib
 import os
 import time
@@ -377,6 +379,8 @@ if generer:
             tj_path = os.path.join(tmp, "temps_jeu.xlsx")
             with open(tj_path, "wb") as f:
                 f.write(tj_file.getbuffer())
+        # adversaire suivi en collectif (seuls ses buteurs cochés) : boutons buteurs retirés, la base buteurs fait foi
+        infos_collectif = collectif.appliquer(raw_path, xml_path, list(equipes_match))
         dossier_png = os.path.join(tmp, "cartes_png")
         os.makedirs(dossier_png)
 
@@ -399,7 +403,7 @@ if generer:
                 # second filtre : relecture du PDF Basic par le scanner indépendant (code à part du générateur)
                 _sc = scanner.branche.messages(output_pdf, xml_path, None, None)
                 alertes = list(alertes) + [m.removeprefix("À corriger : ") for m in _sc if m.startswith("À corriger : ")]
-                ic["alertes"] = list(ic.get("alertes") or []) + [m for m in _sc if not m.startswith("À corriger : ")]
+                ic["alertes"] = infos_collectif + list(ic.get("alertes") or []) + [m for m in _sc if not m.startswith("À corriger : ")]
             with open(output_pdf, "rb") as f:
                 pdf_complet = f.read()
             journee_in = match_info.get("journee_resolue", journee_in)   # journée trouvée dans la base (auto)

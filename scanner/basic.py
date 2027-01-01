@@ -104,12 +104,9 @@ class ScanBasic(Scan):
             for (i, mi, nom), b in zip(sorted(lus, key=lambda x: x[1]), xs):
                 self.min_eq[t].append(mi)
                 self.minutes_pdf.append(mi)
-                tag = next(x for x in self.M.I if x['b'] == 'BUT' and x['t'] == t and abs(x['s'] + 5 - b['v']) < 0.01)
-                j = self.M.joueur_de(tag)
+                # buteur et minute : la base buteurs fait foi (décision de Victor), pas le bouton joueur du XML
                 self.verifies += 2
-                if j and self.joueur(t, nom) != j[1]:
-                    self.out.append(f"{COR}page 01, but {t} {mi}' : buteur {nom}, le XML dit {j[1]}")
-                self._couv.setdefault(t, []).append((mi, nom))     # minute de la base buteurs : elle fait foi
+                self._couv.setdefault(t, []).append((mi, nom))
             ordre = [m for _, m, _ in lus]
             self.verifies += 1
             if ordre != sorted(ordre):
@@ -132,9 +129,15 @@ class ScanBasic(Scan):
         if i is not None:
             for j, t in ((i - 1, self.eq), (i + 1, self.adv)):
                 d = tot[t]
-                self.cmp(p, j, p.tok[j], f"{d['dog'] + d['ddg']}/{d['dot'] + d['ddt']}", f"duels gagnés / joués {t}")
                 s = S[t]
                 eq_ = (s['duels_g'], s['duels_t']) if 'duels_g' in s and 'duels_t' in s else None
+                if not self.JJ[t]:
+                    # équipe sans boutons joueurs (suivie en collectif) : duels par les tags d'équipe
+                    g_ = sum(1 for x in self.M.I if (x['t'] == t and x['b'] == 'DUEL GAGNE OFF') or (x['t'] == self.M.autre(t) and x['b'] == 'DUEL PERDU OFF'))
+                    n_ = sum(1 for x in self.M.I if x['t'] in (self.eq, self.adv) and x['b'] in ('DUEL GAGNE OFF', 'DUEL PERDU OFF'))
+                    self.cmp(p, j, p.tok[j], f"{g_}/{n_}", f"duels gagnés / joués {t} (tags d'équipe)")
+                    continue
+                self.cmp(p, j, p.tok[j], f"{d['dog'] + d['ddg']}/{d['dot'] + d['ddt']}", f"duels gagnés / joués {t}")
                 if eq_ and eq_ != (d['dog'] + d['ddg'], d['dot'] + d['ddt']):
                     self.out.append(f"{VER}page {p.k:02d}, duels {t} : {d['dog'] + d['ddg']}/{d['dot'] + d['ddt']} par les boutons joueurs, "
                                     f"{eq_[0]}/{eq_[1]} par les tags d'équipe (duel sans joueur, ou deux joueurs sur un duel)")

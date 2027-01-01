@@ -55,8 +55,11 @@ def controler(legende, pdf_path, buteurs_a=None, buteurs_b=None, score=None):
         for l in L[i + 1:i + 4]:
             if not l.strip():
                 break
+            duel_pct = re.search(r"\d+ duels? gagnés? sur \d+.*?\((\d+) %\)", l)
             for x in re.findall(r"\d+(?: %)?", l):
                 v = x.replace(" %", "")
+                if duel_pct and x == duel_pct.group(1) + " %":
+                    continue                  # pourcentage calculé depuis « N sur M », contrôlé juste après
                 if not re.search(rf"(?<!\d){v}(?!\d)", tout):
                     out.append(f"{COR}légende Insta : « {x} » de « {l} » introuvable dans le PDF")
             if "/" not in l and " sur " in l:

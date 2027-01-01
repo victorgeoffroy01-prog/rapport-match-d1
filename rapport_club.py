@@ -164,7 +164,7 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
         b_dom, b_ext = PM.load_goals_for_match(goals_db_path, dom, ext, j, noms, souples=[adv])
         buts_club, buts_adv = (b_dom, b_ext) if dom == club else (b_ext, b_dom)
         if passes_db_path:
-            noms_compo = {t: [p["nom"] for p in compo.get(t, [])] for t in (club, adv)}
+            noms_compo = {t: [{"nom": p["nom"], "alias": p.get("alias")} for p in compo.get(t, [])] for t in (club, adv)}
             for t, liste in ((club, buts_club), (adv, buts_adv)):
                 pas = passeurs(passes_db_path, t, j, noms_compo[t])
                 for b in liste:
@@ -298,8 +298,11 @@ def passeurs(passes_db_path, equipe, journee, noms_compo):
         if not nom or nom == "X":
             out[mn] = None
             continue
-        court = next((c for c in sorted(noms_compo, key=len, reverse=True)
-                      if re.search(r"\b" + re.escape(c) + r"\b", nom)), None)
+        # même correspondance que pour les buteurs (nom ou alias de la compo) : un joueur garde un seul nom
+        # dans tout le rapport (PEDRO OLIVEIRA MARTINS = COELHO, alias PEDRO, en buteur comme en passeur)
+        joueurs = [c if isinstance(c, dict) else {"nom": c, "alias": None} for c in noms_compo]
+        court = PM.match_scorer_name(nom, joueurs) or next((c["nom"] for c in sorted(joueurs, key=lambda c: len(c["nom"]), reverse=True)
+                                                             if re.search(r"\b" + re.escape(c["nom"]) + r"\b", nom)), None)
         out[mn] = court or (nom.split(" ", 1)[1] if " " in nom else nom)
     return out
 

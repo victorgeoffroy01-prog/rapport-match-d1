@@ -27,6 +27,8 @@ class Scan:
         self.minutes_pdf = None          # minutes des buts lues page des buts (référence des autres pages)
         self.min_eq = None               # les mêmes, par équipe : {équipe: [minutes]}
         self.reg = {}                    # (sujet, clé) -> [(page, valeur)] : incohérences entre pages
+        self._origines = {}
+        self._csc = {}                   # buts contre son camp lus page des buts : {équipe: n}              # origine de chaque but lue page des buts (base buteurs) : {équipe: [origine]}
 
     # -- outils
     def cmp(self, p, ix, lu, attendu, quoi):
@@ -339,7 +341,7 @@ class Scan:
                 sc = next((x for x in c if re.fullmatch(r"\d+-\d+", x)), None)
                 nom = next((x for x in c[1:] if not re.fullmatch(r"\d+-\d+", x) and not x.startswith(('Passe de', 'Sans passe', 'Sur '))), None)
                 pas = next((x for x in c if x.startswith(('Passe de', 'Sans passe'))), None)
-                ori = next((x for x in c if x.startswith('Sur ')), None)
+                ori = next((x for x in c if x.startswith(('Sur ', 'En power play'))), None)
                 q = f"but {quoi} {c[0]}"
                 self._cartes_buts.append((mi, nom))
                 if sc:
@@ -365,19 +367,12 @@ class Scan:
                         nomp = K.n(pas[len('Passe de '):])
                         if jp and nomp != jp and not jp.startswith(nomp) and not nomp.startswith(jp):
                             self.out.append(f"{COR}page {p.k:02d}, {q} : passeur {nomp}, le XML dit {jp}")
-                fam = {'ATTAQUE PLACEE': 'ATT', 'TRANSITION': 'TRANS OFF', 'CORNER': 'CORNER', 'COUP FRANC': 'COUP FRANC',
-                       'JET FRANC': 'JET FRANC', 'PENALTY': 'PENALTY', 'TOUCHE': 'TOUCHE'}
-                if ori and b['ori']:
-                    o = K.n(ori[4:])
-                    f_ = next((v for k_, v in fam.items() if o.startswith(k_)), None)
-                    bx_ = K.n(next(k_ for k_, v in K.NOM_TYPE.items() if v == b['ori']))
-                    if o.startswith('POWER PLAY'):
-                        if not b['pp']:
-                            self.out.append(f"{COR}page {p.k:02d}, {q} : « {ori} », pas de descripteur Power Play sur la phase du but")
-                    elif f_ is None or not bx_.startswith(f_):
-                        self.out.append(f"{COR}page {p.k:02d}, {q} : « {ori} » (base buteurs), la phase taguée du match analysé est « {b['ori']} »")
-                elif not ori and b['ori']:
-                    self.out.append(f"{VER}page {p.k:02d}, {q} : pas d'origine affichée, le XML donne « {b['ori']} »")
+                # origine : celle de la base buteurs fait foi (décision de Victor), elle n'est pas comparée à la phase taguée
+                if nom and K.n(nom) == 'CSC':
+                    self._csc[t] = self._csc.get(t, 0) + 1
+                self._origines.setdefault(t, []).append(K.n(re.sub(r"^(Sur|En) ", "", ori)) if ori else None)
+                if not ori:
+                    self.out.append(f"{VER}page {p.k:02d}, {q} : pas d'origine affichée (à remplir dans la base buteurs)")
         for t, x, y in p.lignes:
             pass
         for i, t in enumerate(p.tok):
@@ -644,7 +639,9 @@ class Scan:
         try:
             d = next(i for i, t in enumerate(p.tok) if t.upper() == "BUTS ENCAISSÉS PAR ORIGINE")
             f = next(i for i, t in enumerate(p.tok) if t.startswith("Chiffres de tous"))
-            att = Counter(K.n(b['ori'] or '?') for b in self.buts_xml if b['t'] == self.adv)
+            # buts encaissés par origine : mêmes origines (base buteurs) que la page des buts
+            base_o = [o for o in getattr(self, '_origines', {}).get(self.adv, []) if o]
+            att = Counter(base_o) if base_o else Counter(K.n(b['ori'] or '?') for b in self.buts_xml if b['t'] == self.adv)
             lus = Counter()
             for i in range(d + 1, f):
                 m = re.match(r"(\d+) (.+)", p.tok[i])
@@ -653,7 +650,7 @@ class Scan:
                     p.marque(i)
             self.verifies += 1
             if sum(lus.values()) != sum(att.values()) or any(not any(k.startswith(x) or x.startswith(k) for x in att) for k in lus):
-                self.out.append(f"{COR}page {p.k:02d}, buts encaissés par origine {dict(lus)}, le XML donne {dict(att)}")
+                self.out.append(f"{COR}page {p.k:02d}, buts encaissés par origine {dict(lus)}, la page des buts donne {dict(att)}")
         except StopIteration:
             pass
 
@@ -684,6 +681,9 @@ class Scan:
                 s_pdf = sum(v.get(lib, 0) for v in self._table.values() if isinstance(v.get(lib), int))
                 s_pdf += sum(J[g][k] for g in self._gk)
                 self.verifies += 1
+                csc = self._csc.get(self.eq, 0)      # but CSC : compté pour l'équipe, chez aucun joueur (pas de bouton)
+                if s_pdf + csc == self.A[k] and self.A[k] - sum(x[k] for x in J.values()) == csc:
+                    continue
                 if s_pdf != self.A[k]:
                     sans = self.A[k] - sum(x[k] for x in J.values())
                     msg = (f"{sans} action(s) sans bouton joueur dans le XML" if sans else "écart à expliquer")
@@ -951,10 +951,14 @@ class Scan:
             if t == "PASSES LOUPÉES JEU" and i + 1 < len(p.tok):
                 g = next((J[n] for n in self._gk), None)
                 self.cmp(p, i + 1, entier(p.tok[i + 1]), g['pl'] - g['rdl'], "passes loupées du gardien dans le jeu (hors relances)")
-            m = re.match(r"Aussi : (\d+) tirs? \((\d+) cadrés?\), (\d+)/(\d+) duels? gagnés?, (\d+) fautes? subies?", t)
+            m = re.match(r"Aussi : (\d+) tirs? \((\d+) cadrés?\), (\d+)/(\d+) duels? gagnés?(?:, (\d+) fautes? subies?)?$", t)
             if m:
                 g = self._jj[self._gk_principal()]
-                self.cmp(p, i, tuple(map(int, m.groups())), (g['tirs'], g['cadres'], g['dog'] + g['ddg'], g['dot'] + g['ddt'], g['fs']), "gardien, tirs / cadrés / duels / fautes subies")
+                lu = tuple(int(x) for x in m.groups() if x is not None)
+                att = (g['tirs'], g['cadres'], g['dog'] + g['ddg'], g['dot'] + g['ddt']) + ((g['fs'],) if m.group(5) else ())
+                self.cmp(p, i, lu, att, "gardien, tirs / cadrés / duels / fautes subies")
+                if not m.group(5) and g['fs']:
+                    self.out.append(f"{COR}page {p.k:02d}, gardien : {g['fs']} faute(s) subie(s) non affichée(s)")
             m = re.search(r"(\d+) buts? encaissés? en power play non comptés?", t)
             if m:
                 self.cmp(p, i, int(m.group(1)), self._enc_gk_sorti(), "buts encaissés gardien sorti")

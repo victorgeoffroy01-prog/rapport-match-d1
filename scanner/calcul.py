@@ -42,7 +42,48 @@ def lire(xml, eq, adv):
                         lab_t=[(n(l.findtext('text')), float(l.findtext('click_time') or 0)) for l in x.findall('label')],
                         px=float(px) if px else None, py=float(py) if py else None))
     out.sort(key=lambda i: i['s'])
+    collectif(out, (n(eq), n(adv)))
     return out
+
+
+def collectif(I, equipes):
+    """Équipe suivie en collectif (méthode de Victor pour l'adversaire) : seuls ses buteurs ont un bouton joueur,
+    posé sur ses tags But ou Passe décisive. La base buteurs fait foi pour eux : ces boutons sont retirés, l'équipe
+    est lue comme une équipe non taguée (stats par les tags d'équipe). Un joueur est de l'équipe de ses relances,
+    sinon de ses actions à lui ; le gardien qui subit un tir adverse reste donc de son équipe. Écrit sans le générateur."""
+    import re
+    BUT = ('BUT', 'PASSE DESICIVE', 'PASSE DECISIVE')
+    PROPRES = ('TIR CADRE', 'TIR HC', 'TIR CONTRE', 'POTEAU', 'PERTE DE BALLE', 'BALLON RENDU', 'PASSE LOUPEE')
+    gk, fait, vu = {}, {}, {}
+    for i in I:
+        if not i['t']:
+            continue
+        for l in i['lab']:
+            if not re.fullmatch(r"\d+\. ?.+", l):
+                continue
+            vu.setdefault(l, set()).add((i['b'], i['t']))
+            if i['b'].startswith('RELANCE'):
+                gk.setdefault(l, i['t'])
+            elif i['b'] in PROPRES:
+                fait.setdefault(l, {}).setdefault(i['t'], 0)
+                fait[l][i['t']] += 1
+
+    def eq_de(l):
+        if l in gk:
+            return gk[l]
+        if l in fait:
+            return max(fait[l], key=fait[l].get)
+        e = {t for b, t in vu[l] if b in BUT}
+        return e.pop() if len(e) == 1 else None
+    retire = set()
+    for e in equipes:
+        siens = [l for l in vu if eq_de(l) == e]
+        if siens and all(all(t == e and b in BUT for b, t in vu[l]) for l in siens):
+            retire |= set(siens)
+    for i in I:
+        i['lab'] = [l for l in i['lab'] if l not in retire]
+        i['lab_t'] = [x for x in i['lab_t'] if x[0] not in retire]
+    return retire
 
 
 def _union(iv):
