@@ -242,7 +242,7 @@ TEAM_NAME_MAP = {
     "TOULON": "TOULON METROPOLE F.",
     "TOULOUSE": "UJS TOULOUSE", "UJS": "UJS TOULOUSE",
     "ARTISTE": "ARTISTES FUTSAL", "ARTISTES": "ARTISTES FUTSAL",
-    "GARGES": "GARGES",  # nom officiel pas encore confirmé (pas encore de but dans la base) — à corriger dès qu'on le voit
+    "GARGES": "GARGES DJIBSON",
     "FRANCE": "FRANCE", "EDF": "FRANCE", "MOLDAVIE": "MOLDAVIE",
 }
 

@@ -161,7 +161,14 @@ def generer(raw_path, compo_path, club, sortie_pdf, journee="", competition="D1 
         compo = PM.load_compo(compo_path)
         # adversaire non tagué : son buteur garde le nom de la base, sans le chercher dans une compo
         noms = {t: [{"nom": p["nom"], "alias": p.get("alias")} for p in compo.get(t, [])] for t in (dom, ext)}
-        b_dom, b_ext = PM.load_goals_for_match(goals_db_path, dom, ext, j, noms, souples=[adv])
+        # club analysé sans aucun bouton joueur (rapport « au plus simple », stats collectives) : ses buteurs gardent
+        # aussi le nom de la base, sans les chercher dans la compo
+        tete_, _ = PM.load_raw(raw_path)
+        nums_ = {(p["numero"], p["nom"]) for p in compo.get(club, [])}
+        club_sans_joueurs = not any(m and (int(m.group(1)), m.group(2).strip().upper()) in nums_
+                                    for h in tete_[1:] for m in [PM.HEADER_RE.match(str(h or ""))])
+        b_dom, b_ext = PM.load_goals_for_match(goals_db_path, dom, ext, j, noms,
+                                               souples=[adv] + ([club] if club_sans_joueurs else []))
         buts_club, buts_adv = (b_dom, b_ext) if dom == club else (b_ext, b_dom)
         if passes_db_path:
             noms_compo = {t: [{"nom": p["nom"], "alias": p.get("alias")} for p in compo.get(t, [])] for t in (club, adv)}
@@ -727,10 +734,13 @@ def contexte_v2(ctx, xml_path=None, tdj=None):
     # page des buts : cartes compactes au-delà de 2 buts d'un côté, puis frise et tableau à la suite
     n = max(sum(b["pour"] for b in x["buts_chrono"]), sum(not b["pour"] for b in x["buts_chrono"]), 1)
     x["p3_compact"] = n > 2
-    h_carte = 128 if n > 2 else 160
-    x["p3_y_frise"] = 206 + n * h_carte + 36
     rh = 1 + max([b["fr"] for b in x["buts_chrono"] if b["pour"]] + [0])        # lignes d'étiquettes au-dessus
     rb = 1 + max([b["fr"] for b in x["buts_chrono"] if not b["pour"]] + [0])    # et en dessous
+    h_frise = 38 + (rh - 1) * 36 + 58 + 26 + rb * 36 + 2 + 20
+    # 5 buts ou plus d'un côté : cartes serrées, pour que la frise tienne sur la page
+    x["p3_serre"] = n > 2 and 206 + n * 128 + 36 + h_frise > 1123 - 80
+    h_carte = 104 if x["p3_serre"] else 128 if n > 2 else 160
+    x["p3_y_frise"] = 206 + n * h_carte + 36
     x["p3_axe"] = (rh - 1) * 36 + 58                   # position de l'axe dans la frise
     x["p3_bas"] = x["p3_axe"] + 26                     # 1re ligne d'étiquettes sous l'axe
     x["p3_echelle"] = x["p3_bas"] + rb * 36 + 2        # 0', Mi-temps, 40' sous les étiquettes

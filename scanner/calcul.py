@@ -105,9 +105,20 @@ class Match:
         self.seule = seule
         self.ph = [i for i in I if i['t'] and i['b'] in TYPES + HORS]
         d2 = next((i['s'] for i in I if i['c'].startswith('DEBUT 2')), None)
+        if d2 is None:
+            # pas de tag « Debut 2eme MT » : la pause = le plus grand trou sans aucun tag (au moins 5 min)
+            ss = sorted(I, key=lambda i: i['s'])
+            fin_ = 0.0
+            trous = []
+            for i in ss:
+                if fin_ and i['s'] - fin_ >= 300:
+                    trous.append((i['s'] - fin_, i['s']))
+                fin_ = max(fin_, i['e'])
+            d2 = max(trous)[1] if trous else None
+            self.sans_debut_mt = True
         fin = max(i['e'] for i in I)
-        if seule:
-            self.mt = [(0.0, fin + 1, 0 if seule == 1 else 20)]
+        if seule or d2 is None:
+            self.mt = [(0.0, fin + 1, 0 if seule in (None, 1) else 20)]
         else:
             self.mt = [(0.0, d2, 0), (d2, fin + 1, 20)]
         self.brut = [_union([(max(p['s'], a), min(p['e'], b)) for p in self.ph if min(p['e'], b) > max(p['s'], a)])

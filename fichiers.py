@@ -8,6 +8,7 @@ Les bases qui changent peu (compo, buteurs, passes) peuvent être lues directeme
 (lecture seule) si un jeton GitHub est mis dans les secrets Streamlit : on n'a plus qu'à déposer la feuille brute.
 """
 import io
+import re
 import json
 import urllib.request
 
@@ -59,6 +60,12 @@ def role(nom, data):
     ws = wb[wb.sheetnames[0]]
     lignes = [list(r) for r in ws.iter_rows(min_row=1, max_row=4, values_only=True)]
     if lignes and lignes[0] and lignes[0][0] is None and any(isinstance(v, str) and ". " in v for v in lignes[0][1:6]):
+        return "brute"
+    # feuille brute sans aucun joueur coché (les deux équipes en collectif) : A1 vide, colonnes « But EQ »,
+    # lignes de tags Nacsport (ATT, Tir Cadré...)
+    tags = [str(r[0] or "") for r in ws.iter_rows(min_row=2, max_row=12, values_only=True)]
+    if lignes and lignes[0] and lignes[0][0] is None and any(isinstance(v, str) and v.startswith("But ") for v in lignes[0][1:6]) \
+            and sum(bool(re.match(r"(ATT|Trans OFF|Touche|Duel|Tir|Corner|Coup Franc|Perte|Passe)", t)) for t in tags) >= 3:
         return "brute"
     if any(r and r[0] == "Nom" for r in lignes) or (lignes and str(lignes[0][0] or "").lower().startswith("nom d")):
         return "compo"
